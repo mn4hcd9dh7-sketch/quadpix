@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" width="760" height="260" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="760" height="260" fill="#FFFFFF"/>
+<rect x="20" y="90" width="120" height="60" rx="5" fill="#FFFFFF" stroke="#16202B" stroke-width="1.5"/>
+<text x="80.0" y="117.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">APB4</text><text x="80.0" y="131.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">slave FSM</text>
+<rect x="190" y="30" width="150" height="50" rx="5" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="265.0" y="52.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">address</text><text x="265.0" y="66.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">decode</text>
+<rect x="190" y="105" width="150" height="50" rx="5" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.5"/>
+<text x="265.0" y="127.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">write enable</text><text x="265.0" y="141.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">+ busy check</text>
+<rect x="190" y="180" width="150" height="50" rx="5" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="265.0" y="209.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">read mux</text>
+<rect x="400" y="60" width="170" height="130" rx="5" fill="#FFFFFF" stroke="#2560C9" stroke-width="1.5"/>
+<text x="485.0" y="108.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">register bank</text><text x="485.0" y="122.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">CTRL, ENC_MODE,</text><text x="485.0" y="136.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">ENC_SIZE, CLK_DIV,</text><text x="485.0" y="150.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">IRQ_EN, IRQ_STATUS</text>
+<rect x="620" y="60" width="120" height="60" rx="5" fill="#DDF2E8" stroke="#1D7A55" stroke-width="1.5"/>
+<text x="680.0" y="87.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">IRQ logic</text><text x="680.0" y="101.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">OR(STATUS &amp; EN)</text>
+<rect x="620" y="150" width="120" height="50" rx="5" fill="#EEF2F5" stroke="#16202B" stroke-width="1.5"/>
+<text x="680.0" y="172.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">to CDC</text><text x="680.0" y="186.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">→ aclk</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="140,110 190,55"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="140,120 190,130"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="140,140 190,205"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="340,130 400,130"/>
+<text x="370.0" y="124.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">wr</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="400,170 340,205"/>
+<text x="370.0" y="181.5" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">rd</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="570,90 620,90"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="570,175 620,175"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="680,60 680,30 740,30"/>
+<text x="740.0" y="22.0" text-anchor="end" font-size="11" font-weight="400" fill="#C25A1C">irq</text>
+<text x="265.0" y="250.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">status / counters / header fields from aclk (synchronized) feed the read mux</text>
+</svg>

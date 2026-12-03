@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 588 276" width="588" height="276" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="588" height="276" fill="#FFFFFF"/>
+<line x1="120" y1="30" x2="120" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="148.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T0</text>
+<line x1="176" y1="30" x2="176" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="204.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T1</text>
+<line x1="232" y1="30" x2="232" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="260.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T2</text>
+<line x1="288" y1="30" x2="288" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="316.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T3</text>
+<line x1="344" y1="30" x2="344" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="372.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T4</text>
+<line x1="400" y1="30" x2="400" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="428.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T5</text>
+<line x1="456" y1="30" x2="456" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="484.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T6</text>
+<line x1="512" y1="30" x2="512" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="540.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">T7</text>
+<line x1="568" y1="30" x2="568" y2="238" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="110.0" y="54.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">aclk</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,41.0 120.0,41.0 148.0,41.0 148.0,41.0 148.0,59.0 176.0,59.0 176.0,59.0 176.0,41.0 204.0,41.0 204.0,41.0 204.0,59.0 232.0,59.0 232.0,59.0 232.0,41.0 260.0,41.0 260.0,41.0 260.0,59.0 288.0,59.0 288.0,59.0 288.0,41.0 316.0,41.0 316.0,41.0 316.0,59.0 344.0,59.0 344.0,59.0 344.0,41.0 372.0,41.0 372.0,41.0 372.0,59.0 400.0,59.0 400.0,59.0 400.0,41.0 428.0,41.0 428.0,41.0 428.0,59.0 456.0,59.0 456.0,59.0 456.0,41.0 484.0,41.0 484.0,41.0 484.0,59.0 512.0,59.0 512.0,59.0 512.0,41.0 540.0,41.0 540.0,41.0 540.0,59.0 568.0,59.0"/>
+<text x="110.0" y="88.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">tog (from pclk)</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,93.0 120.0,93.0 176.0,93.0 176.0,93.0 232.0,93.0 232.0,93.0 232.0,75.0 288.0,75.0 288.0,75.0 344.0,75.0 344.0,75.0 400.0,75.0 400.0,75.0 456.0,75.0 456.0,75.0 512.0,75.0 512.0,75.0 568.0,75.0"/>
+<text x="110.0" y="122.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">FF1</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,127.0 120.0,127.0 176.0,127.0 176.0,127.0 232.0,127.0 232.0,127.0 288.0,127.0 288.0,127.0 288.0,109.0 344.0,109.0 344.0,109.0 400.0,109.0 400.0,109.0 456.0,109.0 456.0,109.0 512.0,109.0 512.0,109.0 568.0,109.0"/>
+<text x="110.0" y="156.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">FF2</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,161.0 120.0,161.0 176.0,161.0 176.0,161.0 232.0,161.0 232.0,161.0 288.0,161.0 288.0,161.0 344.0,161.0 344.0,161.0 344.0,143.0 400.0,143.0 400.0,143.0 456.0,143.0 456.0,143.0 512.0,143.0 512.0,143.0 568.0,143.0"/>
+<text x="110.0" y="190.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">FF3</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,195.0 120.0,195.0 176.0,195.0 176.0,195.0 232.0,195.0 232.0,195.0 288.0,195.0 288.0,195.0 344.0,195.0 344.0,195.0 400.0,195.0 400.0,195.0 400.0,177.0 456.0,177.0 456.0,177.0 512.0,177.0 512.0,177.0 568.0,177.0"/>
+<text x="110.0" y="224.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">pulse_out</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,229.0 120.0,229.0 176.0,229.0 176.0,229.0 232.0,229.0 232.0,229.0 288.0,229.0 288.0,229.0 344.0,229.0 344.0,229.0 344.0,211.0 400.0,211.0 400.0,211.0 400.0,229.0 456.0,229.0 456.0,229.0 512.0,229.0 512.0,229.0 568.0,229.0"/>
+<text x="372.0" y="254.0" text-anchor="middle" font-size="10.5" font-weight="600" fill="#C25A1C">one-cycle START in aclk</text>
+</svg>

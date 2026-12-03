@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 378" width="420" height="378" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="420" height="378" fill="#FFFFFF"/>
+<rect x="176" y="28" width="56" height="312" fill="#E3ECFA" opacity="0.55"/>
+<text x="204.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">SETUP</text>
+<rect x="232" y="28" width="56" height="312" fill="#DDF2E8" opacity="0.55"/>
+<text x="260.0" y="24.0" text-anchor="middle" font-size="10" font-weight="400" fill="#55626F">ACCESS</text>
+<line x1="120" y1="30" x2="120" y2="340" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<line x1="176" y1="30" x2="176" y2="340" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<line x1="232" y1="30" x2="232" y2="340" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<line x1="288" y1="30" x2="288" y2="340" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<line x1="344" y1="30" x2="344" y2="340" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<line x1="400" y1="30" x2="400" y2="340" stroke="#C9D2DA" stroke-dasharray="2 3"/>
+<text x="110.0" y="54.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PCLK</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,41.0 120.0,41.0 148.0,41.0 148.0,41.0 148.0,59.0 176.0,59.0 176.0,59.0 176.0,41.0 204.0,41.0 204.0,41.0 204.0,59.0 232.0,59.0 232.0,59.0 232.0,41.0 260.0,41.0 260.0,41.0 260.0,59.0 288.0,59.0 288.0,59.0 288.0,41.0 316.0,41.0 316.0,41.0 316.0,59.0 344.0,59.0 344.0,59.0 344.0,41.0 372.0,41.0 372.0,41.0 372.0,59.0 400.0,59.0"/>
+<text x="110.0" y="88.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PADDR</text>
+<polygon points="120,84.0 125,75 171,75 176,84.0 171,93 125,93" fill="url(#hx)" stroke="#16202B" stroke-width="1.2"/>
+<polygon points="176,84.0 181,75 283,75 288,84.0 283,93 181,93" fill="#E3ECFA" stroke="#16202B" stroke-width="1.2"/>
+<text x="232.0" y="88.0" text-anchor="middle" font-size="11" font-weight="400" fill="#16202B">0x004</text>
+<polygon points="288,84.0 293,75 395,75 400,84.0 395,93 293,93" fill="url(#hx)" stroke="#16202B" stroke-width="1.2"/>
+<text x="110.0" y="122.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PWRITE</text>
+<rect x="120" y="109" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="288" y="109" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="344" y="109" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="176.0,109.0 176.0,109.0 232.0,109.0 232.0,109.0 288.0,109.0"/>
+<text x="110.0" y="156.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PSEL</text>
+<rect x="344" y="143" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,161.0 120.0,161.0 176.0,161.0 176.0,161.0 176.0,143.0 232.0,143.0 232.0,143.0 288.0,143.0 288.0,143.0 288.0,161.0 344.0,161.0"/>
+<text x="110.0" y="190.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PENABLE</text>
+<rect x="344" y="177" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="120.0,195.0 120.0,195.0 176.0,195.0 176.0,195.0 232.0,195.0 232.0,195.0 232.0,177.0 288.0,177.0 288.0,177.0 288.0,195.0 344.0,195.0"/>
+<text x="110.0" y="224.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PWDATA</text>
+<polygon points="120,220.0 125,211 171,211 176,220.0 171,229 125,229" fill="url(#hx)" stroke="#16202B" stroke-width="1.2"/>
+<polygon points="176,220.0 181,211 283,211 288,220.0 283,229 181,229" fill="#E3ECFA" stroke="#16202B" stroke-width="1.2"/>
+<text x="232.0" y="224.0" text-anchor="middle" font-size="11" font-weight="400" fill="#16202B">data</text>
+<polygon points="288,220.0 293,211 395,211 400,220.0 395,229 293,229" fill="url(#hx)" stroke="#16202B" stroke-width="1.2"/>
+<text x="110.0" y="258.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PSTRB</text>
+<polygon points="120,254.0 125,245 171,245 176,254.0 171,263 125,263" fill="url(#hx)" stroke="#16202B" stroke-width="1.2"/>
+<polygon points="176,254.0 181,245 283,245 288,254.0 283,263 181,263" fill="#E3ECFA" stroke="#16202B" stroke-width="1.2"/>
+<text x="232.0" y="258.0" text-anchor="middle" font-size="11" font-weight="400" fill="#16202B">1111</text>
+<polygon points="288,254.0 293,245 395,245 400,254.0 395,263 293,263" fill="url(#hx)" stroke="#16202B" stroke-width="1.2"/>
+<text x="110.0" y="292.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PREADY</text>
+<rect x="120" y="279" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="176" y="279" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="288" y="279" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="344" y="279" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="232.0,279.0 232.0,279.0 288.0,279.0"/>
+<text x="110.0" y="326.0" text-anchor="end" font-size="12" font-weight="600" fill="#16202B">PSLVERR</text>
+<rect x="120" y="313" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="176" y="313" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="288" y="313" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<rect x="344" y="313" width="56" height="18" fill="url(#hx)" opacity="0.6"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.8" points="232.0,331.0 232.0,331.0 288.0,331.0"/>
+<text x="260.0" y="356.0" text-anchor="middle" font-size="10.5" font-weight="600" fill="#C25A1C">register written at the end of ACCESS</text>
+</svg>

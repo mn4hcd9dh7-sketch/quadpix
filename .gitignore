@@ -1,0 +1,19 @@
+# Test images: 117 MB of third-party (Wikimedia) photos, regenerated/downloaded by tools/ - keep only the source lists
+images/**/*.png
+images/**/*.jpg
+!images/**/SOURCES.txt
+
+# Exported decks (the live versions are the claude.ai Slides artifacts)
+*.pptx
+
+# Build / editor / OS junk
+__pycache__/
+*.pyc
+*.asv
+*.vcd
+*.vvp
+a.out
+desktop.ini
+Thumbs.db
+.DS_Store
+~$*

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project Requirements Document - 11093</title>
+<style>
+@page { size: A4; margin: 20mm 18mm; }
+:root { --navy:#13285B; --ink:#1E2430; --muted:#55606E; --line:#D3D9E2; --head:#EEF2F7; }
+body { font-family: Roboto, "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.45; margin: 0; }
+h1 { text-align: center; color: var(--navy); font-size: 20pt; margin: 0 0 12pt; }
+h2 { color: var(--navy); font-size: 12.5pt; margin: 16pt 0 6pt 10pt; page-break-after: avoid; }
+p { margin: 0 0 6pt; }
+.indent { margin-left: 10pt; }
+table { border-collapse: collapse; width: 100%; font-size: 10pt; margin: 4pt 0 8pt; }
+th, td { border-bottom: 1px solid var(--line); padding: 5pt 8pt; text-align: left; vertical-align: top; }
+th { background: var(--head); color: var(--navy); font-weight: 700; }
+tr { page-break-inside: avoid; }
+table.head td:first-child { background: var(--head); font-weight: 700; width: 50%; }
+table.head td.pn { color: var(--navy); font-weight: 700; }
+ul { margin: 0 0 6pt 28pt; padding: 0; } li { margin: 2pt 0; }
+b { font-weight: 700; }
+.tbd { color: var(--navy); }
+figure { margin: 6pt 0 2pt; text-align: center; page-break-inside: avoid; }
+.cap { text-align: center; font-size: 9pt; color: var(--muted); margin-bottom: 8pt; }
+table.gantt { font-size: 9pt; page-break-inside: avoid; }
+table.gantt th, table.gantt td { padding: 4pt 3pt; text-align: center; border: 1px solid var(--line); }
+table.gantt td:first-child, table.gantt th:first-child { text-align: left; padding-left: 6pt; width: 38%; }
+table.gantt td.on { background: var(--navy); color: #FFFFFF; font-size: 7pt; }
+.mono { font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+</style>
+</head>
+<body>
+
+<h1>Project Requirements Document</h1>
+<table class="head">
+<tr><td>Project Name</td><td class="pn">QuadPix: Digital Image Compression Accelerator (#11093)</td></tr>
+<tr><td>Students</td><td>Huseen-Mohammad Agbaria, Faleh Falah</td></tr>
+<tr><td>Supervisor</td><td>Mohammad Boshnak</td></tr>
+<tr><td>Semester</td><td>Winter 2026-27 (Technion VLSI Lab)</td></tr>
+</table>
+
+<h2>1. Project Description</h2>
+<p class="indent">Digital images need large amounts of storage and memory bandwidth. Based on MATLAB and Python benchmarks across 210 images in seven categories (textured, natural photos, medical MRI/CT/X-ray/mammography, high-frequency text and patterns, QR codes and barcodes, gradients and noise, and synthetic low-contrast blobs), this project implements a pipelined hardware encoder and decoder in SystemVerilog. The codec combines quantization, DPCM prediction, run-length encoding and Huffman coding, with lossless and bounded-error (near-lossless) modes, controlled over APB4 and streaming over AXI4-Stream.</p>
+
+<h2>2. Project Requirements</h2>
+<ul>
+  <li><b>Encoder and Decoder Engines:</b> Two independent RTL engines that can run at the same time: compression (pixels → bytes) and decompression (bytes → pixels).</li>
+  <li><b>Configurable Compression Modes:</b> Lossless, near-lossless with maximum error 1 (step 3) and 2 (step 4) gray levels, and raw (stored) mode for images that would expand.</li>
+  <li><b>Standard Interfaces:</b> APB4 register interface for control (encode, decode, mode change, status, on/off and speed control) with interrupt; AXI4-Stream for image and compressed-data streaming.</li>
+  <li><b>Efficient Hardware Architecture:</b> Single pass with no frame buffer and no line buffer; minimal on-chip memory (fixed Huffman tables in ROM); clock gating per engine.</li>
+  <li><b>Real-Time Streaming Performance:</b> Encoder throughput of 1 pixel/clock cycle, verified bit-exact against the MATLAB golden model.</li>
+  <li><b>VLSI Realization:</b> Execute logic synthesis, timing closure, and area evaluation.</li>
+</ul>
+
+<h2>3. Project Specifications</h2>
+<ul>
+  <li><b>Data Format:</b> 8-bit grayscale (RTL parameterized for wider pixels later), 32-bit AXI4-Stream (4 pixels per beat), image size up to 65535 × 65535 (TBD).</li>
+  <li><b>Benchmark Performance (210 images):</b> lossless ×2.78 compression; near-lossless ×3.66 (max error 1, PSNR 54.4 dB) and ×4.01 (max error 2, PSNR 50.7 dB). With lossless selected for faint images, ×3.58 overall with at least 96% of fine detail kept on every image.</li>
+  <li><b>Throughput:</b> 1920 × 1080 frame encoded in 10.4 ms at 200 MHz (96 frames/s); decoding 10.4–20.7 ms per frame.</li>
+  <li><b>Target Clock &amp; I/O:</b> 200 MHz (TBD); APB4 slave, four AXI4-Stream ports, one interrupt line.</li>
+  <li><b>Technology Target:</b> TBD (FPGA prototype and/or ASIC synthesis).</li>
+</ul>
+
+<h2>4. Development Stages / Design Flow</h2>
+<table>
+<tr><th style="width:42%">Stage</th><th>Description</th></tr>
+<tr><td><b>Software Simulation &amp; Benchmarks</b></td><td>MATLAB / Python (Completed: 210 images, 7 categories; RLE, Huffman, JPEG and 7 combinations evaluated; bit-exact golden model of the selected codec)</td></tr>
+<tr><td><b>Architectural &amp; Logic Design</b></td><td>Block diagrams / RTL specification (In progress: architecture spec v0.1, microarchitecture plan)</td></tr>
+<tr><td><b>HDL Implementation</b></td><td>SystemVerilog coding (started: package and top-level ports)</td></tr>
+<tr><td><b>Functional Simulation</b></td><td>Verification via ModelSim / VCS / Icarus against MATLAB golden outputs</td></tr>
+<tr><td><b>Synthesis &amp; Layout Design</b></td><td>Target mapping via Design Compiler / Encounter (or Vivado) - TBD.</td></tr>
+</table>
+
+<h2>5. Literature</h2>
+<ul>
+  <li>R. C. Gonzalez &amp; R. E. Woods, <i>Digital Image Processing</i>, 4th ed. (image compression chapter).</li>
+  <li>D. A. Huffman, “A Method for the Construction of Minimum-Redundancy Codes,” <i>Proc. IRE</i>, 1952.</li>
+  <li>M. J. Weinberger, G. Seroussi, G. Sapiro, “The LOCO-I Lossless Image Compression Algorithm: Principles and Standardization into JPEG-LS,” <i>IEEE Trans. Image Processing</i>, 2000.</li>
+  <li>G. K. Wallace, “The JPEG Still Picture Compression Standard,” <i>Communications of the ACM</i>, 1991.</li>
+  <li>J. Jiang, K. Zhang, R. Timofte, “Towards Flexible Blind JPEG Artifacts Removal” (FBCNN), ICCV 2021.</li>
+  <li>Arm AMBA APB4 and AXI4-Stream protocol specifications.</li>
+  <li>Test images: Wikimedia Commons (free licenses) and generated synthetic sets.</li>
+</ul>
+
+<h2>6. Alternative Solutions</h2>
+<ul>
+  <li><b>RLE only:</b> ×1.22 overall; excellent on flat images (×68) but photos grow to ×0.55 because neighbouring pixels rarely repeat.</li>
+  <li><b>Huffman only:</b> ×1.89; reaches the entropy limit but can never go below 1 bit per pixel (at most ×8).</li>
+  <li><b>JPEG (DCT, quality 75):</b> ×7.2 but with unbounded error (worst pixel off by 62 gray levels); at low quality faint blobs disappear while PSNR still reads 36 dB. Large hardware (DCT, quantization tables).</li>
+  <li><b>MED (JPEG-LS) → Huffman:</b> ×2.79 lossless; needs a line buffer in encoder and decoder and is capped at ×8 on flat images.</li>
+  <li><b>AI restoration after heavy JPEG (FBCNN):</b> lowered MSE in 50 of 57 cases, but erased lung texture and invented tissue on medical images, at about 41 s per frame on a CPU; kept as a software study only.</li>
+</ul>
+
+<h2>7. Selected Solution</h2>
+<ul>
+  <li><b>Quantize → DPCM → RLE → Huffman:</b> closed-loop quantizer (step 1, 3 or 4) with a left-pixel predictor, runs of 1–256, and canonical Huffman codes from fixed ROM tables; one pass, 1 pixel per clock. In lossless mode it matches MED (×2.78 vs ×2.79) without a line buffer, and its RLE stage reaches ×150–×210 on flat images.</li>
+  <li><b>Mode per image:</b> software selects lossless for images whose fine detail is fainter than 2 gray levels (all faint brain MRIs), and step 3 otherwise.</li>
+  <li><span class="tbd"><b>TBD:</b> fixed or loadable Huffman tables; one frame or continuous streaming per start; one or two clock domains; final clock and technology target.</span></li>
+</ul>
+
+<h2>8. Top Level Interface &amp; Top Level Architecture</h2>
+<ul>
+  <li><b>Interfaces:</b> APB4 slave (<span class="mono">pclk</span>), interrupt, and four AXI4-Stream ports on <span class="mono">aclk</span>: encoder in/out and decoder in/out, 32 bits each, TUSER = start of frame, TLAST = end of frame.</li>
+  <li><b>Registers:</b> ID, CTRL, ENC_MODE, ENC_SIZE, CLK_DIV, STATUS, ENC_OUT_BYTES, DEC_SIZE, DEC_MODE, IRQ_EN, IRQ_STATUS, ENC_CYCLES, DEC_CYCLES.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 760 250" width="640" font-family="Roboto, Segoe UI, Arial" font-size="10.5">
+  <defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#1E2430"/></marker></defs>
+  <rect x="10" y="10" width="740" height="56" rx="5" fill="#EEF2F7" stroke="#13285B"/>
+  <g text-anchor="middle">
+  <rect x="22" y="20" width="200" height="36" rx="4" fill="#FFF" stroke="#13285B"/><text x="122" y="42">APB4 slave + registers + IRQ</text>
+  <rect x="252" y="20" width="110" height="36" rx="4" fill="#FFF" stroke="#13285B"/><text x="307" y="42">CDC</text>
+  <rect x="392" y="20" width="346" height="36" rx="4" fill="#FFF" stroke="#13285B"/><text x="565" y="42">clock gating · throttle · soft reset</text>
+  </g>
+  <text x="12" y="92" font-weight="700" fill="#13285B">Encoder</text>
+  <g text-anchor="middle" font-size="10">
+  <rect x="12" y="100" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="58" y="124">Unpack</text>
+  <rect x="118" y="100" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="164" y="124">Quantizer</text>
+  <rect x="224" y="100" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="270" y="124">DPCM</text>
+  <rect x="330" y="100" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="376" y="124">RLE</text>
+  <rect x="436" y="100" width="92" height="40" rx="4" fill="#13285B" stroke="#13285B"/><text x="482" y="124" fill="#FFF">Huffman ROM</text>
+  <rect x="542" y="100" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="588" y="124">Bit packer</text>
+  <rect x="648" y="100" width="100" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="698" y="124">FIFO → out</text>
+  </g>
+  <text x="12" y="172" font-weight="700" fill="#13285B">Decoder</text>
+  <g text-anchor="middle" font-size="10">
+  <rect x="12" y="180" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="58" y="204">in → FIFO</text>
+  <rect x="118" y="180" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="164" y="204">Bit reader</text>
+  <rect x="224" y="180" width="92" height="40" rx="4" fill="#13285B" stroke="#13285B"/><text x="270" y="204" fill="#FFF">Huffman dec.</text>
+  <rect x="330" y="180" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="376" y="204">Run expand</text>
+  <rect x="436" y="180" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="482" y="204">Inverse DPCM</text>
+  <rect x="542" y="180" width="92" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="588" y="204">De-quantize</text>
+  <rect x="648" y="180" width="100" height="40" rx="4" fill="#FFF" stroke="#13285B"/><text x="698" y="204">Pack → out</text>
+  </g>
+  <g stroke="#1E2430"><line x1="104" y1="120" x2="118" y2="120" marker-end="url(#a)"/><line x1="210" y1="120" x2="224" y2="120" marker-end="url(#a)"/><line x1="316" y1="120" x2="330" y2="120" marker-end="url(#a)"/><line x1="422" y1="120" x2="436" y2="120" marker-end="url(#a)"/><line x1="528" y1="120" x2="542" y2="120" marker-end="url(#a)"/><line x1="634" y1="120" x2="648" y2="120" marker-end="url(#a)"/>
+  <line x1="104" y1="200" x2="118" y2="200" marker-end="url(#a)"/><line x1="210" y1="200" x2="224" y2="200" marker-end="url(#a)"/><line x1="316" y1="200" x2="330" y2="200" marker-end="url(#a)"/><line x1="422" y1="200" x2="436" y2="200" marker-end="url(#a)"/><line x1="528" y1="200" x2="542" y2="200" marker-end="url(#a)"/><line x1="634" y1="200" x2="648" y2="200" marker-end="url(#a)"/></g>
+  <text x="380" y="243" text-anchor="middle" fill="#55606E" font-size="9.5">Full details: Architecture Specification QuadPix-ARCH-001 v0.2</text>
+</svg>
+</figure>
+<p class="cap">Top-level architecture: register file (pclk), clock-domain crossing, and two streaming engines (aclk).</p>
+
+<h2>9. Project Schedule</h2>
+<table>
+<tr><th style="width:42%">Timeline</th><th>Milestone / Task</th></tr>
+<tr><td><b>Weeks 1–4</b></td><td>Dataset Collection &amp; MATLAB Compression Benchmarks (Completed)</td></tr>
+<tr><td><b>Weeks 5–6</b></td><td>Architectural and Logic Design (In progress)</td></tr>
+<tr><td><b>Weeks 7–8</b></td><td>HDL Implementation</td></tr>
+<tr><td><b>Weeks 9–10</b></td><td>Functional Simulation vs. MATLAB Golden Outputs</td></tr>
+<tr><td><b>Weeks 11–13</b></td><td>Synthesis &amp; Layout Design</td></tr>
+<tr><td><b>Week 14</b></td><td>Final Demonstration &amp; Report</td></tr>
+</table>
+<table class="gantt">
+<tr><th>Milestone / Task</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th></tr>
+<tr><td>Dataset Collection &amp; MATLAB Benchmarks</td><td class="on">■</td><td class="on">■</td><td class="on">■</td><td class="on">■</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Architectural and Logic Design</td><td></td><td></td><td></td><td></td><td class="on">■</td><td class="on">■</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>HDL Implementation</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="on">■</td><td class="on">■</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Functional Simulation vs. MATLAB Golden</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="on">■</td><td class="on">■</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Synthesis &amp; Layout Design</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="on">■</td><td class="on">■</td><td class="on">■</td><td></td></tr>
+<tr><td>Final Demonstration &amp; Report</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="on">■</td></tr>
+</table>
+</body>
+</html>

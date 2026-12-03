@@ -1,0 +1,31 @@
+Synthetic, generated with tools/generate_synthetic.py (numpy/Pillow/qrcode/python-barcode). 1920x1080 grayscale.
+qr_01_m12px_H.png	QR code(s), module 12px, ECC H, 1 code(s), dark=0 light=255, data='VLSI 11093', decodes_on_original=True
+qr_02_m8px_M.png	QR code(s), module 8px, ECC M, 1 code(s), dark=0 light=255, data='https://www.technion.ac.il', decodes_on_original=True
+qr_03_m6px_L.png	QR code(s), module 6px, ECC L, 1 code(s), dark=0 light=255, data='Digital Image Compression Accelerator', decodes_on_original=True
+qr_04_m4px_Q.png	QR code(s), module 4px, ECC Q, 1 code(s), dark=0 light=255, data='RLE Huffman JPEG RLE Huffman JPEG RLE Hu', decodes_on_original=True
+qr_05_m3px_M.png	QR code(s), module 3px, ECC M, 1 code(s), dark=0 light=255, data='Technion EE Technion EE Technion EE Tech', decodes_on_original=True
+qr_06_m3px_L.png	QR code(s), module 3px, ECC L, 1 code(s), dark=0 light=255, data='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', decodes_on_original=True
+qr_07_m10px_H.png	QR code(s), module 10px, ECC H, 1 code(s), dark=90 light=170, data='low contrast', decodes_on_original=True
+qr_08_m6px_M.png	QR code(s), module 6px, ECC M, 1 code(s), dark=110 light=150, data='low contrast 2', decodes_on_original=True
+qr_09_m8px_Q.png	QR code(s), module 8px, ECC Q, 1 code(s), dark=0 light=255, inverted, data='inverted', decodes_on_original=True
+qr_10_m5px_M.png	QR code(s), module 5px, ECC M, 1 code(s), dark=60 light=200, data='gray background', decodes_on_original=True
+qr_11_m6px_M.png	QR code(s), module 6px, ECC M, 1 code(s), dark=0 light=255, data='VLSI project QR', decodes_on_original=True
+qr_12_m4px_L.png	QR code(s), module 4px, ECC L, 3 code(s), dark=0 light=255, data='three codes', decodes_on_original=True
+qr_13_m14px_H.png	QR code(s), module 14px, ECC H, 1 code(s), dark=30 light=225, data='big', decodes_on_original=True
+qr_14_m5px_H.png	QR code(s), module 5px, ECC H, 1 code(s), dark=0 light=255, data='Error correction H Error correction H Er', decodes_on_original=True
+qr_15_m7px_L.png	QR code(s), module 7px, ECC L, 1 code(s), dark=40 light=210, data='1920x1080 grayscale', decodes_on_original=True
+bar_01_ean13_m2px.png	EAN13 barcode(s) '590123412345', module 2px, 1 code(s), dark=20 light=235, decodes_on_original=True
+bar_02_ean13_m2px.png	EAN13 barcode(s) '400638133393', module 2px, 1 code(s), dark=0 light=255, decodes_on_original=True
+bar_03_ean13_m3px.png	EAN13 barcode(s) '978020137962', module 3px, 1 code(s), dark=0 light=255, decodes_on_original=True
+bar_04_ean13_m5px.png	EAN13 barcode(s) '501234567890', module 5px, 1 code(s), dark=0 light=255, decodes_on_original=True
+bar_05_upca_m2px.png	UPCA barcode(s) '03600029145', module 2px, 1 code(s), dark=0 light=255, decodes_on_original=True
+bar_06_upca_m4px.png	UPCA barcode(s) '01234567890', module 4px, 1 code(s), dark=0 light=255, decodes_on_original=True
+bar_07_ean8_m3px.png	EAN8 barcode(s) '9638507', module 3px, 1 code(s), dark=0 light=255, decodes_on_original=True
+bar_08_ean13_m3px.png	EAN13 barcode(s) '871125300120', module 3px, 1 code(s), dark=90 light=170, decodes_on_original=True
+bar_09_ean13_m4px.png	EAN13 barcode(s) '761234567890', module 4px, 1 code(s), dark=110 light=150, decodes_on_original=True
+bar_10_ean13_m2px.png	EAN13 barcode(s) '123456789012', module 2px, 3 code(s), dark=0 light=255, decodes_on_original=True
+bar_11_upca_m3px.png	UPCA barcode(s) '72527273070', module 3px, 1 code(s), dark=40 light=210, decodes_on_original=True
+bar_12_ean8_m4px.png	EAN8 barcode(s) '5512345', module 4px, 1 code(s), dark=0 light=255, decodes_on_original=True
+bar_13_code128_m3px.png	CODE128 barcode(s) 'VLSI-11093', module 3px, 1 code(s), dark=0 light=255, decodes_on_original=n/a (OpenCV reads EAN/UPC only)
+bar_14_code128_m2px.png	CODE128 barcode(s) 'TECHNION EE 2026', module 2px, 1 code(s), dark=0 light=255, decodes_on_original=n/a (OpenCV reads EAN/UPC only)
+bar_15_code39_m2px.png	CODE39 barcode(s) 'RLE HUFFMAN', module 2px, 1 code(s), dark=0 light=255, decodes_on_original=n/a (OpenCV reads EAN/UPC only)

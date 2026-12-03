@@ -1,0 +1,31 @@
+Synthetic, generated with tools/generate_synthetic.py (numpy/Pillow/qrcode/python-barcode). 1920x1080 grayscale.
+grad_01.png	linear horizontal 0-255
+grad_02.png	linear vertical 30-220
+grad_03.png	linear diagonal
+grad_04.png	shallow horizontal 100-120 (banding test)
+grad_05.png	shallow vertical 60-70
+grad_06.png	radial bright center
+grad_07.png	radial dark center
+grad_08.png	vignette
+grad_09.png	sky-like (vertical + soft clouds)
+grad_10.png	fog (very smooth random field)
+grad_11.png	smooth random field, finer
+grad_12.png	sinusoidal slow waves
+grad_13.png	two-tone soft ramp
+grad_14.png	conical (angle)
+grad_15.png	smooth hills
+noise_01.png	gaussian sigma 5 on flat gray
+noise_02.png	gaussian sigma 10 on flat gray
+noise_03.png	gaussian sigma 20 on flat gray
+noise_04.png	gaussian sigma 40 on flat gray
+noise_05.png	gaussian sigma 10 on gradient
+noise_06.png	gaussian sigma 25 on gradient
+noise_07.png	uniform white noise 0-255
+noise_08.png	salt and pepper 1% on gray
+noise_09.png	salt and pepper 10% on gray
+noise_10.png	low light: dark gradient + Poisson noise
+noise_11.png	speckle (multiplicative) on gradient
+noise_12.png	film grain (blurred noise) on gray
+noise_13.png	gaussian sigma 15 on two blobs
+noise_14.png	gaussian sigma 20 on chessboard 16px
+noise_15.png	random gray levels per 8x8 block

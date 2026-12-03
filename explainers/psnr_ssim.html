@@ -1,0 +1,741 @@
+<title>Reading PSNR and SSIM</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column with one wide "lab bench" band for the live demo. */
+:root {
+  --bg: #f3f6f7;
+  --surface: #ffffff;
+  --ink: #15212b;
+  --muted: #586874;
+  --line: #d6dee3;
+  --psnr: #1d63d6;
+  --ssim: #0b8466;
+  --warn: #a8641a;
+  --bad: #b3362b;
+  --soft-psnr: #e4edfb;
+  --soft-ssim: #e0f2ec;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1418; --surface: #151e24; --ink: #e5edf1; --muted: #93a4b0; --line: #26333c;
+    --psnr: #74a7ff; --ssim: #3fcf9e; --warn: #e2a65a; --bad: #f07a6e;
+    --soft-psnr: #182a45; --soft-ssim: #12302a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1418; --surface: #151e24; --ink: #e5edf1; --muted: #93a4b0; --line: #26333c;
+  --psnr: #74a7ff; --ssim: #3fcf9e; --warn: #e2a65a; --bad: #f07a6e;
+  --soft-psnr: #182a45; --soft-ssim: #12302a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+.col { max-width: 720px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 700; margin-bottom: 0.6rem; }
+h3 { font-size: 1.1rem; font-weight: 700; }
+p { margin: 0 0 0.9rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.psnr-c { color: var(--psnr); } .ssim-c { color: var(--ssim); } .err-c { color: var(--warn); } .ent-c { color: var(--ink); }
+code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+
+header { padding-block: 48px 24px; display: grid; gap: 14px; }
+.lede { font-size: 1.15rem; color: var(--muted); max-width: 680px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.def { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 6px; min-width: 0; }
+.def .tag { font-family: var(--font-mono); font-weight: 500; font-size: 1.4rem; }
+.def p { margin: 0; }
+
+section { padding-block: 40px 8px; border-top: 1px solid var(--line); margin-top: 32px; }
+
+/* ---- lab ---- */
+.lab { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 18px; margin-top: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 6px; min-width: 0; }
+.tile canvas { width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; border: 1px solid var(--line); background: #000; max-width: 100%; }
+.tile .cap { font-size: 0.82rem; color: var(--muted); line-height: 1.35; }
+.tile .cap b { color: var(--ink); font-weight: 600; }
+.controls { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: start; }
+.modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.modes button, .presets button {
+  font: inherit; font-size: 0.9rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+}
+.modes button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.modes button:focus-visible, .presets button:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--psnr); outline-offset: 2px; }
+.slider { display: grid; gap: 4px; margin-top: 14px; }
+.slider label { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
+.slider output { font-family: var(--font-mono); }
+input[type=range] { width: 100%; accent-color: var(--psnr); }
+.mode-note { font-size: 0.9rem; color: var(--muted); margin-top: 10px; min-height: 2.8em; }
+.presets { display: grid; gap: 8px; margin-top: 4px; }
+.presets .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.presets p { font-size: 0.88rem; color: var(--muted); margin: 0; }
+
+.meters { display: grid; gap: 14px; }
+.meter { display: grid; gap: 6px; }
+.meter .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.meter .val { font-family: var(--font-mono); font-size: 2rem; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; }
+.meter .unit { font-size: 0.95rem; color: var(--muted); margin-left: 4px; }
+.bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; transition: width .25s ease; }
+.meter.p .bar i { background: var(--psnr); } .meter.s .bar i { background: var(--ssim); }
+.verdict { font-size: 0.88rem; color: var(--muted); }
+.errs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.errs > div { background: var(--bg); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; min-width: 0; }
+.errs span { font-size: 0.78rem; color: var(--muted); }
+.errs b { font-family: var(--font-mono); font-weight: 500; font-size: 1.15rem; color: var(--warn); font-variant-numeric: tabular-nums; }
+
+/* formulas at a glance */
+.fgrid { display: grid; gap: 12px; margin-top: 16px; }
+.fcard { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; grid-template-columns: 150px 1fr; gap: 6px 18px; align-items: center; min-width: 0; }
+.fcard .nm { font-family: var(--font-mono); font-weight: 500; font-size: 1.1rem; }
+.fcard .nm small { display: block; font-family: var(--font-body); font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+.fcard .eq { font-family: var(--font-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-x: auto; min-width: 0; }
+.fcard .mean { grid-column: 2; font-size: 0.9rem; color: var(--muted); }
+.legend-note { font-size: 0.9rem; color: var(--muted); margin-top: 12px; }
+
+/* per-image table */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 10px; }
+.filters button { font: inherit; font-size: 0.9rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.filters button:focus-visible { outline: 2px solid var(--psnr); outline-offset: 2px; }
+.imgs td { vertical-align: middle; }
+.imgs img { width: 120px; height: 68px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); display: block; image-rendering: auto; }
+.imgs .name { font-family: var(--font-mono); font-size: 0.85rem; }
+.imgs .name small { display: block; font-family: var(--font-body); color: var(--muted); font-size: 0.78rem; }
+.imgs td.e { color: var(--warn); }
+.imgs tr.exact td.e, .imgs tr.exact td.p { color: var(--ssim); }
+
+/* ---- step lists ---- */
+.steps { display: grid; gap: 12px; margin: 18px 0; counter-reset: st; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+.steps li::before { counter-increment: st; content: counter(st); font-family: var(--font-mono); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 0.85rem; background: var(--soft-psnr); color: var(--psnr); }
+.ssim-steps li::before { background: var(--soft-ssim); color: var(--ssim); }
+.steps li > div { min-width: 0; }
+
+.formula { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin: 14px 0; overflow-x: auto; font-family: var(--font-mono); font-size: 1rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; }
+.frac > span { padding: 0 6px; white-space: nowrap; }
+.frac > span:last-child { border-top: 1.5px solid currentColor; }
+
+.calc { overflow-x: auto; margin: 14px 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td.num { font-family: var(--font-mono); text-align: right; } th.num { text-align: right; }
+
+.scale { display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 8px; overflow: hidden; border: 1px solid var(--line); margin: 14px 0; }
+.scale div { padding: 10px 12px; font-size: 0.85rem; background: var(--surface); border-right: 1px solid var(--line); min-width: 0; }
+.scale div:last-child { border-right: 0; }
+.scale b { display: block; font-family: var(--font-mono); font-size: 0.95rem; }
+.scale .s1 b { color: var(--bad); } .scale .s2 b { color: var(--warn); } .scale .s3 b, .scale .s4 b { color: var(--ssim); }
+
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.three > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.three h3 { font-size: 1rem; margin-bottom: 4px; }
+.three p { font-size: 0.92rem; margin: 0; color: var(--muted); }
+.three .q { font-family: var(--font-mono); font-size: 0.85rem; color: var(--ssim); margin-bottom: 6px; display: block; }
+
+.callout { background: var(--soft-ssim); border-radius: 10px; padding: 16px 18px; margin: 16px 0; }
+.callout.blue { background: var(--soft-psnr); }
+.callout p:last-child { margin: 0; }
+
+.res td .cell { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.res td .mini { width: 70px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.res td .mini i { display: block; height: 100%; }
+.res td.p .mini i { background: var(--psnr); } .res td.s .mini i { background: var(--ssim); }
+
+.cheat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 10px; margin-top: 14px; }
+.cheat ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .controls { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .two, .three { grid-template-columns: 1fr; }
+  .scale { grid-template-columns: 1fr 1fr; }
+  .scale div:nth-child(2) { border-right: 0; }
+  .scale div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+}
+.sumgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.sumgrid > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; min-width: 0; }
+.sumgrid span { font-size: 0.78rem; color: var(--muted); }
+.sumgrid b { font-family: var(--font-mono); font-weight: 500; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.sumgrid small { font-size: 0.78rem; color: var(--muted); }
+.lossless-note { background: var(--soft-ssim); border-radius: 10px; padding: 12px 16px; font-size: 0.92rem; }
+.callout.warn { background: var(--bg); border: 1px solid var(--line); }
+.neg { color: var(--bad) !important; }
+.good { color: var(--ssim) !important; }
+@media (max-width: 760px) { .sumgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hv-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+.hv { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 8px; min-width: 0; }
+.hv img { width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; background: #000; display: block; }
+.hv figcaption { display: grid; gap: 3px; font-size: 0.88rem; }
+.hv figcaption span { font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+.hv-note { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+.ok { color: var(--ssim); font-weight: 600; } .no { color: var(--bad); font-weight: 600; }
+.hvt td { font-size: 0.9rem; }
+@media (max-width: 760px) { .hv-panels { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+
+<div class="wrap">
+<header>
+  <span class="eyebrow">VLSI project 11093 · image compression</span>
+  <h1>Reading PSNR and SSIM</h1>
+  <p class="lede">Your 210 test images, compressed with RLE, Huffman and JPEG: how much each method saved, how long it took, and how much error it left in every image. Below the results, every error measure is explained with its formula and a live demo.</p>
+  <div class="two">
+    <div class="def">
+      <span class="tag err-c">MSE</span>
+      <p><b>Mean squared error.</b> The average of (pixel error)². Big errors count a lot. Lower is better, 0 means identical.</p>
+    </div>
+    <div class="def">
+      <span class="tag err-c">MAE</span>
+      <p><b>Mean absolute error.</b> On average, how many gray levels each pixel is off by. Lower is better, 0 means identical.</p>
+    </div>
+    <div class="def">
+      <span class="tag psnr-c">PSNR</span>
+      <p><b>How small is the pixel error, compared to the largest possible pixel value?</b> Measured in decibels (dB). The error is in the denominator, so less error gives a higher PSNR. Zero error gives ∞, which means the images are identical.</p>
+    </div>
+    <div class="def">
+      <span class="tag ssim-c">SSIM</span>
+      <p><b>Does the image still look the same to the eye?</b> A score up to 1. Closer to 1 is better. 1 means identical.</p>
+    </div>
+  </div>
+</header>
+
+<section id="results">
+  <div class="col">
+    <span class="eyebrow">Your study · 210 images in 7 categories · 1920 × 1080 · 8-bit grayscale</span>
+    <h2>Results for every image</h2>
+    <p>Every original image is <b class="mono">2,073,600 bytes</b> (2.07 MB: one byte per pixel). Pick a method and a category. The tiles show the averages for your selection, and the table shows each image.</p>
+  </div>
+  <div class="filters" role="group" aria-label="Method" id="methodTabs">
+    <button id="mt-RLE" data-m="RLE" aria-pressed="false">RLE</button>
+    <button id="mt-Huffman" data-m="Huffman" aria-pressed="false">Huffman</button>
+    <button id="mt-JPEG" data-m="JPEG" aria-pressed="true">JPEG (quality 75)</button>
+  </div>
+  <div class="filters" role="group" aria-label="Category" id="catTabs">
+    <button id="ct-all" data-c="all" aria-pressed="true">All 210</button>
+    <button id="ct-textured" data-c="textured" aria-pressed="false">Textured</button>
+    <button id="ct-blobs" data-c="blobs" aria-pressed="false">Two blobs</button>
+    <button id="ct-hf" data-c="high_frequency" aria-pressed="false">High frequency</button>
+    <button id="ct-med" data-c="medical" aria-pressed="false">Medical scans</button>
+    <button id="ct-qr" data-c="qr_barcodes" aria-pressed="false">QR &amp; barcodes</button>
+    <button id="ct-nat" data-c="natural" aria-pressed="false">Natural photos</button>
+    <button id="ct-gn" data-c="gradients_noise" aria-pressed="false">Gradients &amp; noise</button>
+  </div>
+
+  <div class="sumgrid" id="summary"></div>
+  <p class="lossless-note" id="losslessNote" hidden><b>Lossless:</b> every image was decoded and checked against the original, and they match exactly. So for this method MSE = MAE = max error = 0, PSNR = ∞ and SSIM = 1 for all images. Compare it on size and time only.</p>
+
+  <div class="calc">
+    <table class="imgs">
+      <thead><tr>
+        <th>Image</th>
+        <th class="num">Entropy</th><th class="num">Entropy limit</th>
+        <th class="num">Compressed</th><th class="num">Bits/px</th><th class="num">Ratio</th><th class="num">Space saved</th>
+        <th class="num">Encode</th><th class="num">Decode</th>
+        <th class="num">MSE</th><th class="num">MAE</th><th class="num">Max err</th><th class="num">PSNR</th><th class="num">SSIM</th>
+      </tr></thead>
+      <tbody id="imgRows"></tbody>
+    </table>
+  </div>
+
+  <div class="col">
+    <div class="callout blue"><p><b>How to read "how much we compressed":</b> <b>ratio</b> = original size ÷ compressed size (×4 means the file is 4 times smaller). <b>Space saved</b> = 1 − compressed ÷ original. A ratio below 1 (negative space saved, shown in red) means the "compressed" file is <i>bigger</i> than the original, which is what RLE does to textured photos.</p></div>
+    <div class="callout"><p><b>What the entropy tells you:</b> it is the limit for a coder that looks at one pixel at a time, like Huffman. Textured and natural photos have about 7.4–7.5 bits/pixel of entropy, so no such coder can do better than about ×1.08. Huffman reaches ×1.06–1.08, right at the limit, and only JPEG goes further, by throwing information away. The two-blob images have about 0.6 bits/pixel, a limit of about ×13. Huffman gets stuck at ×6.9, because every code word is at least 1 bit long. RLE reaches ×87, far <i>past</i> the entropy limit. RLE is allowed to: it codes whole runs of neighbouring pixels, and entropy ignores neighbours. In the Bits/px column, green means the method went below the entropy.</p></div>
+    <div class="callout"><p><b>Look at the two blobs with JPEG:</b> MAE is at most 0.06 gray levels, yet the max error reaches up to 41. Almost every pixel is perfect, and the error sits on the few pixels along the blob edges. Averages alone would hide that.</p></div>
+    <div class="callout warn"><p><b>About the times:</b> measured on your PC in MATLAB, fastest of 3 runs. JPEG uses MATLAB's built-in compiled library, and its time includes writing and reading the .jpg file. RLE and Huffman are plain MATLAB code, and the Huffman decoder reads one bit at a time in a loop. So the times compare these <i>implementations</i>, not how fast each algorithm would be in hardware. In the VLSI design, speed will be measured in clock cycles per pixel.</p></div>
+  </div>
+</section>
+
+<section id="heavy">
+  <div class="col">
+    <span class="eyebrow">Heavy compression · JPEG quality 10, 5 and 2 (standard is 75)</span>
+    <h2>When compression destroys the image, can AI bring it back?</h2>
+    <p>Each image below was saved as JPEG at a very low quality, then restored by <b>FBCNN</b> (Jiang et al., ICCV 2021), a neural network trained to remove JPEG damage, using its pretrained grayscale model. The AI only sees the damaged JPEG, never the original. Pick an example and a quality.</p>
+  </div>
+  <div class="filters" role="group" aria-label="Example" id="hvEx"></div>
+  <div class="filters" role="group" aria-label="JPEG quality" id="hvQ">
+    <button id="hq-10" data-q="10" aria-pressed="false">Quality 10</button>
+    <button id="hq-5" data-q="5" aria-pressed="true">Quality 5</button>
+    <button id="hq-2" data-q="2" aria-pressed="false">Quality 2</button>
+  </div>
+  <div class="hv-panels">
+    <figure class="hv"><img id="hvO" alt="Original"><figcaption><b>Original</b><span id="hvOm"></span></figcaption></figure>
+    <figure class="hv"><img id="hvJ" alt="JPEG"><figcaption><b id="hvJt">JPEG</b><span id="hvJm"></span></figcaption></figure>
+    <figure class="hv"><img id="hvA" alt="AI restored"><figcaption><b id="hvAt">JPEG + AI</b><span id="hvAm"></span></figcaption></figure>
+  </div>
+  <p class="hv-note" id="hvNote"></p>
+
+  <div class="col">
+    <h3 style="margin-top:26px">All examples at a glance</h3>
+    <p style="font-size:0.92rem;color:var(--muted)">SSIM of the damaged JPEG → after AI (same region). The last column shows whether the thing that matters survives: the code still scans, or the blobs keep their contrast.</p>
+  </div>
+  <div class="calc"><table class="hvt"><thead><tr><th>Example</th><th class="num">Q10 SSIM</th><th class="num">Q5 SSIM</th><th class="num">Q2 SSIM</th><th>Still usable? (Q10 / Q5 / Q2, JPEG → AI)</th></tr></thead><tbody id="hvRows"></tbody></table></div>
+
+  <div class="col">
+    <div class="callout"><p><b>Where AI helps:</b> when the information is still in the JPEG but buried under block artifacts. The 14 px text at quality 10 goes from SSIM 0.84 to 0.96 and reads cleanly again. The broken-glass texture loses its 8×8 blocks. The QR code with 3 px modules <b>stops scanning</b> at quality 2, and <b>scans again</b> after the AI cleans it up.</p></div>
+    <div class="callout warn"><p><b>Where AI cannot help:</b> when JPEG has already thrown the information away. The very-low-contrast blobs are gone at quality 10, and after the AI they are still gone (0.2% of the contrast). With the overlapping blobs at quality 5, the lighter blob disappears; the AI does not bring it back, and instead draws a faint ring that was never in the original. That is the danger with AI restoration: it can invent detail, which would be unacceptable in a medical image.</p></div>
+    <div class="callout warn"><p><b>Medical images: cleaner is not the same as correct.</b> On the CT of the lungs (quality 5) the AI removes the blocks and SSIM rises from 0.63 to 0.67, but it also wipes out the fine lung texture and softens the smallest vessels. On the mammogram (quality 2) the fibrous tissue is gone, and the AI fills the blocks with smooth, plausible shapes that were never there. The picture looks better while carrying less true information, which is exactly what a radiologist must not be shown.</p></div>
+    <div class="callout blue"><p><b>The metrics can miss it:</b> at quality 10 the very-low-contrast blob image still scores PSNR 36 dB and SSIM 0.999, "excellent" by both, although both blobs have vanished. For your project, measure what the image is <i>for</i> (are the blobs there? does the code scan? is the text readable?) and not only PSNR and SSIM.</p></div>
+    <div class="callout warn"><p><b>Regular patterns are a special case:</b> chessboards and stripes survive even quality 2, because JPEG's DCT basis is itself built from such patterns. Here the AI adds little and can make things slightly worse (1 px stripes at quality 5: PSNR 33.3 → 31.5 dB).</p></div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">Try it</span>
+  <h2>Damage an image and watch the two scores</h2>
+  <p class="col">Pick a kind of damage and drag the slider. The test image has the same ingredients as your dataset: flat regions with two blobs, a chessboard, text and a texture patch.</p>
+
+  <div class="lab">
+    <div class="tiles">
+      <div class="tile"><canvas id="cvOrig" width="256" height="256" aria-label="Original test image"></canvas><span class="cap"><b>Original</b></span></div>
+      <div class="tile"><canvas id="cvDist" width="256" height="256" aria-label="Damaged image"></canvas><span class="cap"><b>Damaged</b> (what the decoder gives back)</span></div>
+      <div class="tile"><canvas id="cvErr" width="256" height="256" aria-label="Error map"></canvas><span class="cap"><b>Error map</b>: brighter = bigger pixel difference. PSNR averages this.</span></div>
+      <div class="tile"><canvas id="cvSsim" width="256" height="256" aria-label="SSIM map"></canvas><span class="cap"><b>SSIM map</b>: white = structure kept, dark = structure damaged. SSIM averages this.</span></div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <div class="modes" role="group" aria-label="Kind of damage">
+          <button id="m-noise" data-mode="noise" aria-pressed="true">Noise</button>
+          <button id="m-bright" data-mode="bright" aria-pressed="false">Brightness shift</button>
+          <button id="m-blur" data-mode="blur" aria-pressed="false">Blur</button>
+          <button id="m-block" data-mode="block" aria-pressed="false">JPEG-like blocks</button>
+          <button id="m-post" data-mode="post" aria-pressed="false">Fewer gray levels</button>
+        </div>
+        <div class="slider">
+          <label for="amount"><span id="amountLabel">Noise strength σ</span><output id="amountOut" for="amount">8</output></label>
+          <input type="range" id="amount" min="0" max="40" step="1" value="8">
+        </div>
+        <p class="mode-note" id="modeNote"></p>
+        <div class="presets">
+          <p>Same PSNR, very different SSIM. Click both and compare:</p>
+          <div class="row">
+            <button id="pB" data-mode="bright" data-v="8">Brightness +8</button>
+            <button id="pN" data-mode="noise" data-v="8">Noise σ = 8</button>
+          </div>
+        </div>
+      </div>
+      <div class="meters" aria-live="polite">
+        <div class="meter p">
+          <div class="top"><span class="psnr-c" style="font-weight:600">PSNR</span><span><span class="val psnr-c" id="psnrVal">–</span><span class="unit">dB</span></span></div>
+          <div class="bar"><i id="psnrBar"></i></div>
+          <span class="verdict" id="psnrVerdict"></span>
+        </div>
+        <div class="errs">
+          <div><span>MSE</span><b id="mseVal">–</b></div>
+          <div><span>MAE</span><b id="maeVal">–</b></div>
+          <div><span>Max error</span><b id="maxVal">–</b></div>
+        </div>
+        <div class="meter s">
+          <div class="top"><span class="ssim-c" style="font-weight:600">SSIM</span><span class="val ssim-c" id="ssimVal">–</span></div>
+          <div class="bar"><i id="ssimBar"></i></div>
+          <span class="verdict" id="ssimVerdict"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <span class="eyebrow">All formulas</span>
+    <h2>The formulas</h2>
+    <p>Every formula compares the original image with the decoded image, pixel by pixel. <b>e = decoded − original</b> is the error of one pixel, and <b>N</b> is the number of pixels (1920 × 1080 = 2,073,600 in your images).</p>
+  </div>
+  <div class="fgrid">
+    <div class="fcard">
+      <span class="nm err-c">MSE<small>mean squared error</small></span>
+      <span class="eq">MSE =<span class="frac"><span>1</span><span>N</span></span>Σ e²</span>
+      <span class="mean">Square every error, then average. Unit: gray levels². Lower is better, 0 = identical. One big error counts as much as many small ones.</span>
+    </div>
+    <div class="fcard">
+      <span class="nm err-c">MAE<small>mean absolute error</small></span>
+      <span class="eq">MAE =<span class="frac"><span>1</span><span>N</span></span>Σ |e|</span>
+      <span class="mean">Drop the sign, then average. Unit: gray levels. The easiest to picture: "on average each pixel is off by this many gray levels." Lower is better.</span>
+    </div>
+    <div class="fcard">
+      <span class="nm err-c">Max error<small>worst pixel</small></span>
+      <span class="eq">max |e|</span>
+      <span class="mean">The single worst pixel in the image. Shows whether the damage is concentrated somewhere (an edge, a letter) even when the averages are tiny.</span>
+    </div>
+    <div class="fcard">
+      <span class="nm ent-c">Entropy<small>information per pixel</small></span>
+      <span class="eq">H = − Σ p(g) · log₂ p(g) &nbsp;bits/pixel</span>
+      <span class="mean">p(g) = fraction of pixels with gray level g (from the histogram). Measured on the <i>original</i> image, so it is the same for all three methods. It is the smallest average size per pixel any coder can reach if it codes each pixel on its own, without looking at its neighbours. 8 / H gives the best compression ratio such a coder can get.</span>
+    </div>
+    <div class="fcard">
+      <span class="nm psnr-c">PSNR<small>peak signal-to-noise ratio</small></span>
+      <span class="eq">PSNR = 10 · log₁₀<span class="frac"><span>255²</span><span>MSE</span></span>dB</span>
+      <span class="mean">MSE turned into decibels and flipped: less error gives a higher number. Zero error gives ∞.</span>
+    </div>
+    <div class="fcard">
+      <span class="nm ssim-c">SSIM<small>structural similarity</small></span>
+      <span class="eq">SSIM = mean over windows of<span class="frac"><span>(2μxμy + C₁)(2σxy + C₂)</span><span>(μx² + μy² + C₁)(σx² + σy² + C₂)</span></span></span>
+      <span class="mean">Compares brightness, contrast and structure in small 11×11 windows. Up to 1, and 1 = identical. Explained step by step below.</span>
+    </div>
+  </div>
+</section>
+
+<section class="col">
+  <span class="eyebrow psnr-c">Metric 1</span>
+  <h2>PSNR, step by step</h2>
+  <p>PSNR compares the two images pixel by pixel and turns the average error into decibels.</p>
+  <ol class="steps">
+    <li><div><b>Subtract.</b> For every pixel, take original minus decoded.</div></li>
+    <li><div><b>Square.</b> Square each difference, so negative and positive errors both count, and big errors count much more.</div></li>
+    <li><div><b>Average.</b> The mean of the squares is the <b>MSE</b> (mean squared error).</div></li>
+    <li><div><b>Compare with the maximum.</b> Divide the largest possible pixel value squared (255² for 8-bit images) by the MSE, and convert to decibels.</div></li>
+  </ol>
+  <div class="formula">
+    <span>MSE =</span><span class="frac"><span>1</span><span>N</span></span><span>Σ (original − decoded)²</span>
+  </div>
+  <div class="formula">
+    <span class="psnr-c">PSNR</span><span>= 10 · log₁₀</span><span class="frac"><span>255²</span><span>MSE</span></span><span>dB</span>
+  </div>
+
+  <h3 style="margin-top:22px">Worked example with 4 pixels</h3>
+  <div class="calc">
+    <table>
+      <thead><tr><th>Pixel</th><th class="num">Original</th><th class="num">Decoded</th><th class="num">Error e</th><th class="num">|e|</th><th class="num">e²</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td class="num">100</td><td class="num">102</td><td class="num">2</td><td class="num">2</td><td class="num">4</td></tr>
+        <tr><td>2</td><td class="num">120</td><td class="num">118</td><td class="num">−2</td><td class="num">2</td><td class="num">4</td></tr>
+        <tr><td>3</td><td class="num">130</td><td class="num">130</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>4</td><td class="num">140</td><td class="num">145</td><td class="num">5</td><td class="num">5</td><td class="num">25</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="mono">MAE = (2 + 2 + 0 + 5) / 4 = <b class="err-c">2.25</b> gray levels<br>MSE = (4 + 4 + 0 + 25) / 4 = <b class="err-c">8.25</b><br>Max error = <b class="err-c">5</b><br>PSNR = 10 · log₁₀(65025 / 8.25) = 10 · log₁₀(7882) ≈ <b class="psnr-c">39.0 dB</b></p>
+  <p>Notice that pixel 4 is only one error out of four, but it gives 25 of the 33 in the MSE sum. Squaring makes MSE (and so PSNR) very sensitive to a few large errors, while MAE treats every gray level of error the same.</p>
+
+  <h3 style="margin-top:22px">How to read it</h3>
+  <div class="scale">
+    <div class="s1"><b>&lt; 30 dB</b>Visible damage</div>
+    <div class="s2"><b>30–40 dB</b>Good, typical JPEG</div>
+    <div class="s3"><b>&gt; 40 dB</b>Error practically invisible</div>
+    <div class="s4"><b>∞</b>Identical (MSE = 0)</div>
+  </div>
+  <p><b>Why ∞ means identical:</b> the MSE is in the denominator. Less error makes the fraction bigger. When the error is zero, the fraction is 255² / 0 = ∞. So PSNR goes <i>up</i> as the error goes <i>down</i>, the opposite direction to the MSE.</p>
+  <p>Because it is logarithmic: <b>+10 dB means 10 times less squared error</b>, and about +6 dB means the typical pixel error was cut in half.</p>
+  <div class="callout blue"><p><b>Its weakness:</b> PSNR only counts how much error there is, not where it is or what it looks like. Faint noise everywhere and a blurred edge can get the same PSNR, even though your eye sees them very differently.</p></div>
+</section>
+
+<section class="col">
+  <span class="eyebrow ssim-c">Metric 2</span>
+  <h2>SSIM, step by step</h2>
+  <p>SSIM was designed to behave more like human vision. Instead of single pixels, it looks at small neighbourhoods.</p>
+  <ol class="steps ssim-steps">
+    <li><div><b>Take a small window</b> (11 × 11 pixels) at the same place in both images.</div></li>
+    <li><div><b>Ask three questions</b> about the two windows (below). Each answer is a number up to 1.</div></li>
+    <li><div><b>Multiply the three answers.</b> That is the SSIM of this window.</div></li>
+    <li><div><b>Slide the window</b> over the whole image and average all the window scores. That gives the final SSIM, and the per-window scores give the SSIM map you saw above.</div></li>
+  </ol>
+  <div class="three">
+    <div><span class="q">μ: mean</span><h3>Luminance</h3><p>Is the window equally bright in both images?</p></div>
+    <div><span class="q">σ: standard deviation</span><h3>Contrast</h3><p>Does it vary as much (same amount of detail)?</p></div>
+    <div><span class="q">σxy: covariance</span><h3>Structure</h3><p>Do the pixels go up and down together, so the same shapes and edges are there?</p></div>
+  </div>
+  <div class="formula">
+    <span class="ssim-c">SSIM</span><span>=</span>
+    <span class="frac"><span>(2·μx·μy + C₁) · (2·σxy + C₂)</span><span>(μx² + μy² + C₁) · (σx² + σy² + C₂)</span></span>
+  </div>
+  <p style="font-size:0.92rem;color:var(--muted)">x and y are the two windows. C₁ and C₂ are small constants, (0.01·255)² and (0.03·255)², that stop division by zero in flat areas. This is the standard version (Wang et al., 2004), the same one MATLAB's <code>ssim()</code> uses.</p>
+
+  <h3 style="margin-top:22px">How to read it</h3>
+  <div class="scale">
+    <div class="s1"><b>&lt; 0.80</b>Clearly degraded</div>
+    <div class="s2"><b>0.90–0.95</b>Noticeable on close look</div>
+    <div class="s3"><b>&gt; 0.98</b>Visually almost identical</div>
+    <div class="s4"><b>1</b>Identical</div>
+  </div>
+</section>
+
+<section class="col">
+  <span class="eyebrow">Why report both</span>
+  <h2>They answer different questions</h2>
+  <p><b>Brightness shift vs. noise.</b> Add 8 to every pixel, or add random noise of strength 8: the MSE is about 64 in both cases, so both get <b class="psnr-c">PSNR ≈ 30 dB</b>. But the brightened image still has every edge and shape, so its <b class="ssim-c">SSIM stays near 1</b>, while noise scrambles the fine structure and <b class="ssim-c">SSIM drops a lot</b>. Try the two preset buttons in the demo.</p>
+  <div class="callout">
+    <p><b>From your own results:</b> the chessboard with 1-pixel squares, after JPEG, got <span class="mono">PSNR 39.3 dB</span> but <span class="mono">SSIM ≈ 1.000</span>. JPEG nudged every pixel value a little (lower PSNR) but kept the black-white pattern intact (perfect SSIM).</p>
+  </div>
+</section>
+
+<section class="col">
+  <span class="eyebrow">For the report</span>
+  <h2>Cheat sheet</h2>
+  <div class="cheat">
+    <ul>
+      <li><b class="err-c">MSE</b> = average of (error)². <b class="err-c">MAE</b> = average |error| in gray levels. <b class="err-c">Max error</b> = the worst pixel. All three: lower is better, 0 = identical.</li>
+      <li><b>Entropy</b> H = −Σ p·log₂p bits/pixel: the best a pixel-by-pixel coder (Huffman) can do. Methods that use neighbouring pixels (RLE, JPEG) can go below it.</li>
+      <li><b>Compression ratio</b> = original ÷ compressed size. <b>Space saved</b> = 1 − compressed ÷ original.</li>
+      <li><b class="psnr-c">PSNR</b> = maximum pixel value (255²) divided by the average squared error, in dB. Less error gives a higher PSNR; zero error gives ∞ (identical). 30–40 dB is typical JPEG.</li>
+      <li><b class="ssim-c">SSIM</b> = structural similarity, up to 1. Above 0.98 looks the same to the eye.</li>
+      <li>Report <b>both</b>, together with the compression ratio: a method is only good if it compresses <i>and</i> keeps quality.</li>
+      <li>Lossless methods (RLE, Huffman) always get PSNR = ∞ and SSIM = 1. Compare them on compression ratio only.</li>
+      <li>For an AI reconstruction step, success means higher PSNR and SSIM than the plain JPEG output.</li>
+    </ul>
+  </div>
+</section>
+</div>
+
+<script>
+(function () {
+  const N = 256;
+
+  // ---------- seeded random ----------
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rnd = mulberry32(11093);
+  const gauss = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i += 2) {
+    const u = Math.max(rnd(), 1e-12), v = rnd(), r = Math.sqrt(-2 * Math.log(u));
+    gauss[i] = r * Math.cos(2 * Math.PI * v); if (i + 1 < N * N) gauss[i + 1] = r * Math.sin(2 * Math.PI * v);
+  }
+
+  // ---------- test image ----------
+  function makeSource() {
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, N); g.addColorStop(0, 'rgb(70,70,70)'); g.addColorStop(1, 'rgb(175,175,175)');
+    x.fillStyle = g; x.fillRect(0, 0, N, N);
+    x.fillStyle = 'rgb(230,230,230)'; x.beginPath(); x.arc(64, 70, 40, 0, 7); x.fill();
+    x.fillStyle = 'rgb(30,30,30)'; x.beginPath(); x.arc(64, 170, 32, 0, 7); x.fill();
+    for (let yy = 12; yy < 108; yy += 4) for (let xx = 140; xx < 244; xx += 4) {
+      x.fillStyle = (((xx - 140) / 4 + (yy - 12) / 4) % 2) ? 'rgb(240,240,240)' : 'rgb(20,20,20)'; x.fillRect(xx, yy, 4, 4);
+    }
+    x.fillStyle = 'rgb(245,245,245)'; x.fillRect(132, 118, 120, 52);
+    x.fillStyle = 'rgb(15,15,15)'; x.font = 'bold 36px Arial, sans-serif'; x.textBaseline = 'middle'; x.fillText('VLSI', 148, 145);
+    const d = x.getImageData(0, 0, N, N).data;
+    const out = new Float32Array(N * N);
+    const tr = mulberry32(7);
+    for (let i = 0; i < N * N; i++) {
+      const px = i % N, py = (i / N) | 0;
+      let v = d[i * 4];
+      if (px >= 132 && px < 252 && py >= 182 && py < 250) v = 128 + 55 * Math.sin(px * 0.8) * Math.cos(py * 0.55) + 40 * (tr() - 0.5);
+      out[i] = Math.round(20 + Math.min(255, Math.max(0, v)) * 215 / 255); // keep 20..235 so a +20 shift never clips
+    }
+    return out;
+  }
+  const src = makeSource();
+
+  // ---------- distortions ----------
+  const clip = v => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+  function distort(mode, a) {
+    const o = new Float32Array(N * N);
+    if (mode === 'noise') for (let i = 0; i < N * N; i++) o[i] = clip(src[i] + a * gauss[i]);
+    else if (mode === 'bright') for (let i = 0; i < N * N; i++) o[i] = clip(src[i] + a);
+    else if (mode === 'post') { const s = 255 / (a - 1); for (let i = 0; i < N * N; i++) o[i] = clip(Math.round(src[i] / s) * s); }
+    else if (mode === 'blur') {
+      const r = a, t = new Float32Array(N * N), k = 2 * r + 1;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0; for (let j = -r; j <= r; j++) s += src[y * N + Math.min(N - 1, Math.max(0, x + j))]; t[y * N + x] = s / k; }
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0; for (let j = -r; j <= r; j++) s += t[Math.min(N - 1, Math.max(0, y + j)) * N + x]; o[y * N + x] = clip(s / k); }
+    } else if (mode === 'block') {
+      const f = a / 100;
+      for (let by = 0; by < N; by += 8) for (let bx = 0; bx < N; bx += 8) {
+        let m = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) m += src[(by + y) * N + bx + x]; m /= 64;
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const i = (by + y) * N + bx + x; o[i] = clip((1 - f) * src[i] + f * m); }
+      }
+    }
+    return o;
+  }
+
+  // ---------- metrics ----------
+  const G = (() => { const g = []; let s = 0; for (let i = -5; i <= 5; i++) { const v = Math.exp(-(i * i) / (2 * 1.5 * 1.5)); g.push(v); s += v; } return g.map(v => v / s); })();
+  const M = N - 10;
+  function filt(img) { // separable 11x11 Gaussian, 'valid'
+    const t = new Float32Array(N * M), o = new Float32Array(M * M);
+    for (let y = 0; y < N; y++) for (let x = 0; x < M; x++) { let s = 0; for (let k = 0; k < 11; k++) s += G[k] * img[y * N + x + k]; t[y * M + x] = s; }
+    for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { let s = 0; for (let k = 0; k < 11; k++) s += G[k] * t[(y + k) * M + x]; o[y * M + x] = s; }
+    return o;
+  }
+  function metrics(a, b) {
+    let se = 0, ae = 0, mx = 0; for (let i = 0; i < N * N; i++) { const d = a[i] - b[i]; se += d * d; ae += Math.abs(d); if (Math.abs(d) > mx) mx = Math.abs(d); }
+    const mse = se / (N * N), mae = ae / (N * N);
+    const aa = new Float32Array(N * N), bb = new Float32Array(N * N), ab = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) { aa[i] = a[i] * a[i]; bb[i] = b[i] * b[i]; ab[i] = a[i] * b[i]; }
+    const ma = filt(a), mb = filt(b), saa = filt(aa), sbb = filt(bb), sab = filt(ab);
+    const C1 = (0.01 * 255) ** 2, C2 = (0.03 * 255) ** 2, map = new Float32Array(M * M);
+    let sum = 0;
+    for (let i = 0; i < M * M; i++) {
+      const va = saa[i] - ma[i] * ma[i], vb = sbb[i] - mb[i] * mb[i], c = sab[i] - ma[i] * mb[i];
+      const v = ((2 * ma[i] * mb[i] + C1) * (2 * c + C2)) / ((ma[i] ** 2 + mb[i] ** 2 + C1) * (va + vb + C2));
+      map[i] = v; sum += v;
+    }
+    return { mse, mae, max: mx, psnr: mse === 0 ? Infinity : 10 * Math.log10(255 * 255 / mse), ssim: sum / (M * M), map };
+  }
+
+  // ---------- drawing ----------
+  function draw(id, w, h, fn) {
+    const cv = document.getElementById(id), x = cv.getContext('2d'), im = x.createImageData(w, h);
+    cv.width = w; cv.height = h;
+    for (let i = 0; i < w * h; i++) { const [r, g, b] = fn(i); im.data[i * 4] = r; im.data[i * 4 + 1] = g; im.data[i * 4 + 2] = b; im.data[i * 4 + 3] = 255; }
+    x.putImageData(im, 0, 0);
+  }
+  draw('cvOrig', N, N, i => [src[i], src[i], src[i]]);
+
+  // ---------- UI ----------
+  const modes = {
+    noise:  { label: 'Noise strength σ', min: 0, max: 40, step: 1, def: 8, fmt: v => v, note: 'Random grain added to every pixel, like sensor noise. Hurts SSIM strongly because it scrambles fine structure.' },
+    bright: { label: 'Brightness added', min: 0, max: 20, step: 1, def: 8, fmt: v => '+' + v, note: 'Every pixel gets the same value added. PSNR falls, but every shape and edge is still there, so SSIM barely moves.' },
+    blur:   { label: 'Blur radius (px)', min: 0, max: 6, step: 1, def: 2, fmt: v => v, note: 'Each pixel is averaged with its neighbours. Edges, text and the chessboard suffer most: look where the SSIM map goes dark.' },
+    block:  { label: 'Blockiness', min: 0, max: 100, step: 5, def: 50, fmt: v => v + '%', note: 'Each 8×8 block is pulled toward its average, like a heavily compressed JPEG. Flat regions survive, detail does not.' },
+    post:   { label: 'Gray levels kept', min: 2, max: 64, step: 1, def: 16, fmt: v => v, note: 'Only a few gray values are allowed (fewer = worse; drag left). Smooth gradients turn into visible bands.' }
+  };
+  let mode = 'noise';
+  const slider = document.getElementById('amount'), out = document.getElementById('amountOut');
+
+  function verdictP(p) { return p === Infinity ? 'Identical image.' : p > 40 ? 'Above 40 dB: error practically invisible.' : p >= 30 ? '30–40 dB: good, typical for JPEG.' : 'Below 30 dB: visible damage.'; }
+  function verdictS(s) { return s >= 0.9995 ? 'Identical (or practically).' : s > 0.98 ? 'Above 0.98: looks the same to the eye.' : s >= 0.9 ? '0.90–0.98: small differences on a close look.' : s >= 0.8 ? '0.80–0.90: noticeable damage.' : 'Below 0.80: clearly degraded.'; }
+
+  function update() {
+    const a = +slider.value, m = modes[mode];
+    out.textContent = m.fmt(a);
+    const d = distort(mode, a), r = metrics(src, d);
+    draw('cvDist', N, N, i => [d[i], d[i], d[i]]);
+    draw('cvErr', N, N, i => { const e = Math.min(255, Math.abs(d[i] - src[i]) * 6); return [e, e, e]; });
+    draw('cvSsim', M, M, i => { const v = Math.max(0, Math.min(1, r.map[i])) * 255; return [v, v, v]; });
+    document.getElementById('psnrVal').textContent = r.psnr === Infinity ? '∞' : r.psnr.toFixed(1);
+    document.getElementById('psnrBar').style.width = (r.psnr === Infinity ? 100 : Math.min(100, r.psnr / 60 * 100)) + '%';
+    document.getElementById('psnrVerdict').textContent = verdictP(r.psnr);
+    document.getElementById('mseVal').textContent = r.mse.toFixed(1);
+    document.getElementById('maeVal').textContent = r.mae.toFixed(2);
+    document.getElementById('maxVal').textContent = r.max;
+    document.getElementById('ssimVal').textContent = r.ssim.toFixed(3);
+    document.getElementById('ssimBar').style.width = Math.max(0, r.ssim) * 100 + '%';
+    document.getElementById('ssimVerdict').textContent = verdictS(r.ssim);
+  }
+  function setMode(mm, v) {
+    mode = mm; const m = modes[mm];
+    document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mm ? 'true' : 'false'));
+    slider.min = m.min; slider.max = m.max; slider.step = m.step; slider.value = v ?? m.def;
+    document.getElementById('amountLabel').textContent = m.label;
+    document.getElementById('modeNote').textContent = m.note;
+    update();
+  }
+  document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.querySelectorAll('.presets button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode, +b.dataset.v)));
+  slider.addEventListener('input', update);
+  setMode('noise', 8);
+})();
+</script>
+
+<script>
+(function () {
+  // [category, image, method, compBytes, ratio, savedPct, encode_ms, decode_ms, MSE, MAE, maxErr, PSNR(null = inf), SSIM, bits/pixel, entropy]
+  const DATA = [["textured","tex_01.png","RLE",4003038,0.52,-93.0,140.6,32.5,0.0,0.0,0,null,1.0,15.444,7.442],["textured","tex_01.png","Huffman",1934640,1.07,6.7,713.6,132.7,0.0,0.0,0,null,1.0,7.464,7.442],["textured","tex_01.png","JPEG",489374,4.24,76.4,20.1,20.2,23.004,3.661,33,34.5,0.9629,1.888,7.442],["textured","tex_02.png","RLE",3824468,0.54,-84.4,71.0,22.1,0.0,0.0,0,null,1.0,14.755,7.708],["textured","tex_02.png","Huffman",2007435,1.03,3.2,766.2,146.6,0.0,0.0,0,null,1.0,7.745,7.708],["textured","tex_02.png","JPEG",432344,4.8,79.2,19.7,12.7,19.013,3.246,36,35.3,0.9568,1.668,7.708],["textured","tex_03.png","RLE",3571786,0.58,-72.3,68.1,23.2,0.0,0.0,0,null,1.0,13.78,7.651],["textured","tex_03.png","Huffman",1992031,1.04,3.9,722.6,131.4,0.0,0.0,0,null,1.0,7.685,7.651],["textured","tex_03.png","JPEG",467012,4.44,77.5,17.2,11.3,23.776,3.407,41,34.4,0.9598,1.802,7.651],["textured","tex_04.png","RLE",3588166,0.58,-73.0,76.8,21.1,0.0,0.0,0,null,1.0,13.843,7.662],["textured","tex_04.png","Huffman",1993730,1.04,3.9,688.2,119.8,0.0,0.0,0,null,1.0,7.692,7.662],["textured","tex_04.png","JPEG",273401,7.58,86.8,11.7,9.9,7.419,1.826,30,39.4,0.9752,1.055,7.662],["textured","tex_05.png","RLE",3810326,0.54,-83.8,70.2,21.7,0.0,0.0,0,null,1.0,14.7,7.229],["textured","tex_05.png","Huffman",1881400,1.1,9.3,656.6,126.9,0.0,0.0,0,null,1.0,7.258,7.229],["textured","tex_05.png","JPEG",470208,4.41,77.3,12.0,11.3,23.081,3.512,34,34.5,0.9633,1.814,7.229],["textured","tex_06.png","RLE",3791536,0.55,-82.8,73.1,23.2,0.0,0.0,0,null,1.0,14.628,7.325],["textured","tex_06.png","Huffman",1909075,1.09,7.9,678.1,122.1,0.0,0.0,0,null,1.0,7.365,7.325],["textured","tex_06.png","JPEG",487975,4.25,76.5,14.2,13.3,38.727,4.607,42,32.3,0.9546,1.883,7.325],["textured","tex_07.png","RLE",3851434,0.54,-85.7,78.2,23.8,0.0,0.0,0,null,1.0,14.859,7.852],["textured","tex_07.png","Huffman",2043942,1.01,1.4,728.4,124.1,0.0,0.0,0,null,1.0,7.886,7.852],["textured","tex_07.png","JPEG",437466,4.74,78.9,13.9,11.1,26.883,3.843,36,33.8,0.9398,1.688,7.852],["textured","tex_08.png","RLE",3703396,0.56,-78.6,78.7,21.7,0.0,0.0,0,null,1.0,14.288,7.17],["textured","tex_08.png","Huffman",1865958,1.11,10.0,677.9,131.0,0.0,0.0,0,null,1.0,7.199,7.17],["textured","tex_08.png","JPEG",524578,3.95,74.7,15.9,12.6,50.458,5.26,43,31.1,0.9304,2.024,7.17],["textured","tex_09.png","RLE",4046198,0.51,-95.1,81.8,22.5,0.0,0.0,0,null,1.0,15.61,6.894],["textured","tex_09.png","Huffman",1792714,1.16,13.5,682.4,124.1,0.0,0.0,0,null,1.0,6.916,6.894],["textured","tex_09.png","JPEG",569506,3.64,72.5,16.8,12.5,44.322,5.254,36,31.7,0.9387,2.197,6.894],["textured","tex_10.png","RLE",3759198,0.55,-81.3,72.0,21.4,0.0,0.0,0,null,1.0,14.503,7.162],["textured","tex_10.png","Huffman",1866151,1.11,10.0,647.1,116.9,0.0,0.0,0,null,1.0,7.2,7.162],["textured","tex_10.png","JPEG",292730,7.08,85.9,15.4,9.8,8.8,2.224,24,38.7,0.9563,1.129,7.162],["textured","tex_11.png","RLE",4064872,0.51,-96.0,74.4,22.5,0.0,0.0,0,null,1.0,15.682,7.44],["textured","tex_11.png","Huffman",1938736,1.07,6.5,709.3,124.8,0.0,0.0,0,null,1.0,7.48,7.44],["textured","tex_11.png","JPEG",647678,3.2,68.8,12.6,20.3,65.482,6.361,48,30.0,0.9362,2.499,7.44],["textured","tex_12.png","RLE",4034552,0.51,-94.6,72.1,23.0,0.0,0.0,0,null,1.0,15.565,7.209],["textured","tex_12.png","Huffman",1876640,1.1,9.5,700.9,124.6,0.0,0.0,0,null,1.0,7.24,7.209],["textured","tex_12.png","JPEG",597223,3.47,71.2,12.3,12.6,52.828,5.654,43,30.9,0.9356,2.304,7.209],["textured","tex_13.png","RLE",4007478,0.52,-93.3,75.7,21.9,0.0,0.0,0,null,1.0,15.461,7.629],["textured","tex_13.png","Huffman",1987580,1.04,4.1,675.6,121.5,0.0,0.0,0,null,1.0,7.668,7.629],["textured","tex_13.png","JPEG",544512,3.81,73.7,16.0,12.5,45.525,5.29,42,31.5,0.9445,2.101,7.629],["textured","tex_14.png","RLE",3177890,0.65,-53.3,65.5,19.0,0.0,0.0,0,null,1.0,12.26,7.104],["textured","tex_14.png","Huffman",1849512,1.12,10.8,617.8,124.0,0.0,0.0,0,null,1.0,7.135,7.104],["textured","tex_14.png","JPEG",282170,7.35,86.4,9.9,9.9,6.526,1.729,31,40.0,0.98,1.089,7.104],["textured","tex_15.png","RLE",4074628,0.51,-96.5,72.7,22.6,0.0,0.0,0,null,1.0,15.72,7.375],["textured","tex_15.png","Huffman",1915929,1.08,7.6,706.7,129.2,0.0,0.0,0,null,1.0,7.392,7.375],["textured","tex_15.png","JPEG",695003,2.98,66.5,12.0,13.5,68.483,6.502,46,29.8,0.948,2.681,7.375],["textured","tex_16.png","RLE",3311100,0.63,-59.7,66.0,19.5,0.0,0.0,0,null,1.0,12.774,7.468],["textured","tex_16.png","Huffman",1945705,1.07,6.2,679.0,125.2,0.0,0.0,0,null,1.0,7.507,7.468],["textured","tex_16.png","JPEG",214775,9.65,89.6,8.4,9.8,6.706,1.662,38,39.9,0.9703,0.829,7.468],["textured","tex_17.png","RLE",3968902,0.52,-91.4,74.6,21.3,0.0,0.0,0,null,1.0,15.312,7.508],["textured","tex_17.png","Huffman",1953827,1.06,5.8,713.5,123.8,0.0,0.0,0,null,1.0,7.538,7.508],["textured","tex_17.png","JPEG",622379,3.33,70.0,12.0,12.7,47.202,5.319,43,31.4,0.9521,2.401,7.508],["textured","tex_18.png","RLE",4031166,0.51,-94.4,70.0,21.3,0.0,0.0,0,null,1.0,15.552,6.672],["textured","tex_18.png","Huffman",1734921,1.2,16.3,630.3,118.4,0.0,0.0,0,null,1.0,6.693,6.672],["textured","tex_18.png","JPEG",506061,4.1,75.6,14.7,12.5,36.882,4.722,39,32.5,0.934,1.952,6.672],["textured","tex_19.png","RLE",3996760,0.52,-92.7,71.6,25.1,0.0,0.0,0,null,1.0,15.42,7.557],["textured","tex_19.png","Huffman",1967449,1.05,5.1,667.6,125.5,0.0,0.0,0,null,1.0,7.59,7.557],["textured","tex_19.png","JPEG",588713,3.52,71.6,11.6,13.1,49.836,5.346,44,31.2,0.9474,2.271,7.557],["textured","tex_20.png","RLE",3634406,0.57,-75.3,72.2,22.3,0.0,0.0,0,null,1.0,14.022,7.103],["textured","tex_20.png","Huffman",1849627,1.12,10.8,607.6,112.3,0.0,0.0,0,null,1.0,7.136,7.103],["textured","tex_20.png","JPEG",295398,7.02,85.8,9.6,9.9,7.404,1.99,35,39.4,0.9717,1.14,7.103],["textured","tex_21.png","RLE",4075570,0.51,-96.5,71.4,23.4,0.0,0.0,0,null,1.0,15.724,7.742],["textured","tex_21.png","Huffman",2015525,1.03,2.8,722.3,128.2,0.0,0.0,0,null,1.0,7.776,7.742],["textured","tex_21.png","JPEG",938360,2.21,54.7,14.0,15.6,103.623,8.009,58,28.0,0.9631,3.62,7.742],["textured","tex_22.png","RLE",4121068,0.5,-98.7,71.1,22.3,0.0,0.0,0,null,1.0,15.899,7.919],["textured","tex_22.png","Huffman",2062286,1.01,0.5,772.7,126.9,0.0,0.0,0,null,1.0,7.956,7.919],["textured","tex_22.png","JPEG",1084693,1.91,47.7,20.0,17.7,90.706,7.499,49,28.6,0.987,4.185,7.919],["textured","tex_23.png","RLE",2659494,0.78,-28.3,62.8,15.8,0.0,0.0,0,null,1.0,10.26,6.922],["textured","tex_23.png","Huffman",1800617,1.15,13.2,634.9,113.8,0.0,0.0,0,null,1.0,6.947,6.922],["textured","tex_23.png","JPEG",173435,11.96,91.6,12.5,8.6,4.618,1.291,33,41.5,0.9801,0.669,6.922],["textured","tex_24.png","RLE",4066586,0.51,-96.1,74.0,23.2,0.0,0.0,0,null,1.0,15.689,7.426],["textured","tex_24.png","Huffman",1933776,1.07,6.7,659.2,134.5,0.0,0.0,0,null,1.0,7.461,7.426],["textured","tex_24.png","JPEG",748905,2.77,63.9,13.7,14.5,80.773,7.051,47,29.1,0.9355,2.889,7.426],["textured","tex_25.png","RLE",4093964,0.51,-97.4,70.2,21.1,0.0,0.0,0,null,1.0,15.795,7.842],["textured","tex_25.png","Huffman",2042447,1.02,1.5,726.7,139.2,0.0,0.0,0,null,1.0,7.88,7.842],["textured","tex_25.png","JPEG",873011,2.38,57.9,14.6,15.6,88.589,7.439,51,28.7,0.9588,3.368,7.842],["textured","tex_26.png","RLE",3866688,0.54,-86.5,72.2,21.9,0.0,0.0,0,null,1.0,14.918,7.11],["textured","tex_26.png","Huffman",1850815,1.12,10.7,679.6,127.0,0.0,0.0,0,null,1.0,7.14,7.11],["textured","tex_26.png","JPEG",428499,4.84,79.3,14.1,11.2,32.737,4.112,41,33.0,0.9226,1.653,7.11],["textured","tex_27.png","RLE",3370924,0.62,-62.6,66.5,20.2,0.0,0.0,0,null,1.0,13.005,7.499],["textured","tex_27.png","Huffman",1951084,1.06,5.9,660.8,130.5,0.0,0.0,0,null,1.0,7.527,7.499],["textured","tex_27.png","JPEG",175245,11.83,91.5,10.8,8.9,6.058,1.642,31,40.3,0.9511,0.676,7.499],["textured","tex_28.png","RLE",4018814,0.52,-93.8,73.3,22.7,0.0,0.0,0,null,1.0,15.505,7.813],["textured","tex_28.png","Huffman",2032210,1.02,2.0,710.3,149.6,0.0,0.0,0,null,1.0,7.84,7.813],["textured","tex_28.png","JPEG",720758,2.88,65.2,12.6,19.9,64.52,6.064,46,30.0,0.9504,2.781,7.813],["textured","tex_29.png","RLE",2699748,0.77,-30.2,61.4,15.9,0.0,0.0,0,null,1.0,10.416,5.872],["textured","tex_29.png","Huffman",1539526,1.35,25.8,545.6,101.5,0.0,0.0,0,null,1.0,5.94,5.872],["textured","tex_29.png","JPEG",722735,2.87,65.1,12.6,13.7,56.554,4.703,52,30.6,0.9818,2.788,5.872],["textured","tex_30.png","RLE",3952656,0.52,-90.6,70.7,21.5,0.0,0.0,0,null,1.0,15.249,7.784],["textured","tex_30.png","Huffman",2025899,1.02,2.3,716.2,139.1,0.0,0.0,0,null,1.0,7.816,7.784],["textured","tex_30.png","JPEG",649103,3.19,68.7,12.5,14.8,58.952,5.754,59,30.4,0.9527,2.504,7.784],["blobs","blobs_01.png","RLE",22826,90.84,98.9,6.6,1.0,0.0,0.0,0,null,1.0,0.088,0.669],["blobs","blobs_01.png","Huffman",308536,6.72,85.1,151.1,26.6,0.0,0.0,0,null,1.0,1.19,0.669],["blobs","blobs_01.png","JPEG",29211,70.99,98.6,7.9,7.0,0.178,0.034,19,55.6,0.9993,0.113,0.669],["blobs","blobs_02.png","RLE",23538,88.1,98.9,6.7,0.9,0.0,0.0,0,null,1.0,0.091,0.622],["blobs","blobs_02.png","Huffman",299782,6.92,85.5,148.0,25.7,0.0,0.0,0,null,1.0,1.157,0.622],["blobs","blobs_02.png","JPEG",33292,62.29,98.4,7.6,6.6,0.494,0.059,41,51.2,0.9987,0.128,0.622],["blobs","blobs_03.png","RLE",24024,86.31,98.8,7.3,1.0,0.0,0.0,0,null,1.0,0.093,0.717],["blobs","blobs_03.png","Huffman",312241,6.64,84.9,148.0,24.9,0.0,0.0,0,null,1.0,1.205,0.717],["blobs","blobs_03.png","JPEG",31868,65.07,98.5,7.9,6.9,0.362,0.05,31,52.5,0.999,0.123,0.717],["blobs","blobs_04.png","RLE",23352,88.8,98.9,6.5,0.9,0.0,0.0,0,null,1.0,0.09,0.814],["blobs","blobs_04.png","Huffman",323937,6.4,84.4,152.1,25.9,0.0,0.0,0,null,1.0,1.25,0.814],["blobs","blobs_04.png","JPEG",27030,76.71,98.7,10.5,6.6,0.049,0.018,13,61.2,0.9996,0.104,0.814],["blobs","blobs_05.png","RLE",21874,94.8,98.9,6.6,0.9,0.0,0.0,0,null,1.0,0.084,0.628],["blobs","blobs_05.png","Huffman",302988,6.84,85.4,140.9,24.6,0.0,0.0,0,null,1.0,1.169,0.628],["blobs","blobs_05.png","JPEG",26500,78.25,98.7,7.5,6.5,0.039,0.014,12,62.2,0.9997,0.102,0.628],["blobs","blobs_06.png","RLE",23930,86.65,98.8,6.8,0.9,0.0,0.0,0,null,1.0,0.092,0.884],["blobs","blobs_06.png","Huffman",335550,6.18,83.8,162.6,26.2,0.0,0.0,0,null,1.0,1.295,0.884],["blobs","blobs_06.png","JPEG",30723,67.49,98.5,7.2,7.6,0.281,0.045,25,53.6,0.9991,0.119,0.884],["blobs","blobs_07.png","RLE",18560,111.72,99.1,6.9,0.9,0.0,0.0,0,null,1.0,0.072,0.118],["blobs","blobs_07.png","Huffman",264946,7.83,87.2,136.2,23.4,0.0,0.0,0,null,1.0,1.022,0.118],["blobs","blobs_07.png","JPEG",26520,78.19,98.7,7.9,6.5,0.095,0.014,26,58.3,0.9997,0.102,0.118],["blobs","blobs_08.png","RLE",26918,77.03,98.7,6.5,1.0,0.0,0.0,0,null,1.0,0.104,0.79],["blobs","blobs_08.png","Huffman",320765,6.46,84.5,151.1,26.0,0.0,0.0,0,null,1.0,1.238,0.79],["blobs","blobs_08.png","JPEG",32281,64.24,98.4,7.9,6.7,0.377,0.055,31,52.4,0.9989,0.125,0.79],["blobs","blobs_09.png","RLE",23832,87.01,98.9,6.8,0.9,0.0,0.0,0,null,1.0,0.092,0.817],["blobs","blobs_09.png","Huffman",324738,6.39,84.3,155.0,25.3,0.0,0.0,0,null,1.0,1.253,0.817],["blobs","blobs_09.png","JPEG",33315,62.24,98.4,7.4,7.3,0.324,0.039,34,53.0,0.9987,0.129,0.817],["blobs","blobs_10.png","RLE",210206,9.86,89.9,8.7,1.6,0.0,0.0,0,null,1.0,0.811,1.341],["blobs","blobs_10.png","Huffman",437522,4.74,78.9,190.7,31.9,0.0,0.0,0,null,1.0,1.688,1.341],["blobs","blobs_10.png","JPEG",29773,69.65,98.6,7.2,6.6,0.038,0.033,5,62.3,0.9996,0.115,1.341],["blobs","blobs_11.png","RLE",20884,99.29,99.0,6.8,1.0,0.0,0.0,0,null,1.0,0.081,0.514],["blobs","blobs_11.png","Huffman",288245,7.19,86.1,136.9,23.6,0.0,0.0,0,null,1.0,1.112,0.514],["blobs","blobs_11.png","JPEG",25362,81.76,98.8,9.0,6.8,0.01,0.006,8,68.0,0.9999,0.098,0.514],["blobs","blobs_12.png","RLE",22254,93.18,98.9,6.7,1.0,0.0,0.0,0,null,1.0,0.086,0.617],["blobs","blobs_12.png","Huffman",303070,6.84,85.4,147.7,24.7,0.0,0.0,0,null,1.0,1.169,0.617],["blobs","blobs_12.png","JPEG",29230,70.94,98.6,9.0,7.8,0.201,0.033,27,55.1,0.9993,0.113,0.617],["blobs","blobs_13.png","RLE",23442,88.46,98.9,6.5,0.9,0.0,0.0,0,null,1.0,0.09,0.654],["blobs","blobs_13.png","Huffman",300594,6.9,85.5,143.5,24.6,0.0,0.0,0,null,1.0,1.16,0.654],["blobs","blobs_13.png","JPEG",25738,80.57,98.8,11.1,6.7,0.015,0.009,8,66.4,0.9998,0.099,0.654],["blobs","blobs_14.png","RLE",23642,87.71,98.9,6.5,0.9,0.0,0.0,0,null,1.0,0.091,0.88],["blobs","blobs_14.png","Huffman",331640,6.25,84.0,154.7,26.7,0.0,0.0,0,null,1.0,1.279,0.88],["blobs","blobs_14.png","JPEG",30158,68.76,98.5,7.5,6.4,0.24,0.041,25,54.3,0.9991,0.116,0.88],["blobs","blobs_15.png","RLE",18714,110.8,99.1,6.2,0.9,0.0,0.0,0,null,1.0,0.072,0.198],["blobs","blobs_15.png","Huffman",269315,7.7,87.0,133.3,23.9,0.0,0.0,0,null,1.0,1.039,0.198],["blobs","blobs_15.png","JPEG",24908,83.25,98.8,7.7,6.8,0.004,0.003,5,72.3,0.9999,0.096,0.198],["blobs","blobs_16.png","RLE",24438,84.85,98.8,6.8,0.9,0.0,0.0,0,null,1.0,0.094,0.653],["blobs","blobs_16.png","Huffman",303724,6.83,85.4,145.6,24.4,0.0,0.0,0,null,1.0,1.172,0.653],["blobs","blobs_16.png","JPEG",29822,69.53,98.6,7.5,7.7,0.197,0.036,23,55.2,0.9993,0.115,0.653],["blobs","blobs_17.png","RLE",24452,84.8,98.8,7.5,0.9,0.0,0.0,0,null,1.0,0.094,0.164],["blobs","blobs_17.png","Huffman",269752,7.69,87.0,135.7,22.4,0.0,0.0,0,null,1.0,1.041,0.164],["blobs","blobs_17.png","JPEG",24896,83.29,98.8,7.4,6.6,0.003,0.003,4,73.2,1.0,0.096,0.164],["blobs","blobs_18.png","RLE",23602,87.86,98.9,6.3,1.0,0.0,0.0,0,null,1.0,0.091,0.616],["blobs","blobs_18.png","Huffman",298470,6.95,85.6,147.4,25.2,0.0,0.0,0,null,1.0,1.152,0.616],["blobs","blobs_18.png","JPEG",28784,72.04,98.6,7.1,7.9,0.141,0.029,23,56.6,0.9994,0.111,0.616],["blobs","blobs_19.png","RLE",30014,69.09,98.6,6.5,1.1,0.0,0.0,0,null,1.0,0.116,0.507],["blobs","blobs_19.png","Huffman",304934,6.8,85.3,144.5,24.3,0.0,0.0,0,null,1.0,1.176,0.507],["blobs","blobs_19.png","JPEG",25238,82.16,98.8,7.6,6.5,0.009,0.009,2,68.5,0.9999,0.097,0.507],["blobs","blobs_20.png","RLE",24620,84.22,98.8,6.6,0.9,0.0,0.0,0,null,1.0,0.095,0.774],["blobs","blobs_20.png","Huffman",319100,6.5,84.6,144.3,25.2,0.0,0.0,0,null,1.0,1.231,0.774],["blobs","blobs_20.png","JPEG",29969,69.19,98.6,7.4,6.5,0.219,0.039,29,54.7,0.9992,0.116,0.774],["blobs","blobs_21.png","RLE",20674,100.3,99.0,6.2,0.9,0.0,0.0,0,null,1.0,0.08,0.419],["blobs","blobs_21.png","Huffman",282051,7.35,86.4,140.2,23.9,0.0,0.0,0,null,1.0,1.088,0.419],["blobs","blobs_21.png","JPEG",25202,82.28,98.8,10.6,8.3,0.008,0.005,7,69.3,0.9999,0.097,0.419],["blobs","blobs_22.png","RLE",22888,90.6,98.9,6.7,1.0,0.0,0.0,0,null,1.0,0.088,0.666],["blobs","blobs_22.png","Huffman",303484,6.83,85.4,145.1,25.1,0.0,0.0,0,null,1.0,1.171,0.666],["blobs","blobs_22.png","JPEG",29859,69.45,98.6,7.3,6.4,0.231,0.038,24,54.5,0.9992,0.115,0.666],["blobs","blobs_23.png","RLE",20184,102.73,99.0,6.4,0.8,0.0,0.0,0,null,1.0,0.078,0.264],["blobs","blobs_23.png","Huffman",270809,7.66,86.9,130.9,22.6,0.0,0.0,0,null,1.0,1.045,0.264],["blobs","blobs_23.png","JPEG",24801,83.61,98.8,7.5,6.3,0.003,0.003,2,73.5,1.0,0.096,0.264],["blobs","blobs_24.png","RLE",23330,88.88,98.9,6.9,0.9,0.0,0.0,0,null,1.0,0.09,0.66],["blobs","blobs_24.png","Huffman",301629,6.87,85.5,143.9,25.2,0.0,0.0,0,null,1.0,1.164,0.66],["blobs","blobs_24.png","JPEG",29223,70.96,98.6,7.2,7.2,0.184,0.034,21,55.5,0.9993,0.113,0.66],["blobs","blobs_25.png","RLE",20726,100.05,99.0,6.5,1.0,0.0,0.0,0,null,1.0,0.08,0.383],["blobs","blobs_25.png","Huffman",280071,7.4,86.5,137.3,23.0,0.0,0.0,0,null,1.0,1.081,0.383],["blobs","blobs_25.png","JPEG",25361,81.76,98.8,7.2,6.5,0.011,0.006,9,67.9,0.9999,0.098,0.383],["blobs","blobs_26.png","RLE",23122,89.68,98.9,6.5,1.0,0.0,0.0,0,null,1.0,0.089,0.608],["blobs","blobs_26.png","Huffman",296997,6.98,85.7,141.8,24.3,0.0,0.0,0,null,1.0,1.146,0.608],["blobs","blobs_26.png","JPEG",28783,72.04,98.6,7.6,8.4,0.154,0.03,21,56.3,0.9994,0.111,0.608],["blobs","blobs_27.png","RLE",21916,94.62,98.9,6.6,0.9,0.0,0.0,0,null,1.0,0.085,0.437],["blobs","blobs_27.png","Huffman",285595,7.26,86.2,139.3,24.6,0.0,0.0,0,null,1.0,1.102,0.437],["blobs","blobs_27.png","JPEG",25496,81.33,98.8,7.5,6.3,0.013,0.007,10,67.2,0.9998,0.098,0.437],["blobs","blobs_28.png","RLE",55070,37.65,97.3,6.8,1.1,0.0,0.0,0,null,1.0,0.212,0.721],["blobs","blobs_28.png","Huffman",316863,6.54,84.7,161.7,27.1,0.0,0.0,0,null,1.0,1.222,0.721],["blobs","blobs_28.png","JPEG",27719,74.81,98.7,7.5,7.5,0.029,0.016,11,63.5,0.9998,0.107,0.721],["blobs","blobs_29.png","RLE",22166,93.55,98.9,6.8,0.9,0.0,0.0,0,null,1.0,0.086,0.538],["blobs","blobs_29.png","Huffman",290145,7.15,86.0,135.9,24.4,0.0,0.0,0,null,1.0,1.119,0.538],["blobs","blobs_29.png","JPEG",25778,80.44,98.8,7.4,6.6,0.017,0.009,9,65.9,0.9998,0.099,0.538],["blobs","blobs_30.png","RLE",23728,87.39,98.9,6.9,1.0,0.0,0.0,0,null,1.0,0.092,0.695],["blobs","blobs_30.png","Huffman",307484,6.74,85.2,147.8,24.6,0.0,0.0,0,null,1.0,1.186,0.695],["blobs","blobs_30.png","JPEG",29105,71.25,98.6,11.3,8.8,0.141,0.028,21,56.6,0.9993,0.112,0.695],["high_frequency","chess_01_sq1px.png","RLE",4145042,0.5,-99.9,73.8,21.3,0.0,0.0,0,null,1.0,15.992,1.0],["high_frequency","chess_01_sq1px.png","Huffman",259456,7.99,87.5,136.0,20.4,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_01_sq1px.png","JPEG",923731,2.24,55.5,10.3,12.0,7.719,1.344,8,39.3,0.9998,3.564,1.0],["high_frequency","chess_02_sq2px.png","RLE",2072522,1.0,0.1,44.9,13.5,0.0,0.0,0,null,1.0,7.996,1.0],["high_frequency","chess_02_sq2px.png","Huffman",259456,7.99,87.5,125.9,20.5,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_02_sq2px.png","JPEG",854881,2.43,58.8,10.2,11.1,7.219,1.531,8,39.5,0.9998,3.298,1.0],["high_frequency","chess_03_sq4px.png","RLE",1036262,2.0,50.0,25.7,7.3,0.0,0.0,0,null,1.0,3.998,1.0],["high_frequency","chess_03_sq4px.png","Huffman",259456,7.99,87.5,125.5,21.1,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_03_sq4px.png","JPEG",798181,2.6,61.5,10.1,16.4,4.938,1.125,7,41.2,0.9998,3.079,1.0],["high_frequency","chess_04_sq8px.png","RLE",518132,4.0,75.0,15.7,4.3,0.0,0.0,0,null,1.0,1.999,1.0],["high_frequency","chess_04_sq8px.png","Huffman",259456,7.99,87.5,125.2,20.2,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_04_sq8px.png","JPEG",77109,26.89,96.3,7.5,9.3,0.0,0.0,0,null,1.0,0.297,1.0],["high_frequency","chess_05_sq16px.png","RLE",259066,8.0,87.5,9.3,1.9,0.0,0.0,0,null,1.0,0.999,1.0],["high_frequency","chess_05_sq16px.png","Huffman",259456,7.99,87.5,127.0,19.9,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_05_sq16px.png","JPEG",48830,42.47,97.6,9.6,6.8,0.0,0.0,0,null,1.0,0.188,1.0],["high_frequency","chess_06_sq3px.png","RLE",1381682,1.5,33.4,28.7,8.4,0.0,0.0,0,null,1.0,5.331,1.0],["high_frequency","chess_06_sq3px.png","Huffman",259456,7.99,87.5,127.0,20.6,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_06_sq3px.png","JPEG",1237381,1.68,40.3,13.2,14.9,43.576,3.868,20,31.7,0.9986,4.774,1.0],["high_frequency","chess_07_sq5px.png","RLE",829010,2.5,60.0,20.6,5.7,0.0,0.0,0,null,1.0,3.198,1.0],["high_frequency","chess_07_sq5px.png","Huffman",259456,7.99,87.5,133.3,21.0,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_07_sq5px.png","JPEG",1225186,1.69,40.9,14.5,16.1,43.646,3.701,26,31.7,0.9983,4.727,1.0],["high_frequency","chess_08_sq6px.png","RLE",690842,3.0,66.7,18.7,5.3,0.0,0.0,0,null,1.0,2.665,1.0],["high_frequency","chess_08_sq6px.png","Huffman",259456,7.99,87.5,135.1,21.1,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_08_sq6px.png","JPEG",1250476,1.66,39.7,13.4,15.2,37.608,3.177,33,32.4,0.9982,4.824,1.0],["high_frequency","chess_09_sq12px.png","RLE",345422,6.0,83.3,13.1,3.1,0.0,0.0,0,null,1.0,1.333,1.0],["high_frequency","chess_09_sq12px.png","Huffman",259456,7.99,87.5,128.1,21.1,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_09_sq12px.png","JPEG",315377,6.57,84.8,8.5,7.7,0.771,0.292,7,49.3,0.9999,1.217,1.0],["high_frequency","chess_10_sq24px.png","RLE",172712,12.01,91.7,9.5,1.7,0.0,0.0,0,null,1.0,0.666,1.0],["high_frequency","chess_10_sq24px.png","Huffman",259456,7.99,87.5,125.8,21.7,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_10_sq24px.png","JPEG",42144,49.2,98.0,10.9,6.4,0.0,0.0,0,null,1.0,0.163,1.0],["high_frequency","chess_11_sq32px.png","RLE",129534,16.01,93.8,9.4,1.4,0.0,0.0,0,null,1.0,0.5,1.0],["high_frequency","chess_11_sq32px.png","Huffman",259456,7.99,87.5,131.5,19.8,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","chess_11_sq32px.png","JPEG",36731,56.45,98.2,7.7,10.7,0.0,0.0,0,null,1.0,0.142,1.0],["high_frequency","stripes_01_vertical1px.png","RLE",4147200,0.5,-100.0,72.7,22.4,0.0,0.0,0,null,1.0,16.0,1.0],["high_frequency","stripes_01_vertical1px.png","Huffman",259456,7.99,87.5,126.2,20.2,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","stripes_01_vertical1px.png","JPEG",364831,5.68,82.4,8.9,7.9,0.125,0.125,1,57.2,1.0,1.408,1.0],["high_frequency","stripes_02_horizontal2px.png","RLE",17280,120.0,99.2,6.9,0.9,0.0,0.0,0,null,1.0,0.067,1.0],["high_frequency","stripes_02_horizontal2px.png","Huffman",259456,7.99,87.5,127.8,20.8,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","stripes_02_horizontal2px.png","JPEG",470131,4.41,77.3,9.6,8.6,0.25,0.25,1,54.2,1.0,1.814,1.0],["high_frequency","stripes_03_diagonal2px.png","RLE",2074680,1.0,-0.1,40.8,12.7,0.0,0.0,0,null,1.0,8.004,1.0],["high_frequency","stripes_03_diagonal2px.png","Huffman",259456,7.99,87.5,133.4,20.6,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","stripes_03_diagonal2px.png","JPEG",1077631,1.92,48.0,11.0,12.5,28.5,2.719,18,33.6,0.9991,4.158,1.0],["high_frequency","stripes_04_vertical3px.png","RLE",1382400,1.5,33.3,29.1,8.2,0.0,0.0,0,null,1.0,5.333,1.0],["high_frequency","stripes_04_vertical3px.png","Huffman",259456,7.99,87.5,124.8,20.8,0.0,0.0,0,null,1.0,1.001,1.0],["high_frequency","stripes_04_vertical3px.png","JPEG",472830,4.39,77.2,9.2,9.1,2.958,0.875,5,43.4,0.9999,1.824,1.0],["high_frequency","text_01_arial14pt.png","RLE",1205266,1.72,41.9,28.7,7.4,0.0,0.0,0,null,1.0,4.65,2.422],["high_frequency","text_01_arial14pt.png","Huffman",683416,3.03,67.0,275.2,49.5,0.0,0.0,0,null,1.0,2.637,2.422],["high_frequency","text_01_arial14pt.png","JPEG",791373,2.62,61.8,12.7,13.9,40.924,3.475,49,32.0,0.9803,3.053,2.422],["high_frequency","text_02_times22pt_inv.png","RLE",897016,2.31,56.7,24.8,6.2,0.0,0.0,0,null,1.0,3.461,1.886],["high_frequency","text_02_times22pt_inv.png","Huffman",572294,3.62,72.4,243.0,42.9,0.0,0.0,0,null,1.0,2.208,1.886],["high_frequency","text_02_times22pt_inv.png","JPEG",540437,3.84,73.9,11.2,11.1,27.651,2.303,49,33.7,0.9505,2.085,1.886],["high_frequency","text_03_cour32pt.png","RLE",397122,5.22,80.8,15.2,3.6,0.0,0.0,0,null,1.0,1.532,0.951],["high_frequency","text_03_cour32pt.png","Huffman",402145,5.16,80.6,171.3,31.3,0.0,0.0,0,null,1.0,1.551,0.951],["high_frequency","text_03_cour32pt.png","JPEG",359971,5.76,82.6,9.1,10.3,16.237,1.409,52,36.0,0.9832,1.389,0.951],["high_frequency","text_04_verdana48pt.png","RLE",389618,5.32,81.2,15.6,3.7,0.0,0.0,0,null,1.0,1.503,1.126],["high_frequency","text_04_verdana48pt.png","Huffman",400436,5.18,80.7,179.3,31.3,0.0,0.0,0,null,1.0,1.545,1.126],["high_frequency","text_04_verdana48pt.png","JPEG",319710,6.49,84.6,9.9,9.2,11.198,1.088,46,37.6,0.9905,1.233,1.126],["high_frequency","text_05_georgia90pt_inv.png","RLE",213670,9.7,89.7,9.6,1.7,0.0,0.0,0,null,1.0,0.824,0.827],["high_frequency","text_05_georgia90pt_inv.png","Huffman",348523,5.95,83.2,164.0,28.4,0.0,0.0,0,null,1.0,1.345,0.827],["high_frequency","text_05_georgia90pt_inv.png","JPEG",200996,10.32,90.3,8.6,8.2,6.353,0.636,50,40.1,0.9824,0.775,0.827],["high_frequency","text_06_calibri10pt.png","RLE",878944,2.36,57.6,22.9,6.2,0.0,0.0,0,null,1.0,3.391,1.875],["high_frequency","text_06_calibri10pt.png","Huffman",571858,3.63,72.4,236.6,44.9,0.0,0.0,0,null,1.0,2.206,1.875],["high_frequency","text_06_calibri10pt.png","JPEG",571025,3.63,72.5,11.5,11.6,31.891,2.651,52,33.1,0.9914,2.203,1.875],["high_frequency","text_07_consola12pt.png","RLE",996682,2.08,51.9,27.2,7.0,0.0,0.0,0,null,1.0,3.845,2.027],["high_frequency","text_07_consola12pt.png","Huffman",601154,3.45,71.0,250.3,43.7,0.0,0.0,0,null,1.0,2.319,2.027],["high_frequency","text_07_consola12pt.png","JPEG",832790,2.49,59.8,13.0,14.1,42.067,3.535,54,31.9,0.9766,3.213,2.027],["high_frequency","text_08_segoeui16pt.png","RLE",1024692,2.02,50.6,26.1,7.2,0.0,0.0,0,null,1.0,3.953,2.076],["high_frequency","text_08_segoeui16pt.png","Huffman",611688,3.39,70.5,253.9,44.8,0.0,0.0,0,null,1.0,2.36,2.076],["high_frequency","text_08_segoeui16pt.png","JPEG",730956,2.84,64.7,11.8,12.9,38.167,3.186,50,32.3,0.9742,2.82,2.076],["high_frequency","text_09_arial18pt_inv.png","RLE",1011074,2.05,51.2,26.1,6.6,0.0,0.0,0,null,1.0,3.901,2.053],["high_frequency","text_09_arial18pt_inv.png","Huffman",607448,3.41,70.7,250.2,47.1,0.0,0.0,0,null,1.0,2.344,2.053],["high_frequency","text_09_arial18pt_inv.png","JPEG",647994,3.2,68.8,11.9,13.1,31.308,2.734,48,33.2,0.926,2.5,2.053],["high_frequency","text_10_times12pt.png","RLE",1037678,2.0,50.0,26.6,7.2,0.0,0.0,0,null,1.0,4.003,2.223],["high_frequency","text_10_times12pt.png","Huffman",644896,3.22,68.9,265.6,48.6,0.0,0.0,0,null,1.0,2.488,2.223],["high_frequency","text_10_times12pt.png","JPEG",705477,2.94,66.0,12.4,13.3,37.522,3.128,49,32.4,0.9881,2.722,2.223],["high_frequency","text_11_verdana24pt.png","RLE",723024,2.87,65.1,21.5,5.5,0.0,0.0,0,null,1.0,2.789,1.563],["high_frequency","text_11_verdana24pt.png","Huffman",499172,4.15,75.9,220.6,37.4,0.0,0.0,0,null,1.0,1.926,1.563],["high_frequency","text_11_verdana24pt.png","JPEG",505137,4.11,75.6,11.1,10.7,21.882,1.968,50,34.7,0.9832,1.949,1.563],["high_frequency","text_12_georgia28pt_inv.png","RLE",700158,2.96,66.2,22.1,5.7,0.0,0.0,0,null,1.0,2.701,1.587],["high_frequency","text_12_georgia28pt_inv.png","Huffman",506212,4.1,75.6,217.7,39.2,0.0,0.0,0,null,1.0,1.953,1.587],["high_frequency","text_12_georgia28pt_inv.png","JPEG",484175,4.28,76.7,9.7,10.4,22.619,1.922,47,34.6,0.9524,1.868,1.587],["high_frequency","text_13_cour16pt_inv.png","RLE",684384,3.03,67.0,21.4,5.3,0.0,0.0,0,null,1.0,2.64,1.516],["high_frequency","text_13_cour16pt_inv.png","Huffman",505227,4.1,75.6,228.9,39.5,0.0,0.0,0,null,1.0,1.949,1.516],["high_frequency","text_13_cour16pt_inv.png","JPEG",643363,3.22,69.0,12.4,12.7,32.33,2.753,57,33.0,0.8756,2.482,1.516],["high_frequency","text_14_calibri40pt.png","RLE",505528,4.1,75.6,16.4,4.0,0.0,0.0,0,null,1.0,1.95,1.289],["high_frequency","text_14_calibri40pt.png","Huffman",439434,4.72,78.8,194.8,34.3,0.0,0.0,0,null,1.0,1.695,1.289],["high_frequency","text_14_calibri40pt.png","JPEG",382297,5.42,81.6,10.1,10.1,15.181,1.412,48,36.3,0.9876,1.475,1.289],["high_frequency","text_15_times60pt.png","RLE",343952,6.03,83.4,15.0,3.4,0.0,0.0,0,null,1.0,1.327,1.007],["high_frequency","text_15_times60pt.png","Huffman",388405,5.34,81.3,180.2,30.5,0.0,0.0,0,null,1.0,1.498,1.007],["high_frequency","text_15_times60pt.png","JPEG",279044,7.43,86.5,9.1,13.3,10.818,0.995,48,37.8,0.9917,1.077,1.007],["medical","med_01.png","RLE",832780,2.49,59.8,24.3,6.0,0.0,0.0,0,null,1.0,3.213,3.367],["medical","med_01.png","Huffman",882335,2.35,57.4,327.9,58.7,0.0,0.0,0,null,1.0,3.404,3.367],["medical","med_01.png","JPEG",54298,38.19,97.4,7.8,7.3,0.327,0.234,7,53.0,0.9953,0.209,3.367],["medical","med_02.png","RLE",791456,2.62,61.8,24.3,5.7,0.0,0.0,0,null,1.0,3.053,3.378],["medical","med_02.png","Huffman",884094,2.35,57.4,320.7,57.2,0.0,0.0,0,null,1.0,3.411,3.378],["medical","med_02.png","JPEG",51511,40.26,97.5,7.5,6.9,0.314,0.229,7,53.2,0.9953,0.199,3.378],["medical","med_03.png","RLE",784040,2.64,62.2,24.2,6.4,0.0,0.0,0,null,1.0,3.025,3.363],["medical","med_03.png","Huffman",877079,2.36,57.7,313.1,57.1,0.0,0.0,0,null,1.0,3.384,3.363],["medical","med_03.png","JPEG",50105,41.39,97.6,7.9,6.8,0.308,0.228,7,53.2,0.9954,0.193,3.363],["medical","med_04.png","RLE",1022792,2.03,50.7,27.2,6.8,0.0,0.0,0,null,1.0,3.946,3.072],["medical","med_04.png","Huffman",809270,2.56,61.0,308.8,54.8,0.0,0.0,0,null,1.0,3.122,3.072],["medical","med_04.png","JPEG",72959,28.42,96.5,8.0,9.3,0.617,0.341,12,50.2,0.9935,0.281,3.072],["medical","med_05.png","RLE",1009068,2.05,51.3,28.5,7.2,0.0,0.0,0,null,1.0,3.893,3.091],["medical","med_05.png","Huffman",818296,2.53,60.5,319.3,56.1,0.0,0.0,0,null,1.0,3.157,3.091],["medical","med_05.png","JPEG",69643,29.77,96.6,7.6,8.1,0.579,0.32,11,50.5,0.994,0.269,3.091],["medical","med_06.png","RLE",962660,2.15,53.6,28.3,7.0,0.0,0.0,0,null,1.0,3.714,3.242],["medical","med_06.png","Huffman",846280,2.45,59.2,315.7,57.3,0.0,0.0,0,null,1.0,3.265,3.242],["medical","med_06.png","JPEG",64328,32.23,96.9,9.2,7.2,0.526,0.326,9,50.9,0.9928,0.248,3.242],["medical","med_07.png","RLE",988700,2.1,52.3,27.6,7.2,0.0,0.0,0,null,1.0,3.814,3.316],["medical","med_07.png","Huffman",866617,2.39,58.2,326.2,57.9,0.0,0.0,0,null,1.0,3.343,3.316],["medical","med_07.png","JPEG",61576,33.68,97.0,7.8,10.8,0.506,0.316,9,51.1,0.9933,0.238,3.316],["medical","med_08.png","RLE",915064,2.27,55.9,27.6,7.0,0.0,0.0,0,null,1.0,3.53,3.767],["medical","med_08.png","Huffman",980305,2.12,52.7,361.9,65.5,0.0,0.0,0,null,1.0,3.782,3.767],["medical","med_08.png","JPEG",54163,38.28,97.4,7.5,7.1,0.36,0.269,6,52.6,0.995,0.209,3.767],["medical","med_09.png","RLE",1771990,1.17,14.5,38.8,11.8,0.0,0.0,0,null,1.0,6.836,5.014],["medical","med_09.png","Huffman",1315796,1.58,36.5,471.6,86.8,0.0,0.0,0,null,1.0,5.076,5.014],["medical","med_09.png","JPEG",116221,17.84,94.4,8.8,7.4,1.368,0.56,36,46.8,0.9913,0.448,5.014],["medical","med_10.png","RLE",1916130,1.08,7.6,41.9,11.5,0.0,0.0,0,null,1.0,7.392,4.961],["medical","med_10.png","Huffman",1298451,1.6,37.4,465.9,87.0,0.0,0.0,0,null,1.0,5.009,4.961],["medical","med_10.png","JPEG",155309,13.35,92.5,12.2,8.9,2.101,0.739,33,44.9,0.9897,0.599,4.961],["medical","med_11.png","RLE",2485862,0.83,-19.9,49.9,14.3,0.0,0.0,0,null,1.0,9.591,5.611],["medical","med_11.png","Huffman",1472074,1.41,29.0,505.6,93.3,0.0,0.0,0,null,1.0,5.679,5.611],["medical","med_11.png","JPEG",222696,9.31,89.3,8.8,9.3,10.259,1.948,31,38.0,0.9568,0.859,5.611],["medical","med_12.png","RLE",1126912,1.84,45.7,27.9,7.3,0.0,0.0,0,null,1.0,4.348,3.7],["medical","med_12.png","Huffman",964152,2.15,53.5,345.4,62.4,0.0,0.0,0,null,1.0,3.72,3.7],["medical","med_12.png","JPEG",84611,24.51,95.9,9.3,7.2,0.867,0.367,33,48.8,0.9943,0.326,3.7],["medical","med_13.png","RLE",2097186,0.99,-1.1,41.6,12.7,0.0,0.0,0,null,1.0,8.091,4.731],["medical","med_13.png","Huffman",1233199,1.68,40.5,439.1,81.3,0.0,0.0,0,null,1.0,4.758,4.731],["medical","med_13.png","JPEG",174208,11.9,91.6,8.7,8.3,3.252,1.031,18,43.0,0.9807,0.672,4.731],["medical","med_14.png","RLE",2650592,0.78,-27.8,52.4,15.6,0.0,0.0,0,null,1.0,10.226,5.911],["medical","med_14.png","Huffman",1539105,1.35,25.8,552.5,102.5,0.0,0.0,0,null,1.0,5.938,5.911],["medical","med_14.png","JPEG",193311,10.73,90.7,8.9,9.6,2.713,1.025,28,43.8,0.9854,0.746,5.911],["medical","med_15.png","RLE",1497842,1.38,27.8,34.0,9.5,0.0,0.0,0,null,1.0,5.779,4.087],["medical","med_15.png","Huffman",1068526,1.94,48.5,363.9,68.6,0.0,0.0,0,null,1.0,4.122,4.087],["medical","med_15.png","JPEG",140284,14.78,93.2,8.4,8.4,2.466,0.698,34,44.2,0.989,0.541,4.087],["medical","med_16.png","RLE",3318216,0.62,-60.0,63.8,19.1,0.0,0.0,0,null,1.0,12.802,6.857],["medical","med_16.png","Huffman",1786984,1.16,13.8,632.6,113.7,0.0,0.0,0,null,1.0,6.894,6.857],["medical","med_16.png","JPEG",248310,8.35,88.0,9.4,10.0,6.193,1.741,36,40.2,0.9606,0.958,6.857],["medical","med_17.png","RLE",2001446,1.04,3.5,41.8,12.6,0.0,0.0,0,null,1.0,7.722,5.2],["medical","med_17.png","Huffman",1353638,1.53,34.7,456.4,88.7,0.0,0.0,0,null,1.0,5.222,5.2],["medical","med_17.png","JPEG",122407,16.94,94.1,8.6,9.0,2.054,0.776,15,45.0,0.9812,0.472,5.2],["medical","med_18.png","RLE",1801570,1.15,13.1,40.1,11.6,0.0,0.0,0,null,1.0,6.951,5.168],["medical","med_18.png","Huffman",1346843,1.54,35.0,454.0,82.7,0.0,0.0,0,null,1.0,5.196,5.168],["medical","med_18.png","JPEG",95390,21.74,95.4,8.3,7.4,1.376,0.655,28,46.7,0.9847,0.368,5.168],["medical","med_19.png","RLE",1968170,1.05,5.1,41.0,12.0,0.0,0.0,0,null,1.0,7.593,5.021],["medical","med_19.png","Huffman",1307147,1.59,37.0,458.7,82.3,0.0,0.0,0,null,1.0,5.043,5.021],["medical","med_19.png","JPEG",105690,19.62,94.9,9.6,10.2,3.963,1.126,34,42.2,0.9555,0.408,5.021],["medical","med_20.png","RLE",2329378,0.89,-12.3,57.8,14.0,0.0,0.0,0,null,1.0,8.987,6.442],["medical","med_20.png","Huffman",1676618,1.24,19.1,592.2,105.7,0.0,0.0,0,null,1.0,6.468,6.442],["medical","med_20.png","JPEG",109439,18.95,94.7,8.4,7.9,3.916,1.206,17,42.2,0.9575,0.422,6.442],["medical","med_21.png","RLE",1305818,1.59,37.0,30.6,8.7,0.0,0.0,0,null,1.0,5.038,3.878],["medical","med_21.png","Huffman",1016025,2.04,51.0,376.6,64.9,0.0,0.0,0,null,1.0,3.92,3.878],["medical","med_21.png","JPEG",117042,17.72,94.4,11.6,8.7,3.611,0.807,38,42.6,0.9809,0.452,3.878],["medical","med_22.png","RLE",1970468,1.05,5.0,41.2,12.1,0.0,0.0,0,null,1.0,7.602,5.245],["medical","med_22.png","Huffman",1367638,1.52,34.0,478.0,84.5,0.0,0.0,0,null,1.0,5.276,5.245],["medical","med_22.png","JPEG",101824,20.36,95.1,8.3,12.3,2.831,0.949,31,43.6,0.9688,0.393,5.245],["medical","med_23.png","RLE",1840874,1.13,11.2,40.5,11.3,0.0,0.0,0,null,1.0,7.102,5.176],["medical","med_23.png","Huffman",1349726,1.54,34.9,471.3,82.6,0.0,0.0,0,null,1.0,5.207,5.176],["medical","med_23.png","JPEG",87266,23.76,95.8,8.2,7.5,1.74,0.743,31,45.7,0.9774,0.337,5.176],["medical","med_24.png","RLE",2120948,0.98,-2.3,40.7,12.4,0.0,0.0,0,null,1.0,8.183,5.107],["medical","med_24.png","Huffman",1332123,1.56,35.8,452.7,85.4,0.0,0.0,0,null,1.0,5.139,5.107],["medical","med_24.png","JPEG",207997,9.97,90.0,9.2,8.8,12.004,1.955,32,37.3,0.9534,0.802,5.107],["medical","med_25.png","RLE",2167976,0.96,-4.6,44.2,11.7,0.0,0.0,0,null,1.0,8.364,5.045],["medical","med_25.png","Huffman",1316545,1.58,36.5,461.8,82.3,0.0,0.0,0,null,1.0,5.079,5.045],["medical","med_25.png","JPEG",188329,11.01,90.9,8.9,8.5,7.891,1.592,28,39.2,0.9655,0.727,5.045],["medical","med_26.png","RLE",2247852,0.92,-8.4,51.1,13.5,0.0,0.0,0,null,1.0,8.672,6.111],["medical","med_26.png","Huffman",1593088,1.3,23.2,554.3,105.1,0.0,0.0,0,null,1.0,6.146,6.111],["medical","med_26.png","JPEG",123593,16.78,94.0,9.6,7.9,2.638,0.99,32,43.9,0.9726,0.477,6.111],["medical","med_27.png","RLE",2127858,0.97,-2.6,45.8,12.6,0.0,0.0,0,null,1.0,8.209,6.126],["medical","med_27.png","Huffman",1595984,1.3,23.0,541.0,100.6,0.0,0.0,0,null,1.0,6.157,6.126],["medical","med_27.png","JPEG",115981,17.88,94.4,14.0,8.7,2.365,0.912,37,44.4,0.9765,0.447,6.126],["medical","med_28.png","RLE",2158112,0.96,-4.1,47.4,13.7,0.0,0.0,0,null,1.0,8.326,6.158],["medical","med_28.png","Huffman",1602212,1.29,22.7,554.0,96.2,0.0,0.0,0,null,1.0,6.181,6.158],["medical","med_28.png","JPEG",108222,19.16,94.8,8.6,7.9,1.922,0.841,32,45.3,0.9793,0.418,6.158],["medical","med_29.png","RLE",1456230,1.42,29.8,34.1,10.4,0.0,0.0,0,null,1.0,5.618,3.902],["medical","med_29.png","Huffman",1020395,2.03,50.8,376.9,68.4,0.0,0.0,0,null,1.0,3.937,3.902],["medical","med_29.png","JPEG",111959,18.52,94.6,7.9,14.3,5.203,0.95,42,41.0,0.9775,0.432,3.902],["medical","med_30.png","RLE",962576,2.15,53.6,24.3,6.4,0.0,0.0,0,null,1.0,3.714,3.004],["medical","med_30.png","Huffman",815066,2.54,60.7,295.8,53.3,0.0,0.0,0,null,1.0,3.145,3.004],["medical","med_30.png","JPEG",85258,24.32,95.9,8.0,7.8,2.417,0.539,34,44.3,0.9908,0.329,3.004],["qr_barcodes","bar_01_ean13_m2px.png","RLE",42556,48.73,97.9,7.1,1.0,0.0,0.0,0,null,1.0,0.164,0.088],["qr_barcodes","bar_01_ean13_m2px.png","Huffman",262892,7.89,87.3,134.7,22.1,0.0,0.0,0,null,1.0,1.014,0.088],["qr_barcodes","bar_01_ean13_m2px.png","JPEG",34968,59.3,98.3,7.3,6.9,0.26,0.042,38,54.0,0.9999,0.135,0.088],["qr_barcodes","bar_02_ean13_m2px.png","RLE",42974,48.25,97.9,7.3,1.0,0.0,0.0,0,null,1.0,0.166,0.084],["qr_barcodes","bar_02_ean13_m2px.png","Huffman",262903,7.89,87.3,134.5,22.2,0.0,0.0,0,null,1.0,1.014,0.084],["qr_barcodes","bar_02_ean13_m2px.png","JPEG",35306,58.73,98.3,7.5,6.8,0.164,0.024,39,56.0,1.0,0.136,0.084],["qr_barcodes","bar_03_ean13_m3px.png","RLE",42970,48.26,97.9,7.1,1.0,0.0,0.0,0,null,1.0,0.166,0.113],["qr_barcodes","bar_03_ean13_m3px.png","Huffman",264052,7.85,87.3,135.6,22.2,0.0,0.0,0,null,1.0,1.019,0.113],["qr_barcodes","bar_03_ean13_m3px.png","JPEG",39444,52.57,98.1,7.7,8.7,0.222,0.037,35,54.7,0.9999,0.152,0.113],["qr_barcodes","bar_04_ean13_m5px.png","RLE",42656,48.61,97.9,6.8,1.0,0.0,0.0,0,null,1.0,0.165,0.169],["qr_barcodes","bar_04_ean13_m5px.png","Huffman",266579,7.78,87.1,136.3,22.5,0.0,0.0,0,null,1.0,1.028,0.169],["qr_barcodes","bar_04_ean13_m5px.png","JPEG",44465,46.63,97.9,7.9,6.8,0.272,0.046,39,53.8,0.9998,0.172,0.169],["qr_barcodes","bar_05_upca_m2px.png","RLE",42924,48.31,97.9,6.9,1.0,0.0,0.0,0,null,1.0,0.166,0.093],["qr_barcodes","bar_05_upca_m2px.png","Huffman",263220,7.88,87.3,139.6,22.7,0.0,0.0,0,null,1.0,1.016,0.093],["qr_barcodes","bar_05_upca_m2px.png","JPEG",35119,59.04,98.3,7.6,7.1,0.163,0.025,44,56.0,1.0,0.135,0.093],["qr_barcodes","bar_06_upca_m4px.png","RLE",42706,48.56,97.9,7.3,1.0,0.0,0.0,0,null,1.0,0.165,0.136],["qr_barcodes","bar_06_upca_m4px.png","Huffman",264970,7.83,87.2,135.7,22.6,0.0,0.0,0,null,1.0,1.022,0.136],["qr_barcodes","bar_06_upca_m4px.png","JPEG",41185,50.35,98.0,7.7,7.0,0.224,0.038,35,54.6,0.9997,0.159,0.136],["qr_barcodes","bar_07_ean8_m3px.png","RLE",35390,58.59,98.3,6.6,1.0,0.0,0.0,0,null,1.0,0.137,0.096],["qr_barcodes","bar_07_ean8_m3px.png","Huffman",263084,7.88,87.3,134.7,22.7,0.0,0.0,0,null,1.0,1.015,0.096],["qr_barcodes","bar_07_ean8_m3px.png","JPEG",35782,57.95,98.3,8.1,6.8,0.166,0.028,34,55.9,0.9998,0.138,0.096],["qr_barcodes","bar_08_ean13_m3px.png","RLE",42722,48.54,97.9,7.1,1.1,0.0,0.0,0,null,1.0,0.165,0.129],["qr_barcodes","bar_08_ean13_m3px.png","Huffman",264521,7.84,87.2,137.5,23.3,0.0,0.0,0,null,1.0,1.021,0.129],["qr_barcodes","bar_08_ean13_m3px.png","JPEG",35941,57.69,98.3,15.2,7.5,0.205,0.05,27,55.0,0.9998,0.139,0.129],["qr_barcodes","bar_09_ean13_m4px.png","RLE",42814,48.43,97.9,7.0,0.9,0.0,0.0,0,null,1.0,0.165,0.137],["qr_barcodes","bar_09_ean13_m4px.png","Huffman",264819,7.83,87.2,136.9,22.3,0.0,0.0,0,null,1.0,1.022,0.137],["qr_barcodes","bar_09_ean13_m4px.png","JPEG",33937,61.1,98.4,7.5,7.5,0.139,0.052,19,56.7,0.9994,0.131,0.137],["qr_barcodes","bar_10_ean13_m2px.png","RLE",74760,27.74,96.4,7.7,1.2,0.0,0.0,0,null,1.0,0.288,0.165],["qr_barcodes","bar_10_ean13_m2px.png","Huffman",267633,7.75,87.1,136.3,22.5,0.0,0.0,0,null,1.0,1.033,0.165],["qr_barcodes","bar_10_ean13_m2px.png","JPEG",50423,41.12,97.6,7.6,6.9,0.484,0.063,38,51.3,0.9997,0.195,0.165],["qr_barcodes","bar_11_upca_m3px.png","RLE",42386,48.92,98.0,7.3,1.0,0.0,0.0,0,null,1.0,0.164,0.109],["qr_barcodes","bar_11_upca_m3px.png","Huffman",263694,7.86,87.3,142.0,21.9,0.0,0.0,0,null,1.0,1.017,0.109],["qr_barcodes","bar_11_upca_m3px.png","JPEG",38562,53.77,98.1,8.2,7.0,0.34,0.058,39,52.8,0.9998,0.149,0.109],["qr_barcodes","bar_12_ean8_m4px.png","RLE",34892,59.43,98.3,6.7,1.0,0.0,0.0,0,null,1.0,0.135,0.097],["qr_barcodes","bar_12_ean8_m4px.png","Huffman",262992,7.88,87.3,133.9,22.9,0.0,0.0,0,null,1.0,1.015,0.097],["qr_barcodes","bar_12_ean8_m4px.png","JPEG",36240,57.22,98.3,7.8,6.8,0.147,0.026,42,56.5,0.9999,0.14,0.097],["qr_barcodes","bar_13_code128_m3px.png","RLE",49372,42.0,97.6,6.9,1.1,0.0,0.0,0,null,1.0,0.19,0.16],["qr_barcodes","bar_13_code128_m3px.png","Huffman",265875,7.8,87.2,135.1,22.9,0.0,0.0,0,null,1.0,1.026,0.16],["qr_barcodes","bar_13_code128_m3px.png","JPEG",46563,44.53,97.8,7.7,7.5,0.271,0.047,32,53.8,0.9997,0.18,0.16],["qr_barcodes","bar_14_code128_m2px.png","RLE",62754,33.04,97.0,7.2,1.1,0.0,0.0,0,null,1.0,0.242,0.145],["qr_barcodes","bar_14_code128_m2px.png","Huffman",265317,7.82,87.2,135.4,22.6,0.0,0.0,0,null,1.0,1.024,0.145],["qr_barcodes","bar_14_code128_m2px.png","JPEG",45368,45.71,97.8,7.4,9.8,0.271,0.044,32,53.8,0.9999,0.175,0.145],["qr_barcodes","bar_15_code39_m2px.png","RLE",74238,27.93,96.4,7.3,1.2,0.0,0.0,0,null,1.0,0.286,0.174],["qr_barcodes","bar_15_code39_m2px.png","Huffman",266541,7.78,87.1,132.5,22.6,0.0,0.0,0,null,1.0,1.028,0.174],["qr_barcodes","bar_15_code39_m2px.png","JPEG",45160,45.92,97.8,7.5,7.2,0.201,0.038,42,55.1,0.9999,0.174,0.174],["qr_barcodes","qr_01_m12px_H.png","RLE",21230,97.67,99.0,6.9,1.1,0.0,0.0,0,null,1.0,0.082,0.117],["qr_barcodes","qr_01_m12px_H.png","Huffman",259456,7.99,87.5,130.7,20.0,0.0,0.0,0,null,1.0,1.001,0.117],["qr_barcodes","qr_01_m12px_H.png","JPEG",38418,53.97,98.1,7.5,6.5,0.286,0.033,33,53.6,0.999,0.148,0.117],["qr_barcodes","qr_02_m8px_M.png","RLE",20550,100.91,99.0,6.7,0.9,0.0,0.0,0,null,1.0,0.079,0.084],["qr_barcodes","qr_02_m8px_M.png","Huffman",259456,7.99,87.5,128.6,20.4,0.0,0.0,0,null,1.0,1.001,0.084],["qr_barcodes","qr_02_m8px_M.png","JPEG",28532,72.68,98.6,7.7,6.4,0.002,0.002,1,74.4,1.0,0.11,0.084],["qr_barcodes","qr_03_m6px_L.png","RLE",21208,97.77,99.0,8.3,1.0,0.0,0.0,0,null,1.0,0.082,0.063],["qr_barcodes","qr_03_m6px_L.png","Huffman",259456,7.99,87.5,130.2,19.5,0.0,0.0,0,null,1.0,1.001,0.063],["qr_barcodes","qr_03_m6px_L.png","JPEG",38520,53.83,98.1,7.4,6.7,0.443,0.041,39,51.7,0.9996,0.149,0.063],["qr_barcodes","qr_04_m4px_Q.png","RLE",22804,90.93,98.9,6.6,1.0,0.0,0.0,0,null,1.0,0.088,0.057],["qr_barcodes","qr_04_m4px_Q.png","Huffman",259456,7.99,87.5,130.6,20.2,0.0,0.0,0,null,1.0,1.001,0.057],["qr_barcodes","qr_04_m4px_Q.png","JPEG",39383,52.65,98.1,7.8,6.9,0.389,0.039,33,52.2,0.9998,0.152,0.057],["qr_barcodes","qr_05_m3px_M.png","RLE",22542,91.99,98.9,6.4,1.0,0.0,0.0,0,null,1.0,0.087,0.042],["qr_barcodes","qr_05_m3px_M.png","Huffman",259456,7.99,87.5,130.2,19.9,0.0,0.0,0,null,1.0,1.001,0.042],["qr_barcodes","qr_05_m3px_M.png","JPEG",35627,58.2,98.3,7.4,6.8,0.399,0.034,39,52.1,0.9999,0.137,0.042],["qr_barcodes","qr_06_m3px_L.png","RLE",20550,100.91,99.0,6.4,0.9,0.0,0.0,0,null,1.0,0.079,0.024],["qr_barcodes","qr_06_m3px_L.png","Huffman",259456,7.99,87.5,131.9,19.6,0.0,0.0,0,null,1.0,1.001,0.024],["qr_barcodes","qr_06_m3px_L.png","JPEG",31027,66.83,98.5,7.4,10.3,0.221,0.019,38,54.7,0.9999,0.12,0.024],["qr_barcodes","qr_07_m10px_H.png","RLE",21956,94.44,98.9,6.6,1.0,0.0,0.0,0,null,1.0,0.085,0.116],["qr_barcodes","qr_07_m10px_H.png","Huffman",259456,7.99,87.5,129.0,20.1,0.0,0.0,0,null,1.0,1.001,0.116],["qr_barcodes","qr_07_m10px_H.png","JPEG",35860,57.82,98.3,7.3,7.8,0.429,0.068,25,51.8,0.9988,0.138,0.116],["qr_barcodes","qr_08_m6px_M.png","RLE",18964,109.34,99.1,6.4,0.9,0.0,0.0,0,null,1.0,0.073,0.038],["qr_barcodes","qr_08_m6px_M.png","Huffman",259456,7.99,87.5,132.7,20.6,0.0,0.0,0,null,1.0,1.001,0.038],["qr_barcodes","qr_08_m6px_M.png","JPEG",27462,75.51,98.7,7.6,6.8,0.105,0.02,24,57.9,0.9996,0.106,0.038],["qr_barcodes","qr_09_m8px_Q.png","RLE",19352,107.15,99.1,6.4,0.9,0.0,0.0,0,null,1.0,0.075,0.059],["qr_barcodes","qr_09_m8px_Q.png","Huffman",259456,7.99,87.5,127.9,20.6,0.0,0.0,0,null,1.0,1.001,0.059],["qr_barcodes","qr_09_m8px_Q.png","JPEG",27382,75.73,98.7,7.4,6.9,0.002,0.002,1,75.8,1.0,0.106,0.059],["qr_barcodes","qr_10_m5px_M.png","RLE",19512,106.27,99.1,6.1,0.9,0.0,0.0,0,null,1.0,0.075,0.038],["qr_barcodes","qr_10_m5px_M.png","Huffman",259456,7.99,87.5,126.4,21.2,0.0,0.0,0,null,1.0,1.001,0.038],["qr_barcodes","qr_10_m5px_M.png","JPEG",30403,68.2,98.5,7.6,6.7,0.335,0.037,32,52.9,0.9998,0.117,0.038],["qr_barcodes","qr_11_m6px_M.png","RLE",19778,104.84,99.0,6.3,0.9,0.0,0.0,0,null,1.0,0.076,0.052],["qr_barcodes","qr_11_m6px_M.png","Huffman",259456,7.99,87.5,128.9,19.8,0.0,0.0,0,null,1.0,1.001,0.052],["qr_barcodes","qr_11_m6px_M.png","JPEG",34401,60.28,98.3,8.1,6.7,0.296,0.029,39,53.4,0.9997,0.133,0.052],["qr_barcodes","qr_12_m4px_L.png","RLE",21632,95.86,99.0,6.3,0.9,0.0,0.0,0,null,1.0,0.083,0.047],["qr_barcodes","qr_12_m4px_L.png","Huffman",259456,7.99,87.5,127.5,21.1,0.0,0.0,0,null,1.0,1.001,0.047],["qr_barcodes","qr_12_m4px_L.png","JPEG",36205,57.27,98.3,7.5,7.3,0.315,0.032,33,53.1,0.9998,0.14,0.047],["qr_barcodes","qr_13_m14px_H.png","RLE",21834,94.97,98.9,6.5,1.0,0.0,0.0,0,null,1.0,0.084,0.153],["qr_barcodes","qr_13_m14px_H.png","Huffman",259456,7.99,87.5,128.0,19.7,0.0,0.0,0,null,1.0,1.001,0.153],["qr_barcodes","qr_13_m14px_H.png","JPEG",39192,52.91,98.1,9.4,6.6,0.584,0.068,31,50.5,0.9988,0.151,0.153],["qr_barcodes","qr_14_m5px_H.png","RLE",24546,84.48,98.8,6.7,1.0,0.0,0.0,0,null,1.0,0.095,0.081],["qr_barcodes","qr_14_m5px_H.png","Huffman",259456,7.99,87.5,130.5,20.1,0.0,0.0,0,null,1.0,1.001,0.081],["qr_barcodes","qr_14_m5px_H.png","JPEG",44659,46.43,97.8,7.4,6.8,0.682,0.06,43,49.8,0.9996,0.172,0.081],["qr_barcodes","qr_15_m7px_L.png","RLE",20224,102.53,99.0,6.7,1.0,0.0,0.0,0,null,1.0,0.078,0.066],["qr_barcodes","qr_15_m7px_L.png","Huffman",259456,7.99,87.5,129.0,20.0,0.0,0.0,0,null,1.0,1.001,0.066],["qr_barcodes","qr_15_m7px_L.png","JPEG",34283,60.48,98.3,8.0,8.6,0.513,0.056,34,51.0,0.9995,0.132,0.066],["natural","nat_01.png","RLE",3914794,0.53,-88.8,70.0,23.0,0.0,0.0,0,null,1.0,15.103,7.566],["natural","nat_01.png","Huffman",1968316,1.05,5.1,678.7,121.3,0.0,0.0,0,null,1.0,7.594,7.566],["natural","nat_01.png","JPEG",585227,3.54,71.8,14.5,12.4,55.56,5.526,44,30.7,0.9283,2.258,7.566],["natural","nat_02.png","RLE",3518310,0.59,-69.7,66.3,18.9,0.0,0.0,0,null,1.0,13.574,7.709],["natural","nat_02.png","Huffman",2003886,1.03,3.4,675.1,119.8,0.0,0.0,0,null,1.0,7.731,7.709],["natural","nat_02.png","JPEG",585285,3.54,71.8,11.7,13.0,59.955,4.987,62,30.4,0.9634,2.258,7.709],["natural","nat_03.png","RLE",3070814,0.68,-48.1,61.5,18.1,0.0,0.0,0,null,1.0,11.847,7.652],["natural","nat_03.png","Huffman",1992794,1.04,3.9,698.7,127.0,0.0,0.0,0,null,1.0,7.688,7.652],["natural","nat_03.png","JPEG",502541,4.13,75.8,11.5,12.1,45.306,4.219,49,31.6,0.968,1.939,7.652],["natural","nat_04.png","RLE",3619234,0.57,-74.5,65.3,20.4,0.0,0.0,0,null,1.0,13.963,7.506],["natural","nat_04.png","Huffman",1952639,1.06,5.8,667.6,120.3,0.0,0.0,0,null,1.0,7.533,7.506],["natural","nat_04.png","JPEG",465967,4.45,77.5,10.8,11.4,41.877,4.651,50,31.9,0.9304,1.798,7.506],["natural","nat_05.png","RLE",3634620,0.57,-75.3,66.0,20.5,0.0,0.0,0,null,1.0,14.022,7.7],["natural","nat_05.png","Huffman",2005789,1.03,3.3,687.8,126.8,0.0,0.0,0,null,1.0,7.738,7.7],["natural","nat_05.png","JPEG",473846,4.38,77.1,10.8,11.7,43.156,4.569,45,31.8,0.9343,1.828,7.7],["natural","nat_06.png","RLE",3693962,0.56,-78.1,67.2,21.1,0.0,0.0,0,null,1.0,14.251,7.797],["natural","nat_06.png","Huffman",2031560,1.02,2.0,693.5,122.7,0.0,0.0,0,null,1.0,7.838,7.797],["natural","nat_06.png","JPEG",513142,4.04,75.3,10.2,15.3,44.769,4.703,45,31.6,0.9433,1.98,7.797],["natural","nat_07.png","RLE",3714530,0.56,-79.1,68.2,22.2,0.0,0.0,0,null,1.0,14.331,7.789],["natural","nat_07.png","Huffman",2028401,1.02,2.2,713.7,124.8,0.0,0.0,0,null,1.0,7.826,7.789],["natural","nat_07.png","JPEG",563313,3.68,72.8,14.3,12.4,51.997,5.012,45,31.0,0.9477,2.173,7.789],["natural","nat_08.png","RLE",3064230,0.68,-47.8,61.6,18.5,0.0,0.0,0,null,1.0,11.822,7.23],["natural","nat_08.png","Huffman",1884427,1.1,9.1,658.5,119.3,0.0,0.0,0,null,1.0,7.27,7.23],["natural","nat_08.png","JPEG",336293,6.17,83.8,10.1,15.0,26.1,3.051,48,34.0,0.9603,1.297,7.23],["natural","nat_09.png","RLE",4036032,0.51,-94.6,72.5,23.1,0.0,0.0,0,null,1.0,15.571,7.498],["natural","nat_09.png","Huffman",1950785,1.06,5.9,708.0,127.9,0.0,0.0,0,null,1.0,7.526,7.498],["natural","nat_09.png","JPEG",613422,3.38,70.4,13.9,13.2,50.976,5.444,50,31.1,0.9364,2.367,7.498],["natural","nat_10.png","RLE",3287832,0.63,-58.6,59.8,18.2,0.0,0.0,0,null,1.0,12.685,7.883],["natural","nat_10.png","Huffman",2048070,1.01,1.2,713.5,124.2,0.0,0.0,0,null,1.0,7.902,7.883],["natural","nat_10.png","JPEG",620514,3.34,70.1,11.8,12.9,57.935,5.214,51,30.5,0.9641,2.394,7.883],["natural","nat_11.png","RLE",3055786,0.68,-47.4,57.6,16.8,0.0,0.0,0,null,1.0,11.789,7.604],["natural","nat_11.png","Huffman",1977992,1.05,4.6,690.4,123.9,0.0,0.0,0,null,1.0,7.631,7.604],["natural","nat_11.png","JPEG",438877,4.72,78.8,10.0,11.0,34.479,3.78,44,32.8,0.9613,1.693,7.604],["natural","nat_12.png","RLE",3332924,0.62,-60.7,63.6,18.2,0.0,0.0,0,null,1.0,12.859,6.534],["natural","nat_12.png","Huffman",1701874,1.22,17.9,614.2,115.4,0.0,0.0,0,null,1.0,6.566,6.534],["natural","nat_12.png","JPEG",406851,5.1,80.4,10.7,11.5,33.703,3.588,49,32.9,0.9517,1.57,6.534],["natural","nat_13.png","RLE",3334572,0.62,-60.8,65.1,17.9,0.0,0.0,0,null,1.0,12.865,7.812],["natural","nat_13.png","Huffman",2035043,1.02,1.9,696.1,127.7,0.0,0.0,0,null,1.0,7.851,7.812],["natural","nat_13.png","JPEG",296614,6.99,85.7,10.0,9.9,15.563,2.437,41,36.2,0.9573,1.144,7.812],["natural","nat_14.png","RLE",3377422,0.61,-62.9,64.9,19.6,0.0,0.0,0,null,1.0,13.03,7.45],["natural","nat_14.png","Huffman",1939537,1.07,6.5,649.3,118.5,0.0,0.0,0,null,1.0,7.483,7.45],["natural","nat_14.png","JPEG",395209,5.25,80.9,10.6,17.2,28.279,3.548,45,33.6,0.9525,1.525,7.45],["natural","nat_15.png","RLE",3089952,0.67,-49.0,65.6,18.7,0.0,0.0,0,null,1.0,11.921,7.415],["natural","nat_15.png","Huffman",1928039,1.08,7.0,625.8,114.8,0.0,0.0,0,null,1.0,7.438,7.415],["natural","nat_15.png","JPEG",303096,6.84,85.4,9.6,10.0,15.261,2.18,52,36.3,0.9755,1.169,7.415],["natural","nat_16.png","RLE",3200378,0.65,-54.3,65.1,18.1,0.0,0.0,0,null,1.0,12.347,7.301],["natural","nat_16.png","Huffman",1900838,1.09,8.3,672.2,123.3,0.0,0.0,0,null,1.0,7.333,7.301],["natural","nat_16.png","JPEG",283072,7.33,86.3,9.1,9.6,13.443,2.26,37,36.8,0.9678,1.092,7.301],["natural","nat_17.png","RLE",3627296,0.57,-74.9,69.3,19.6,0.0,0.0,0,null,1.0,13.994,7.448],["natural","nat_17.png","Huffman",1940515,1.07,6.4,678.0,116.6,0.0,0.0,0,null,1.0,7.487,7.448],["natural","nat_17.png","JPEG",330463,6.27,84.1,9.9,12.3,13.574,2.422,48,36.8,0.9541,1.275,7.448],["natural","nat_18.png","RLE",3266826,0.63,-57.5,65.9,18.8,0.0,0.0,0,null,1.0,12.603,7.568],["natural","nat_18.png","Huffman",1968547,1.05,5.1,681.5,116.0,0.0,0.0,0,null,1.0,7.595,7.568],["natural","nat_18.png","JPEG",193131,10.74,90.7,9.3,8.9,6.24,1.685,32,40.2,0.9555,0.745,7.568],["natural","nat_19.png","RLE",3836390,0.54,-85.0,68.9,20.5,0.0,0.0,0,null,1.0,14.801,7.819],["natural","nat_19.png","Huffman",2035587,1.02,1.8,684.7,121.5,0.0,0.0,0,null,1.0,7.853,7.819],["natural","nat_19.png","JPEG",425847,4.87,79.5,10.5,11.1,23.633,3.306,43,34.4,0.9606,1.643,7.819],["natural","nat_20.png","RLE",3846900,0.54,-85.5,71.2,22.0,0.0,0.0,0,null,1.0,14.841,7.671],["natural","nat_20.png","Huffman",1995228,1.04,3.8,711.3,125.1,0.0,0.0,0,null,1.0,7.698,7.671],["natural","nat_20.png","JPEG",530531,3.91,74.4,11.1,12.3,45.835,4.821,50,31.5,0.9394,2.047,7.671],["natural","nat_21.png","RLE",3255882,0.64,-57.0,69.2,18.7,0.0,0.0,0,null,1.0,12.561,6.946],["natural","nat_21.png","Huffman",1807997,1.15,12.8,628.6,109.0,0.0,0.0,0,null,1.0,6.975,6.946],["natural","nat_21.png","JPEG",178291,11.63,91.4,9.5,13.1,8.97,1.908,35,38.6,0.9526,0.688,6.946],["natural","nat_22.png","RLE",3524482,0.59,-70.0,69.6,21.8,0.0,0.0,0,null,1.0,13.598,7.507],["natural","nat_22.png","Huffman",1951804,1.06,5.9,674.3,119.8,0.0,0.0,0,null,1.0,7.53,7.507],["natural","nat_22.png","JPEG",339290,6.11,83.6,9.9,10.5,19.155,2.845,42,35.3,0.9508,1.309,7.507],["natural","nat_23.png","RLE",3813624,0.54,-83.9,69.3,21.4,0.0,0.0,0,null,1.0,14.713,7.642],["natural","nat_23.png","Huffman",1989130,1.04,4.1,704.9,124.9,0.0,0.0,0,null,1.0,7.674,7.642],["natural","nat_23.png","JPEG",562326,3.69,72.9,11.6,12.5,51.117,5.268,48,31.0,0.9323,2.169,7.642],["natural","nat_24.png","RLE",3824928,0.54,-84.5,69.8,22.1,0.0,0.0,0,null,1.0,14.757,7.278],["natural","nat_24.png","Huffman",1893763,1.09,8.7,667.2,115.0,0.0,0.0,0,null,1.0,7.306,7.278],["natural","nat_24.png","JPEG",345536,6.0,83.3,10.3,15.7,20.861,3.279,43,34.9,0.9242,1.333,7.278],["natural","nat_25.png","RLE",2197680,0.94,-6.0,53.4,13.4,0.0,0.0,0,null,1.0,8.479,7.333],["natural","nat_25.png","Huffman",1909786,1.09,7.9,646.6,115.7,0.0,0.0,0,null,1.0,7.368,7.333],["natural","nat_25.png","JPEG",156126,13.28,92.5,8.6,8.7,7.373,1.389,45,39.5,0.9784,0.602,7.333],["natural","nat_26.png","RLE",3793690,0.55,-83.0,73.9,21.6,0.0,0.0,0,null,1.0,14.636,7.701],["natural","nat_26.png","Huffman",2008361,1.03,3.1,689.5,132.7,0.0,0.0,0,null,1.0,7.748,7.701],["natural","nat_26.png","JPEG",453185,4.58,78.1,10.6,11.6,27.177,3.674,48,33.8,0.9457,1.748,7.701],["natural","nat_27.png","RLE",3995894,0.52,-92.7,70.2,21.8,0.0,0.0,0,null,1.0,15.416,7.651],["natural","nat_27.png","Huffman",1987988,1.04,4.1,684.4,122.6,0.0,0.0,0,null,1.0,7.67,7.651],["natural","nat_27.png","JPEG",520108,3.99,74.9,11.5,14.3,49.487,5.306,52,31.2,0.9032,2.007,7.651],["natural","nat_28.png","RLE",2529316,0.82,-22.0,55.0,14.9,0.0,0.0,0,null,1.0,9.758,7.586],["natural","nat_28.png","Huffman",1974532,1.05,4.8,673.7,121.0,0.0,0.0,0,null,1.0,7.618,7.586],["natural","nat_28.png","JPEG",245693,8.44,88.2,9.3,9.7,12.639,1.97,43,37.1,0.9698,0.948,7.586],["natural","nat_29.png","RLE",3604676,0.58,-73.8,66.5,20.4,0.0,0.0,0,null,1.0,13.907,7.867],["natural","nat_29.png","Huffman",2046738,1.01,1.3,710.6,125.1,0.0,0.0,0,null,1.0,7.896,7.867],["natural","nat_29.png","JPEG",550963,3.76,73.4,11.0,12.3,39.66,4.202,53,32.1,0.962,2.126,7.867],["natural","nat_30.png","RLE",2797516,0.74,-34.9,60.2,18.5,0.0,0.0,0,null,1.0,10.793,7.761],["natural","nat_30.png","Huffman",2021724,1.03,2.5,662.7,125.2,0.0,0.0,0,null,1.0,7.8,7.761],["natural","nat_30.png","JPEG",277830,7.46,86.6,11.8,9.7,14.41,2.157,57,36.5,0.971,1.072,7.761],["gradients_noise","grad_01.png","RLE",552960,3.75,73.3,20.6,5.1,0.0,0.0,0,null,1.0,2.133,7.995],["gradients_noise","grad_01.png","Huffman",2073856,1.0,-0.0,658.2,119.5,0.0,0.0,0,null,1.0,8.001,7.995],["gradients_noise","grad_01.png","JPEG",38130,54.38,98.2,7.5,6.6,0.264,0.264,1,53.9,0.9975,0.147,7.995],["gradients_noise","grad_02.png","RLE",16520,125.52,99.2,6.6,0.8,0.0,0.0,0,null,1.0,0.064,7.57],["gradients_noise","grad_02.png","Huffman",1980256,1.05,4.5,640.5,121.0,0.0,0.0,0,null,1.0,7.64,7.57],["gradients_noise","grad_02.png","JPEG",38172,54.32,98.2,7.3,7.9,0.356,0.356,1,52.6,0.9966,0.147,7.57],["gradients_noise","grad_03.png","RLE",354716,5.85,82.9,15.0,3.6,0.0,0.0,0,null,1.0,1.369,7.756],["gradients_noise","grad_03.png","Huffman",2022181,1.03,2.5,658.8,122.9,0.0,0.0,0,null,1.0,7.802,7.756],["gradients_noise","grad_03.png","JPEG",30321,68.39,98.5,7.1,7.8,0.224,0.224,1,54.6,0.9973,0.117,7.756],["gradients_noise","grad_04.png","RLE",45360,45.71,97.8,7.4,1.0,0.0,0.0,0,null,1.0,0.175,4.372],["gradients_noise","grad_04.png","Huffman",1153696,1.8,44.4,379.1,70.4,0.0,0.0,0,null,1.0,4.451,4.372],["gradients_noise","grad_04.png","JPEG",25407,81.62,98.8,7.9,6.6,0.0,0.0,0,null,1.0,0.098,4.372],["gradients_noise","grad_05.png","RLE",16280,127.37,99.2,6.7,1.0,0.0,0.0,0,null,1.0,0.063,3.422],["gradients_noise","grad_05.png","Huffman",907456,2.29,56.2,316.2,57.3,0.0,0.0,0,null,1.0,3.501,3.422],["gradients_noise","grad_05.png","JPEG",24634,84.18,98.8,9.4,6.6,0.019,0.019,1,65.5,0.9998,0.095,3.422],["gradients_noise","grad_06.png","RLE",579178,3.58,72.1,17.8,4.8,0.0,0.0,0,null,1.0,2.234,7.432],["gradients_noise","grad_06.png","Huffman",1935706,1.07,6.6,658.8,111.7,0.0,0.0,0,null,1.0,7.468,7.432],["gradients_noise","grad_06.png","JPEG",40263,51.5,98.1,7.5,7.1,0.39,0.389,2,52.2,0.9954,0.155,7.432],["gradients_noise","grad_07.png","RLE",579178,3.58,72.1,18.1,4.7,0.0,0.0,0,null,1.0,2.234,7.432],["gradients_noise","grad_07.png","Huffman",1935706,1.07,6.6,637.5,113.1,0.0,0.0,0,null,1.0,7.468,7.432],["gradients_noise","grad_07.png","JPEG",40280,51.48,98.1,7.7,6.7,0.39,0.389,2,52.2,0.9954,0.155,7.432],["gradients_noise","grad_08.png","RLE",503192,4.12,75.7,17.6,4.4,0.0,0.0,0,null,1.0,1.941,7.477],["gradients_noise","grad_08.png","Huffman",1952740,1.06,5.8,674.6,114.0,0.0,0.0,0,null,1.0,7.534,7.477],["gradients_noise","grad_08.png","JPEG",47012,44.11,97.7,7.8,11.8,0.328,0.326,2,53.0,0.9958,0.181,7.477],["gradients_noise","grad_09.png","RLE",167848,12.35,91.9,11.2,1.7,0.0,0.0,0,null,1.0,0.648,6.55],["gradients_noise","grad_09.png","Huffman",1704961,1.22,17.8,584.9,100.6,0.0,0.0,0,null,1.0,6.578,6.55],["gradients_noise","grad_09.png","JPEG",31210,66.44,98.5,8.7,6.8,0.201,0.2,2,55.1,0.9977,0.12,6.55],["gradients_noise","grad_10.png","RLE",734818,2.82,64.6,24.8,6.0,0.0,0.0,0,null,1.0,2.835,6.754],["gradients_noise","grad_10.png","Huffman",1758402,1.18,15.2,574.8,104.8,0.0,0.0,0,null,1.0,6.784,6.754],["gradients_noise","grad_10.png","JPEG",45377,45.7,97.8,7.5,7.2,0.327,0.321,2,53.0,0.996,0.175,6.754],["gradients_noise","grad_11.png","RLE",1421148,1.46,31.5,39.2,10.2,0.0,0.0,0,null,1.0,5.483,6.782],["gradients_noise","grad_11.png","Huffman",1769691,1.17,14.7,603.2,110.9,0.0,0.0,0,null,1.0,6.828,6.782],["gradients_noise","grad_11.png","JPEG",56486,36.71,97.3,7.5,12.4,0.413,0.394,3,52.0,0.9948,0.218,6.782],["gradients_noise","grad_12.png","RLE",489922,4.23,76.4,18.0,4.1,0.0,0.0,0,null,1.0,1.89,7.268],["gradients_noise","grad_12.png","Huffman",1895011,1.09,8.6,626.3,110.1,0.0,0.0,0,null,1.0,7.311,7.268],["gradients_noise","grad_12.png","JPEG",41991,49.38,98.0,7.8,7.4,0.332,0.331,2,52.9,0.996,0.162,7.268],["gradients_noise","grad_13.png","RLE",308880,6.71,85.1,13.3,3.1,0.0,0.0,0,null,1.0,1.192,5.505],["gradients_noise","grad_13.png","Huffman",1434091,1.45,30.8,468.5,84.5,0.0,0.0,0,null,1.0,5.533,5.505],["gradients_noise","grad_13.png","JPEG",31751,65.31,98.5,6.8,6.8,0.113,0.113,1,57.6,0.9988,0.122,5.505],["gradients_noise","grad_14.png","RLE",225902,9.18,89.1,11.1,1.9,0.0,0.0,0,null,1.0,0.872,7.834],["gradients_noise","grad_14.png","Huffman",2041193,1.02,1.6,697.5,122.8,0.0,0.0,0,null,1.0,7.875,7.834],["gradients_noise","grad_14.png","JPEG",33131,62.59,98.4,7.7,6.9,0.172,0.171,10,55.8,0.9979,0.128,7.834],["gradients_noise","grad_15.png","RLE",1125092,1.84,45.7,33.3,7.7,0.0,0.0,0,null,1.0,4.341,7.43],["gradients_noise","grad_15.png","Huffman",1930499,1.07,6.9,631.7,113.6,0.0,0.0,0,null,1.0,7.448,7.43],["gradients_noise","grad_15.png","JPEG",51825,40.01,97.5,8.0,10.9,0.366,0.355,3,52.5,0.9955,0.2,7.43],["gradients_noise","noise_01.png","RLE",3913290,0.53,-88.7,71.0,22.0,0.0,0.0,0,null,1.0,15.098,4.371],["gradients_noise","noise_01.png","Huffman",1141555,1.82,44.9,447.9,81.4,0.0,0.0,0,null,1.0,4.404,4.371],["gradients_noise","noise_01.png","JPEG",190892,10.86,90.8,9.1,9.1,18.893,3.447,22,35.4,0.8018,0.736,4.371],["gradients_noise","noise_02.png","RLE",4030084,0.51,-94.4,71.3,21.8,0.0,0.0,0,null,1.0,15.548,5.37],["gradients_noise","noise_02.png","Huffman",1400241,1.48,32.5,535.5,96.4,0.0,0.0,0,null,1.0,5.402,5.37],["gradients_noise","noise_02.png","JPEG",384847,5.39,81.4,10.8,11.2,53.755,5.813,39,30.8,0.7712,1.485,5.37],["gradients_noise","noise_03.png","RLE",4088328,0.51,-97.2,69.9,22.0,0.0,0.0,0,null,1.0,15.773,6.369],["gradients_noise","noise_03.png","Huffman",1659284,1.25,20.0,609.3,109.2,0.0,0.0,0,null,1.0,6.402,6.369],["gradients_noise","noise_03.png","JPEG",649128,3.19,68.7,12.2,14.1,90.392,7.52,49,28.6,0.8946,2.504,6.369],["gradients_noise","noise_04.png","RLE",4117842,0.5,-98.6,72.9,22.0,0.0,0.0,0,null,1.0,15.887,7.36],["gradients_noise","noise_04.png","Huffman",1916061,1.08,7.6,691.9,121.7,0.0,0.0,0,null,1.0,7.392,7.36],["gradients_noise","noise_04.png","JPEG",908043,2.28,56.2,14.3,16.0,94.975,7.704,50,28.4,0.9687,3.503,7.36],["gradients_noise","noise_05.png","RLE",4030482,0.51,-94.4,73.9,22.3,0.0,0.0,0,null,1.0,15.55,7.563],["gradients_noise","noise_05.png","Huffman",1979056,1.05,4.6,707.7,125.8,0.0,0.0,0,null,1.0,7.635,7.563],["gradients_noise","noise_05.png","JPEG",385816,5.37,81.4,10.3,12.5,53.745,5.813,39,30.8,0.7714,1.488,7.563],["gradients_noise","noise_06.png","RLE",4099820,0.51,-97.7,71.3,21.7,0.0,0.0,0,null,1.0,15.817,7.766],["gradients_noise","noise_06.png","Huffman",2027638,1.02,2.2,715.9,133.6,0.0,0.0,0,null,1.0,7.823,7.766],["gradients_noise","noise_06.png","JPEG",731807,2.83,64.7,13.6,14.7,93.335,7.627,50,28.4,0.9265,2.823,7.766],["gradients_noise","noise_07.png","RLE",4130886,0.5,-99.2,73.1,24.7,0.0,0.0,0,null,1.0,15.937,7.998],["gradients_noise","noise_07.png","Huffman",2073816,1.0,-0.0,724.9,119.5,0.0,0.0,0,null,1.0,8.001,7.998],["gradients_noise","noise_07.png","JPEG",1152460,1.8,44.4,15.3,19.8,90.945,7.509,52,28.5,0.9912,4.446,7.998],["gradients_noise","noise_08.png","RLE",86050,24.1,95.9,9.1,1.3,0.0,0.0,0,null,1.0,0.332,0.091],["gradients_noise","noise_08.png","Huffman",262056,7.91,87.4,133.3,22.6,0.0,0.0,0,null,1.0,1.011,0.091],["gradients_noise","noise_08.png","JPEG",309339,6.7,85.1,9.8,10.3,45.634,3.408,50,31.5,0.8468,1.193,0.091],["gradients_noise","noise_09.png","RLE",765710,2.71,63.1,25.2,5.8,0.0,0.0,0,null,1.0,2.954,0.568],["gradients_noise","noise_09.png","Huffman",285337,7.27,86.2,155.4,25.8,0.0,0.0,0,null,1.0,1.101,0.568],["gradients_noise","noise_09.png","JPEG",901994,2.3,56.5,13.9,17.2,90.422,7.313,53,28.6,0.956,3.48,0.568],["gradients_noise","noise_10.png","RLE",3747420,0.55,-80.7,68.0,21.1,0.0,0.0,0,null,1.0,14.458,4.311],["gradients_noise","noise_10.png","Huffman",1123007,1.85,45.8,454.3,78.3,0.0,0.0,0,null,1.0,4.333,4.311],["gradients_noise","noise_10.png","JPEG",869080,2.39,58.1,13.6,18.0,92.65,7.556,51,28.5,0.96,3.353,4.311],["gradients_noise","noise_11.png","RLE",4090354,0.51,-97.3,74.6,23.3,0.0,0.0,0,null,1.0,15.781,7.698],["gradients_noise","noise_11.png","Huffman",2007915,1.03,3.2,725.2,126.6,0.0,0.0,0,null,1.0,7.747,7.698],["gradients_noise","noise_11.png","JPEG",774310,2.68,62.7,12.8,15.1,88.849,7.398,52,28.6,0.9269,2.987,7.698],["gradients_noise","noise_12.png","RLE",3912494,0.53,-88.7,70.3,21.9,0.0,0.0,0,null,1.0,15.094,5.376],["gradients_noise","noise_12.png","Huffman",1400792,1.48,32.4,521.6,100.7,0.0,0.0,0,null,1.0,5.404,5.376],["gradients_noise","noise_12.png","JPEG",341621,6.07,83.5,10.0,10.2,8.892,2.338,18,38.6,0.9583,1.318,5.376],["gradients_noise","noise_13.png","RLE",4069078,0.51,-96.2,73.4,22.9,0.0,0.0,0,null,1.0,15.699,6.563],["gradients_noise","noise_13.png","Huffman",1711358,1.21,17.5,647.7,119.3,0.0,0.0,0,null,1.0,6.602,6.563],["gradients_noise","noise_13.png","JPEG",540545,3.84,73.9,11.4,17.0,79.392,7.053,47,29.1,0.8428,2.085,6.563],["gradients_noise","noise_14.png","RLE",4063196,0.51,-95.9,68.8,22.4,0.0,0.0,0,null,1.0,15.676,6.958],["gradients_noise","noise_14.png","Huffman",1812395,1.14,12.6,645.7,121.4,0.0,0.0,0,null,1.0,6.992,6.958],["gradients_noise","noise_14.png","JPEG",639338,3.24,69.2,12.1,14.2,81.175,6.979,49,29.0,0.959,2.467,6.958],["gradients_noise","noise_15.png","RLE",516336,4.02,75.1,15.8,4.3,0.0,0.0,0,null,1.0,1.992,7.995],["gradients_noise","noise_15.png","Huffman",2073856,1.0,-0.0,682.2,119.5,0.0,0.0,0,null,1.0,8.001,7.995],["gradients_noise","noise_15.png","JPEG",60992,34.0,97.1,7.4,7.2,0.0,0.0,0,null,1.0,0.235,7.995]];
+  const CAT = { textured: 'Textured', blobs: 'Two blobs', high_frequency: 'High frequency', medical: 'Medical scans', qr_barcodes: 'QR & barcodes', natural: 'Natural photos', gradients_noise: 'Gradients & noise' };
+  let method = 'JPEG', cat = 'all';
+  const kb = b => (b / 1000).toLocaleString('en-US', { maximumFractionDigits: b < 10000 ? 2 : 1 }) + ' kB';
+  const ms = v => (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US')) + ' ms';
+  const f = (v, d) => v.toFixed(d);
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  function render() {
+    const rows = DATA.filter(r => r[2] === method && (cat === 'all' || r[0] === cat));
+    const lossless = method !== 'JPEG';
+    document.getElementById('losslessNote').hidden = !lossless;
+    const fin = rows.filter(r => r[11] !== null).map(r => r[11]);
+    const exact = rows.length - fin.length;
+    const tiles = [
+      ['Mean ratio', '×' + f(mean(rows.map(r => r[4])), 2), 'original ÷ compressed', mean(rows.map(r => r[4])) < 1],
+      ['Mean space saved', f(mean(rows.map(r => r[5])), 1) + '%', 'of the 2.07 MB original', mean(rows.map(r => r[5])) < 0],
+      ['Mean entropy', f(mean(rows.map(r => r[14])), 2) + ' b/px', 'of the original images'],
+      ['Mean output', f(mean(rows.map(r => r[13])), 2) + ' b/px', 'bits per pixel after coding'],
+      ['Mean encode time', ms(mean(rows.map(r => r[6]))), 'compress one image'],
+      ['Mean decode time', ms(mean(rows.map(r => r[7]))), 'decompress one image'],
+      ['Mean MSE', f(mean(rows.map(r => r[8])), 2), 'gray levels²'],
+      ['Mean MAE', f(mean(rows.map(r => r[9])), 3), 'gray levels'],
+      ['Mean PSNR', fin.length ? f(mean(fin), 1) + ' dB' : '∞', exact ? (exact === rows.length ? 'every image exact' : exact + ' exact image' + (exact > 1 ? 's' : '') + ' (∞) left out') : 'over all images'],
+      ['Mean SSIM', f(mean(rows.map(r => r[12])), 4), '1 = identical']
+    ];
+    document.getElementById('summary').innerHTML = tiles.map(t =>
+      `<div><span>${t[0]}</span><b class="${t[3] ? 'neg' : ''}">${t[1]}</b><small>${t[2]}</small></div>`).join('');
+    document.getElementById('imgRows').innerHTML = rows.map(r => {
+      const ex = r[11] === null;
+      return `<tr class="${ex ? 'exact' : ''}">
+        <td><div style="display:flex;gap:10px;align-items:center"><img src="thumbs/${r[1]}" alt="" loading="lazy"><span class="name">${r[1].replace('.png', '')}<small>${CAT[r[0]]}</small></span></div></td>
+        <td class="num">${f(r[14], 2)} b/px</td>
+        <td class="num">×${f(8 / r[14], 2)}</td>
+        <td class="num">${kb(r[3])}</td>
+        <td class="num ${r[13] < r[14] ? 'good' : ''}">${f(r[13], 2)}</td>
+        <td class="num ${r[4] < 1 ? 'neg' : ''}">×${f(r[4], 2)}</td>
+        <td class="num ${r[5] < 0 ? 'neg' : ''}">${f(r[5], 1)}%</td>
+        <td class="num">${ms(r[6])}</td>
+        <td class="num">${ms(r[7])}</td>
+        <td class="num e">${lossless ? '0' : f(r[8], 3)}</td>
+        <td class="num e">${lossless ? '0' : f(r[9], 3)}</td>
+        <td class="num e">${r[10]}</td>
+        <td class="num p">${ex ? '∞' : f(r[11], 1) + ' dB'}</td>
+        <td class="num">${f(r[12], 4)}</td></tr>`;
+    }).join('');
+    document.querySelectorAll('#methodTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === method ? 'true' : 'false'));
+    document.querySelectorAll('#catTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === cat ? 'true' : 'false'));
+  }
+  document.querySelectorAll('#methodTabs button').forEach(b => b.addEventListener('click', () => { method = b.dataset.m; render(); }));
+  document.querySelectorAll('#catTabs button').forEach(b => b.addEventListener('click', () => { cat = b.dataset.c; render(); }));
+  render();
+})();
+</script>
+
+<script>
+(function () {
+  const HV = [{"stem":"text_06_calibri10pt","name":"Text, 10 px","kind":"text","cat":"high_frequency","crop":"1:1 crop at (0,0), 480x272 px","lv":{"10":{"q":10,"bytes":166667,"ratio":12.4,"psnr":19.76,"mse":687.32,"mae":11.918,"ssim":0.8806,"ai":{"psnr":19.62,"mse":709.75,"ssim":0.8991,"jpeg_psnr_same_region":18.34,"jpeg_ssim_same_region":0.8328,"seconds":3.4,"region":"1:1 crop at (0,0), 480x272 px"}},"5":{"q":5,"bytes":119651,"ratio":17.3,"psnr":18.35,"mse":951.44,"mae":17.215,"ssim":0.8414,"ai":{"psnr":17.86,"mse":1064.12,"ssim":0.8412,"jpeg_psnr_same_region":17.01,"jpeg_ssim_same_region":0.7789,"seconds":3.4,"region":"1:1 crop at (0,0), 480x272 px"}},"2":{"q":2,"bytes":95036,"ratio":21.8,"psnr":17.28,"mse":1216.57,"mae":16.013,"ssim":0.7984,"ai":{"psnr":16.38,"mse":1496.98,"ssim":0.7645,"jpeg_psnr_same_region":15.89,"jpeg_ssim_same_region":0.7191,"seconds":3.3,"region":"1:1 crop at (0,0), 480x272 px"}}}},{"stem":"text_01_arial14pt","name":"Text, 14 px","kind":"text","cat":"high_frequency","crop":"1:1 crop at (0,0), 480x272 px","lv":{"10":{"q":10,"bytes":229730,"ratio":9.0,"psnr":18.9,"mse":837.94,"mae":15.069,"ssim":0.8403,"ai":{"psnr":22.74,"mse":345.61,"ssim":0.9597,"jpeg_psnr_same_region":18.92,"jpeg_ssim_same_region":0.8388,"seconds":3.3,"region":"1:1 crop at (0,0), 480x272 px"}},"5":{"q":5,"bytes":163170,"ratio":12.7,"psnr":17.39,"mse":1186.61,"mae":19.57,"ssim":0.7914,"ai":{"psnr":19.82,"mse":677.02,"ssim":0.9129,"jpeg_psnr_same_region":17.43,"jpeg_ssim_same_region":0.7912,"seconds":3.0,"region":"1:1 crop at (0,0), 480x272 px"}},"2":{"q":2,"bytes":127997,"ratio":16.2,"psnr":16.03,"mse":1622.33,"mae":20.26,"ssim":0.7368,"ai":{"psnr":17.24,"mse":1228.85,"ssim":0.8312,"jpeg_psnr_same_region":16.04,"jpeg_ssim_same_region":0.7342,"seconds":2.9,"region":"1:1 crop at (0,0), 480x272 px"}}}},{"stem":"text_04_verdana48pt","name":"Text, 48 px","kind":"text","cat":"high_frequency","crop":"1:1 crop at (0,0), 480x272 px","lv":{"10":{"q":10,"bytes":111866,"ratio":18.5,"psnr":25.95,"mse":165.16,"mae":4.408,"ssim":0.943,"ai":{"psnr":33.24,"mse":30.82,"ssim":0.9956,"jpeg_psnr_same_region":25.87,"jpeg_ssim_same_region":0.9425,"seconds":2.9,"region":"1:1 crop at (0,0), 480x272 px"}},"5":{"q":5,"bytes":82289,"ratio":25.2,"psnr":23.38,"mse":298.55,"mae":10.172,"ssim":0.9265,"ai":{"psnr":28.79,"mse":85.84,"ssim":0.9882,"jpeg_psnr_same_region":23.3,"jpeg_ssim_same_region":0.9266,"seconds":3.2,"region":"1:1 crop at (0,0), 480x272 px"}},"2":{"q":2,"bytes":65610,"ratio":31.6,"psnr":21.82,"mse":427.43,"mae":6.966,"ssim":0.897,"ai":{"psnr":25.12,"mse":199.86,"ssim":0.9653,"jpeg_psnr_same_region":21.77,"jpeg_ssim_same_region":0.8966,"seconds":3.3,"region":"1:1 crop at (0,0), 480x272 px"}}}},{"stem":"chess_03_sq4px","name":"Chessboard 4 px","kind":"pattern","cat":"high_frequency","crop":"1:1 crop at (0,0), 480x272 px","lv":{"10":{"q":10,"bytes":372930,"ratio":5.6,"psnr":22.1,"mse":400.59,"mae":10.281,"ssim":0.9861,"pattern_kept":92.9,"ai":{"psnr":27.22,"mse":123.28,"ssim":0.9958,"jpeg_psnr_same_region":22.1,"jpeg_ssim_same_region":0.9861,"seconds":4.0,"region":"1:1 crop at (0,0), 480x272 px"}},"5":{"q":5,"bytes":320280,"ratio":6.5,"psnr":24.09,"mse":253.38,"mae":7.438,"ssim":0.9913,"pattern_kept":94.8,"ai":{"psnr":25.61,"mse":178.73,"ssim":0.9938,"jpeg_psnr_same_region":24.09,"jpeg_ssim_same_region":0.9914,"seconds":4.1,"region":"1:1 crop at (0,0), 480x272 px"}},"2":{"q":2,"bytes":263580,"ratio":7.9,"psnr":20.4,"mse":592.62,"mae":17.625,"ssim":0.978,"pattern_kept":87.2,"ai":{"psnr":22.63,"mse":354.83,"ssim":0.987,"jpeg_psnr_same_region":20.4,"jpeg_ssim_same_region":0.978,"seconds":4.9,"region":"1:1 crop at (0,0), 480x272 px"}}}},{"stem":"chess_06_sq3px","name":"Chessboard 3 px","kind":"pattern","cat":"high_frequency","crop":"1:1 crop at (0,0), 480x272 px","lv":{"10":{"q":10,"bytes":452119,"ratio":4.6,"psnr":18.05,"mse":1019.54,"mae":18.122,"ssim":0.9644,"pattern_kept":88.2,"ai":{"psnr":18.65,"mse":888.11,"ssim":0.9683,"jpeg_psnr_same_region":18.03,"jpeg_ssim_same_region":0.9646,"seconds":3.5,"region":"1:1 crop at (0,0), 480x272 px"}},"5":{"q":5,"bytes":349080,"ratio":5.9,"psnr":15.98,"mse":1640.91,"mae":24.316,"ssim":0.9412,"pattern_kept":84.8,"ai":{"psnr":16.78,"mse":1365.81,"ssim":0.9503,"jpeg_psnr_same_region":15.96,"jpeg_ssim_same_region":0.9415,"seconds":2.7,"region":"1:1 crop at (0,0), 480x272 px"}},"2":{"q":2,"bytes":332880,"ratio":6.2,"psnr":15.92,"mse":1662.1,"mae":23.156,"ssim":0.9416,"pattern_kept":85.9,"ai":{"psnr":17.03,"mse":1287.83,"ssim":0.9543,"jpeg_psnr_same_region":15.9,"jpeg_ssim_same_region":0.942,"seconds":2.5,"region":"1:1 crop at (0,0), 480x272 px"}}}},{"stem":"stripes_01_vertical1px","name":"Stripes 1 px","kind":"pattern","cat":"high_frequency","crop":"1:1 crop at (0,0), 480x272 px","lv":{"10":{"q":10,"bytes":259530,"ratio":8.0,"psnr":null,"mse":0.0,"mae":0.0,"ssim":1.0,"pattern_kept":100.0,"ai":{"psnr":38.45,"mse":9.3,"ssim":0.9997,"jpeg_psnr_same_region":null,"jpeg_ssim_same_region":1.0,"seconds":2.5,"region":"1:1 crop at (0,0), 480x272 px"}},"5":{"q":5,"bytes":194730,"ratio":10.6,"psnr":33.32,"mse":30.25,"mae":3.75,"ssim":0.999,"pattern_kept":97.1,"ai":{"psnr":31.48,"mse":46.22,"ssim":0.9985,"jpeg_psnr_same_region":33.32,"jpeg_ssim_same_region":0.999,"seconds":2.5,"region":"1:1 crop at (0,0), 480x272 px"}},"2":{"q":2,"bytes":194730,"ratio":10.6,"psnr":32.93,"mse":33.12,"mae":2.875,"ssim":0.999,"pattern_kept":97.8,"ai":{"psnr":31.71,"mse":43.82,"ssim":0.9986,"jpeg_psnr_same_region":32.93,"jpeg_ssim_same_region":0.999,"seconds":2.5,"region":"1:1 crop at (0,0), 480x272 px"}}}},{"stem":"tex_03","name":"Broken glass","kind":"pattern","cat":"textured","crop":"1:1 crop at (720,400), 480x272 px","lv":{"10":{"q":10,"bytes":128417,"ratio":16.1,"psnr":25.31,"mse":191.28,"mae":9.479,"ssim":0.8192,"pattern_kept":98.5,"ai":{"psnr":28.73,"mse":87.2,"ssim":0.8997,"jpeg_psnr_same_region":24.77,"jpeg_ssim_same_region":0.7792,"seconds":3.4,"region":"1:1 crop at (720,400), 480x272 px"}},"5":{"q":5,"bytes":82864,"ratio":25.0,"psnr":22.7,"mse":349.06,"mae":13.116,"ssim":0.7298,"pattern_kept":97.8,"ai":{"psnr":25.68,"mse":175.99,"ssim":0.8403,"jpeg_psnr_same_region":22.39,"jpeg_ssim_same_region":0.6843,"seconds":3.4,"region":"1:1 crop at (720,400), 480x272 px"}},"2":{"q":2,"bytes":55936,"ratio":37.1,"psnr":20.19,"mse":622.63,"mae":17.56,"ssim":0.6356,"pattern_kept":98.0,"ai":{"psnr":22.17,"mse":394.91,"ssim":0.7095,"jpeg_psnr_same_region":20.24,"jpeg_ssim_same_region":0.5773,"seconds":3.4,"region":"1:1 crop at (720,400), 480x272 px"}}}},{"stem":"tex_01","name":"Rope","kind":"pattern","cat":"textured","crop":"1:1 crop at (720,400), 480x272 px","lv":{"10":{"q":10,"bytes":115704,"ratio":17.9,"psnr":25.38,"mse":188.28,"mae":10.483,"ssim":0.7456,"pattern_kept":98.3,"ai":{"psnr":26.06,"mse":161.01,"ssim":0.7771,"jpeg_psnr_same_region":24.41,"jpeg_ssim_same_region":0.719,"seconds":3.3,"region":"1:1 crop at (720,400), 480x272 px"}},"5":{"q":5,"bytes":64285,"ratio":32.3,"psnr":22.94,"mse":330.19,"mae":13.962,"ssim":0.5893,"pattern_kept":97.5,"ai":{"psnr":23.71,"mse":276.94,"ssim":0.6306,"jpeg_psnr_same_region":22.17,"jpeg_ssim_same_region":0.5628,"seconds":3.2,"region":"1:1 crop at (720,400), 480x272 px"}},"2":{"q":2,"bytes":37867,"ratio":54.8,"psnr":20.79,"mse":542.26,"mae":17.898,"ssim":0.4078,"pattern_kept":94.1,"ai":{"psnr":21.1,"mse":504.28,"ssim":0.4235,"jpeg_psnr_same_region":20.2,"jpeg_ssim_same_region":0.3762,"seconds":3.3,"region":"1:1 crop at (720,400), 480x272 px"}}}},{"stem":"blobs_05","name":"Blobs: low contrast, overlapping","kind":"blobs","cat":"blobs","crop":"whole image, shown at 1/3 size","lv":{"10":{"q":10,"bytes":24862,"ratio":83.4,"psnr":41.33,"mse":4.79,"mae":2.041,"ssim":0.9977,"contrast_kept":109.9,"edge_kept":94.0,"ai":{"psnr":45.85,"mse":1.69,"ssim":0.9993,"jpeg_psnr_same_region":41.33,"jpeg_ssim_same_region":0.9977,"seconds":42.1,"region":"whole image","contrast_kept":104.7,"edge_kept":94.0}},"5":{"q":5,"bytes":24693,"ratio":84.0,"psnr":30.05,"mse":64.27,"mae":7.983,"ssim":0.9933,"contrast_kept":0.9,"edge_kept":53.7,"ai":{"psnr":29.59,"mse":71.46,"ssim":0.9945,"jpeg_psnr_same_region":30.05,"jpeg_ssim_same_region":0.9933,"seconds":40.4,"region":"whole image","contrast_kept":14.5,"edge_kept":44.2}},"2":{"q":2,"bytes":24655,"ratio":84.1,"psnr":33.11,"mse":31.74,"mae":4.927,"ssim":0.9945,"contrast_kept":0.0,"edge_kept":50.4,"ai":{"psnr":33.79,"mse":27.15,"ssim":0.9958,"jpeg_psnr_same_region":33.11,"jpeg_ssim_same_region":0.9945,"seconds":43.1,"region":"whole image","contrast_kept":5.4,"edge_kept":12.3}}}},{"stem":"blobs_11","name":"Blobs: very low contrast","kind":"blobs","cat":"blobs","crop":"whole image, shown at 1/3 size","lv":{"10":{"q":10,"bytes":24632,"ratio":84.2,"psnr":36.35,"mse":15.07,"mae":3.845,"ssim":0.9992,"contrast_kept":0.0,"edge_kept":3.2,"ai":{"psnr":38.03,"mse":10.24,"ssim":0.9991,"jpeg_psnr_same_region":36.35,"jpeg_ssim_same_region":0.9992,"seconds":41.0,"region":"whole image","contrast_kept":0.2,"edge_kept":3.6}},"5":{"q":5,"bytes":24631,"ratio":84.2,"psnr":36.35,"mse":15.07,"mae":3.845,"ssim":0.9992,"contrast_kept":0.0,"edge_kept":0.0,"ai":{"psnr":38.01,"mse":10.28,"ssim":0.9992,"jpeg_psnr_same_region":36.35,"jpeg_ssim_same_region":0.9992,"seconds":47.3,"region":"whole image","contrast_kept":1.3,"edge_kept":0.2}},"2":{"q":2,"bytes":24631,"ratio":84.2,"psnr":29.26,"mse":77.09,"mae":8.584,"ssim":0.9979,"contrast_kept":0.0,"edge_kept":0.0,"ai":{"psnr":28.46,"mse":92.59,"ssim":0.9975,"jpeg_psnr_same_region":29.26,"jpeg_ssim_same_region":0.9979,"seconds":41.0,"region":"whole image","contrast_kept":1.3,"edge_kept":0.2}}}},{"stem":"blobs_04","name":"Blobs: medium contrast","kind":"blobs","cat":"blobs","crop":"whole image, shown at 1/3 size","lv":{"10":{"q":10,"bytes":24919,"ratio":83.2,"psnr":48.07,"mse":1.01,"mae":0.357,"ssim":0.9974,"contrast_kept":90.9,"edge_kept":86.3,"ai":{"psnr":47.82,"mse":1.07,"ssim":0.9993,"jpeg_psnr_same_region":48.07,"jpeg_ssim_same_region":0.9974,"seconds":40.9,"region":"whole image","contrast_kept":93.5,"edge_kept":91.8}},"5":{"q":5,"bytes":24726,"ratio":83.9,"psnr":46.18,"mse":1.57,"mae":0.374,"ssim":0.9957,"contrast_kept":91.0,"edge_kept":88.4,"ai":{"psnr":43.46,"mse":2.93,"ssim":0.9979,"jpeg_psnr_same_region":46.18,"jpeg_ssim_same_region":0.9957,"seconds":41.2,"region":"whole image","contrast_kept":99.2,"edge_kept":71.4}},"2":{"q":2,"bytes":24687,"ratio":84.0,"psnr":34.2,"mse":24.73,"mae":1.958,"ssim":0.9923,"contrast_kept":143.2,"edge_kept":81.4,"ai":{"psnr":35.47,"mse":18.44,"ssim":0.9957,"jpeg_psnr_same_region":34.2,"jpeg_ssim_same_region":0.9923,"seconds":41.4,"region":"whole image","contrast_kept":124.2,"edge_kept":19.7}}}},{"stem":"qr_04_m4px_Q","name":"QR code, 4 px modules","kind":"qr","cat":"qr_barcodes","crop":"1:1 crop at (800,384), 320x312 px","lv":{"10":{"q":10,"bytes":29319,"ratio":70.7,"psnr":37.98,"mse":10.36,"mae":0.22,"ssim":0.9986,"decodes":true,"ai":{"psnr":30.96,"mse":52.11,"ssim":0.9896,"jpeg_psnr_same_region":24.8,"jpeg_ssim_same_region":0.9694,"seconds":2.7,"region":"1:1 crop at (800,384), 320x312 px","decodes":true}},"5":{"q":5,"bytes":28395,"ratio":73.0,"psnr":30.13,"mse":63.1,"mae":7.167,"ssim":0.9976,"decodes":true,"ai":{"psnr":27.74,"mse":109.54,"ssim":0.9854,"jpeg_psnr_same_region":22.79,"jpeg_ssim_same_region":0.9558,"seconds":2.6,"region":"1:1 crop at (800,384), 320x312 px","decodes":true}},"2":{"q":2,"bytes":27797,"ratio":74.6,"psnr":35.42,"mse":18.65,"mae":0.296,"ssim":0.9977,"decodes":true,"ai":{"psnr":24.99,"mse":206.27,"ssim":0.9694,"jpeg_psnr_same_region":22.25,"jpeg_ssim_same_region":0.9495,"seconds":2.4,"region":"1:1 crop at (800,384), 320x312 px","decodes":true}}}},{"stem":"qr_05_m3px_M","name":"QR code, 3 px modules","kind":"qr","cat":"qr_barcodes","crop":"1:1 crop at (800,384), 320x312 px","lv":{"10":{"q":10,"bytes":28174,"ratio":73.6,"psnr":38.33,"mse":9.55,"mae":0.173,"ssim":0.9992,"decodes":true,"ai":{"psnr":30.94,"mse":52.41,"ssim":0.9959,"jpeg_psnr_same_region":25.16,"jpeg_ssim_same_region":0.9824,"seconds":2.4,"region":"1:1 crop at (800,384), 320x312 px","decodes":true}},"5":{"q":5,"bytes":27304,"ratio":75.9,"psnr":30.19,"mse":62.29,"mae":7.144,"ssim":0.9985,"decodes":true,"ai":{"psnr":26.39,"mse":149.2,"ssim":0.9896,"jpeg_psnr_same_region":23.01,"jpeg_ssim_same_region":0.9754,"seconds":2.5,"region":"1:1 crop at (800,384), 320x312 px","decodes":true}},"2":{"q":2,"bytes":26894,"ratio":77.1,"psnr":35.44,"mse":18.56,"mae":0.244,"ssim":0.9985,"decodes":false,"ai":{"psnr":24.59,"mse":225.97,"ssim":0.9802,"jpeg_psnr_same_region":22.27,"jpeg_ssim_same_region":0.9673,"seconds":3.2,"region":"1:1 crop at (800,384), 320x312 px","decodes":true}}}},{"stem":"bar_02_ean13_m2px","name":"EAN-13 barcode","kind":"bar","cat":"qr_barcodes","crop":"1:1 crop at (760,384), 400x312 px","lv":{"10":{"q":10,"bytes":29763,"ratio":69.7,"psnr":40.79,"mse":5.42,"mae":0.193,"ssim":0.9992,"decodes":true,"ai":{"psnr":31.11,"mse":50.33,"ssim":0.9928,"jpeg_psnr_same_region":28.59,"jpeg_ssim_same_region":0.986,"seconds":2.9,"region":"1:1 crop at (760,384), 400x312 px","decodes":true}},"5":{"q":5,"bytes":28500,"ratio":72.8,"psnr":30.78,"mse":54.34,"mae":7.041,"ssim":0.9987,"decodes":true,"ai":{"psnr":28.56,"mse":90.64,"ssim":0.9918,"jpeg_psnr_same_region":26.74,"jpeg_ssim_same_region":0.9844,"seconds":2.8,"region":"1:1 crop at (760,384), 400x312 px","decodes":true}},"2":{"q":2,"bytes":27967,"ratio":74.1,"psnr":38.47,"mse":9.24,"mae":0.222,"ssim":0.9987,"decodes":true,"ai":{"psnr":28.23,"mse":97.78,"ssim":0.9864,"jpeg_psnr_same_region":26.27,"jpeg_ssim_same_region":0.9774,"seconds":2.9,"region":"1:1 crop at (760,384), 400x312 px","decodes":true}}}},{"stem":"med_05","name":"MRI brain (T2)","kind":"photo","cat":"medical","crop":"1:1 crop at (720,400), 480x272 px","lv":{"10":{"q":10,"bytes":32505,"ratio":63.8,"psnr":39.15,"mse":7.9,"mae":1.229,"ssim":0.9399,"ai":{"psnr":36.99,"mse":13.02,"ssim":0.9469,"jpeg_psnr_same_region":33.63,"jpeg_ssim_same_region":0.8797,"seconds":3.5,"region":"1:1 crop at (720,400), 480x272 px"}},"5":{"q":5,"bytes":28626,"ratio":72.4,"psnr":29.97,"mse":65.41,"mae":7.575,"ssim":0.3044,"ai":{"psnr":32.99,"mse":32.64,"ssim":0.9133,"jpeg_psnr_same_region":29.69,"jpeg_ssim_same_region":0.8128,"seconds":3.5,"region":"1:1 crop at (720,400), 480x272 px"}},"2":{"q":2,"bytes":26307,"ratio":78.8,"psnr":31.54,"mse":45.6,"mae":3.163,"ssim":0.8388,"ai":{"psnr":29.26,"mse":77.1,"ssim":0.8544,"jpeg_psnr_same_region":26.02,"jpeg_ssim_same_region":0.7352,"seconds":3.4,"region":"1:1 crop at (720,400), 480x272 px"}}}},{"stem":"med_13","name":"CT chest, lungs","kind":"photo","cat":"medical","crop":"1:1 crop at (720,360), 480x272 px","lv":{"10":{"q":10,"bytes":40824,"ratio":50.8,"psnr":33.15,"mse":31.48,"mae":3.185,"ssim":0.8539,"ai":{"psnr":31.25,"mse":48.72,"ssim":0.7517,"jpeg_psnr_same_region":29.85,"jpeg_ssim_same_region":0.7226,"seconds":3.5,"region":"1:1 crop at (720,360), 480x272 px"}},"5":{"q":5,"bytes":31893,"ratio":65.0,"psnr":28.34,"mse":95.24,"mae":8.425,"ssim":0.3873,"ai":{"psnr":28.69,"mse":87.86,"ssim":0.6724,"jpeg_psnr_same_region":27.12,"jpeg_ssim_same_region":0.6298,"seconds":3.5,"region":"1:1 crop at (720,360), 480x272 px"}},"2":{"q":2,"bytes":27746,"ratio":74.7,"psnr":27.47,"mse":116.37,"mae":6.853,"ssim":0.698,"ai":{"psnr":26.41,"mse":148.51,"ssim":0.6193,"jpeg_psnr_same_region":24.65,"jpeg_ssim_same_region":0.5705,"seconds":3.5,"region":"1:1 crop at (720,360), 480x272 px"}}}},{"stem":"med_29","name":"Mammogram","kind":"photo","cat":"medical","crop":"1:1 crop at (720,400), 480x272 px","lv":{"10":{"q":10,"bytes":37476,"ratio":55.3,"psnr":33.64,"mse":28.1,"mae":2.231,"ssim":0.9226,"ai":{"psnr":31.1,"mse":50.43,"ssim":0.7799,"jpeg_psnr_same_region":30.13,"jpeg_ssim_same_region":0.7492,"seconds":3.4,"region":"1:1 crop at (720,400), 480x272 px"}},"5":{"q":5,"bytes":30937,"ratio":67.0,"psnr":28.63,"mse":89.11,"mae":7.881,"ssim":0.3639,"ai":{"psnr":29.3,"mse":76.48,"ssim":0.717,"jpeg_psnr_same_region":27.51,"jpeg_ssim_same_region":0.6354,"seconds":3.4,"region":"1:1 crop at (720,400), 480x272 px"}},"2":{"q":2,"bytes":28084,"ratio":73.8,"psnr":28.3,"mse":96.19,"mae":5.297,"ssim":0.7383,"ai":{"psnr":27.1,"mse":126.92,"ssim":0.6435,"jpeg_psnr_same_region":24.96,"jpeg_ssim_same_region":0.5217,"seconds":3.5,"region":"1:1 crop at (720,400), 480x272 px"}}}},{"stem":"nat_21","name":"Face (photo)","kind":"photo","cat":"natural","crop":"1:1 crop at (560,280), 480x272 px","lv":{"10":{"q":10,"bytes":40253,"ratio":51.5,"psnr":31.48,"mse":46.28,"mae":4.382,"ssim":0.8724,"ai":{"psnr":28.83,"mse":85.04,"ssim":0.836,"jpeg_psnr_same_region":26.2,"jpeg_ssim_same_region":0.7685,"seconds":3.4,"region":"1:1 crop at (560,280), 480x272 px"}},"5":{"q":5,"bytes":31213,"ratio":66.4,"psnr":28.53,"mse":91.25,"mae":6.97,"ssim":0.8342,"ai":{"psnr":26.55,"mse":144.06,"ssim":0.7577,"jpeg_psnr_same_region":23.93,"jpeg_ssim_same_region":0.6707,"seconds":3.5,"region":"1:1 crop at (560,280), 480x272 px"}},"2":{"q":2,"bytes":27122,"ratio":76.5,"psnr":25.9,"mse":166.96,"mae":9.912,"ssim":0.8013,"ai":{"psnr":23.47,"mse":292.14,"ssim":0.6305,"jpeg_psnr_same_region":21.78,"jpeg_ssim_same_region":0.5604,"seconds":3.4,"region":"1:1 crop at (560,280), 480x272 px"}}}},{"stem":"nat_25","name":"Sign with small text (photo)","kind":"photo","cat":"natural","crop":"1:1 crop at (1072,360), 480x272 px","lv":{"10":{"q":10,"bytes":47949,"ratio":43.2,"psnr":30.2,"mse":62.1,"mae":4.588,"ssim":0.9115,"ai":{"psnr":29.47,"mse":73.52,"ssim":0.8924,"jpeg_psnr_same_region":26.2,"jpeg_ssim_same_region":0.7994,"seconds":3.5,"region":"1:1 crop at (1072,360), 480x272 px"}},"5":{"q":5,"bytes":36593,"ratio":56.7,"psnr":27.42,"mse":117.87,"mae":7.263,"ssim":0.8784,"ai":{"psnr":26.73,"mse":138.11,"ssim":0.8314,"jpeg_psnr_same_region":24.03,"jpeg_ssim_same_region":0.7263,"seconds":3.4,"region":"1:1 crop at (1072,360), 480x272 px"}},"2":{"q":2,"bytes":30743,"ratio":67.4,"psnr":25.08,"mse":201.73,"mae":9.688,"ssim":0.8409,"ai":{"psnr":23.44,"mse":294.31,"ssim":0.7247,"jpeg_psnr_same_region":21.76,"jpeg_ssim_same_region":0.6278,"seconds":3.4,"region":"1:1 crop at (1072,360), 480x272 px"}}}}];
+  let ex = 3 - 3, q = 5;
+  const pick = HV.findIndex(e => e.stem === 'text_01_arial14pt'); if (pick >= 0) ex = pick;
+  const f = (v, d) => v === null || v === undefined ? '∞' : v.toFixed(d);
+  function task(e, r) {
+    if (e.kind === 'blobs') { const k = r.contrast_kept; return { txt: `blob contrast kept ${f(k, 1)}%`, ok: k >= 50, short: k >= 50 ? 'visible' : k >= 10 ? 'faint' : 'lost' }; }
+    if (e.kind === 'qr' || e.kind === 'bar') return { txt: r.decodes ? 'scans ✓' : 'does not scan ✗', ok: r.decodes, short: r.decodes ? 'scans' : 'no scan' };
+    return null;
+  }
+  const exBox = document.getElementById('hvEx');
+  exBox.innerHTML = HV.map((e, i) => `<button id="hx-${i}" data-i="${i}" aria-pressed="false">${e.name}</button>`).join('');
+  function render() {
+    const e = HV[ex], l = e.lv[q], a = l.ai, whole = e.crop.startsWith('whole');
+    document.getElementById('hvO').src = `heavy/${e.stem}__orig.png`;
+    document.getElementById('hvJ').src = `heavy/${e.stem}__q${q}.png`;
+    document.getElementById('hvA').src = `heavy/${e.stem}__q${q}_ai.png`;
+    document.getElementById('hvJt').textContent = `JPEG quality ${q}`;
+    document.getElementById('hvAt').textContent = `JPEG quality ${q} + AI (FBCNN)`;
+    const jp = whole ? l.psnr : a.jpeg_psnr_same_region, js = whole ? l.ssim : a.jpeg_ssim_same_region;
+    const tj = task(e, l), ta = task(e, a);
+    document.getElementById('hvOm').innerHTML = `2,073.6 kB (uncompressed)<br>${e.crop}`;
+    document.getElementById('hvJm').innerHTML = `${(l.bytes / 1000).toFixed(1)} kB · ratio ×${l.ratio}<br>PSNR ${f(jp, 1)} dB · SSIM ${f(js, 3)}` +
+      (tj ? `<br><span class="${tj.ok ? 'ok' : 'no'}">${tj.txt}</span>` : '');
+    document.getElementById('hvAm').innerHTML = `same file + ${a.seconds} s of AI on CPU<br>PSNR ${f(a.psnr, 1)} dB · SSIM ${f(a.ssim, 3)}` +
+      (ta ? `<br><span class="${ta.ok ? 'ok' : 'no'}">${ta.txt}</span>` : '');
+    document.getElementById('hvNote').textContent = whole
+      ? 'Whole image shown at 1/3 size; numbers are for the whole image.'
+      : 'Shown at 1:1 (every pixel visible); PSNR/SSIM are for this region. Size and ratio are for the whole 1920×1080 file.';
+    exBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === ex ? 'true' : 'false'));
+    document.querySelectorAll('#hvQ button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.q === q ? 'true' : 'false'));
+  }
+  exBox.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { ex = +b.dataset.i; render(); }));
+  document.querySelectorAll('#hvQ button').forEach(b => b.addEventListener('click', () => { q = +b.dataset.q; render(); }));
+  document.getElementById('hvRows').innerHTML = HV.map(e => {
+    const whole = e.crop.startsWith('whole');
+    const cell = qq => { const l = e.lv[qq], a = l.ai, js = whole ? l.ssim : a.jpeg_ssim_same_region;
+      return `<td class="num">${f(js, 3)} → <b class="${a.ssim > js + 0.005 ? 'ok' : a.ssim < js - 0.005 ? 'no' : ''}">${f(a.ssim, 3)}</b></td>`; };
+    const use = [10, 5, 2].map(qq => { const tj = task(e, e.lv[qq]), ta = task(e, e.lv[qq].ai);
+      return tj ? `<span class="${tj.ok ? 'ok' : 'no'}">${tj.short}</span> → <span class="${ta.ok ? 'ok' : 'no'}">${ta.short}</span>` : '–'; }).join(' / ');
+    return `<tr><td>${e.name}</td>${cell(10)}${cell(5)}${cell(2)}<td>${use}</td></tr>`;
+  }).join('');
+  render();
+})();
+</script>

@@ -1,0 +1,388 @@
+<title>Accelerator Spec Decisions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column of question cards grouped by subsystem, sticky progress bar on top. */
+:root {
+  --bg: #F3F5F7;
+  --surface: #FFFFFF;
+  --ink: #16202B;
+  --muted: #55626F;
+  --line: #D5DCE3;
+  --accent: #2560C9;
+  --accent-soft: #E3ECFA;
+  --amber: #A65A12;
+  --amber-soft: #FBEEDD;
+  --ok: #1D7A55;
+  --ok-soft: #DDF2E8;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F151B; --surface: #172029; --ink: #E5ECF2; --muted: #96A6B4; --line: #2A3743;
+    --accent: #7AA8FF; --accent-soft: #1B2C47; --amber: #E8A867; --amber-soft: #3A2A18;
+    --ok: #5ACB98; --ok-soft: #153328; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F151B; --surface: #172029; --ink: #E5ECF2; --muted: #96A6B4; --line: #2A3743;
+  --accent: #7AA8FF; --accent-soft: #1B2C47; --amber: #E8A867; --amber-soft: #3A2A18;
+  --ok: #5ACB98; --ok-soft: #153328; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 860px; margin: 0 auto; }
+header.top { padding-block: 40px 16px; display: grid; gap: 10px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0; text-wrap: balance; }
+.intro { color: var(--muted); max-width: 64ch; margin: 0; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  padding-block: 12px; border-bottom: 1px solid var(--line); margin-bottom: 20px;
+  display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+}
+.meter { flex: 1 1 240px; display: grid; gap: 6px; min-width: 0; }
+.meter .txt { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter .txt b { color: var(--ink); }
+.track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; display: flex; }
+.track i { display: block; height: 100%; }
+.track .agreed { background: var(--ok); } .track .proposed { background: var(--accent); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+button.btn { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+button.btn:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.save { font-size: 12px; color: var(--muted); font-family: var(--font-mono); min-width: 9ch; }
+.notice { font-size: 13px; background: var(--amber-soft); color: var(--amber); border-radius: 8px; padding: 8px 12px; margin: 0 0 16px; }
+
+section.group { margin-top: 28px; display: grid; gap: 12px; }
+section.group > h2 { font-family: var(--font-display); font-size: 20px; margin: 0; display: flex; gap: 10px; align-items: baseline; }
+section.group > h2 .tag { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-weight: 400; }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
+.q.st-agreed { border-color: var(--ok); }
+.q-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.q-title { font-weight: 600; font-size: 16px; margin: 0; min-width: 0; flex: 1 1 320px; }
+.q-why { font-size: 13px; color: var(--muted); margin: 0; }
+.opts { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+.opt:hover { background: var(--bg); }
+.opt.sel { border-color: var(--accent); background: var(--accent-soft); }
+.opt input { margin-top: 3px; accent-color: var(--accent); }
+.opt .lbl { min-width: 0; }
+.opt .sug { font-family: var(--font-mono); font-size: 11px; color: var(--ok); background: var(--ok-soft); padding: 1px 6px; border-radius: 4px; margin-left: 6px; white-space: nowrap; }
+.opt .hint { display: block; font-size: 12.5px; color: var(--muted); }
+.other { display: flex; gap: 8px; align-items: center; }
+.other input[type=text], textarea {
+  font: inherit; font-size: 14px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); min-width: 0;
+}
+textarea { min-height: 38px; resize: vertical; }
+.note-lbl { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin-bottom: -4px; }
+.status { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: 0 0 auto; }
+.status button { font: inherit; font-size: 12px; padding: 4px 10px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.status button[aria-pressed="true"].s-open { background: var(--line); color: var(--ink); }
+.status button[aria-pressed="true"].s-proposed { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.status button[aria-pressed="true"].s-agreed { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.status button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.meta { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+pre.summary { white-space: pre-wrap; font-family: var(--font-mono); font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; margin: 0; }
+footer { margin-top: 36px; display: grid; gap: 10px; }
+footer h2 { font-family: var(--font-display); font-size: 20px; margin: 0; }
+@media (max-width: 520px) { .q { padding: 14px; } .status button { padding: 4px 8px; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow">VLSI project 11093 · image compression accelerator · APB + AXI</span>
+    <h1>Accelerator spec decisions</h1>
+    <p class="intro">Every open architecture question in one place. Pick an answer (the suggested one is marked), add a note, and set the status once it is agreed with the supervisor. Answers save automatically and are shared with everyone who can open this page.</p>
+  </header>
+
+  <div class="bar" role="region" aria-label="Progress">
+    <div class="meter">
+      <span class="txt" id="progressTxt">Loading answers…</span>
+      <div class="track" aria-hidden="true"><i class="agreed" id="barAgreed"></i><i class="proposed" id="barProposed"></i></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="fillSuggested" type="button">Fill suggested answers into empty questions</button>
+      <button class="btn primary" id="copySummary" type="button">Copy summary</button>
+    </div>
+    <span class="save" id="saveState" aria-live="polite"></span>
+  </div>
+  <p class="notice" id="localNotice" hidden>Shared saving is not available in this view, so answers are kept only in this browser.</p>
+
+  <form id="form" autocomplete="off"></form>
+
+  <footer>
+    <h2>Summary</h2>
+    <p class="intro">Updates as you answer. “Copy summary” puts this text on the clipboard for the spec document or an email to the supervisor.</p>
+    <pre class="summary" id="summary"></pre>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // ---------------- the questions ----------------
+  const GROUPS = [
+    { id: "pixel", title: "Pixel format", tag: "datapath width", qs: [
+      { id: "depth", t: "Which pixel depths must the accelerator support?", why: "8-bit covers all 210 test images; medical and camera RAW are 10–16 bit. Deeper pixels make the 256-entry Huffman and ÷3 tables grow, so they need a different entropy coder.",
+        o: [["8-bit only", "Simplest; matches the golden model and ROM tables."],
+            ["8-bit now, RTL parameterized by PIXEL_W", "Same hardware today; deeper pixels later only need a new entropy coder.", 1],
+            ["8 or 16 bit, chosen per image", "16-bit internal datapath; category + raw-bits coding instead of 256-entry tables."],
+            ["Any depth up to 16 bit", "Most flexible, most work."]] },
+      { id: "color", t: "Grayscale only, or color later?", why: "Color means 3 channels: wider bus or 3× the time per frame.",
+        o: [["Grayscale only", "Matches the project brief.", 1], ["Grayscale now, keep the bus wide enough for color later", ""], ["Color now", ""]] }
+    ]},
+    { id: "axi", title: "Image data path", tag: "AXI", qs: [
+      { id: "axi_type", t: "How does image data enter and leave?", why: "Decides whether the accelerator contains its own DMA.",
+        o: [["AXI4-Stream in and out, external DMA moves data", "Simplest to design and verify.", 1],
+            ["AXI4 memory-mapped master: the accelerator reads and writes DDR itself", "Needs address generation, bursts, outstanding transactions."],
+            ["Both", ""]] },
+      { id: "axi_width", t: "AXI data width?", why: "Sets pixels per beat; at 1 pixel per clock the core needs only 8 bits per cycle.",
+        o: [["8 bit (1 pixel per beat)", ""], ["32 bit (4 pixels per beat)", "Common bus width; needs a small width converter.", 1], ["64 bit", ""], ["128 bit", ""]] },
+      { id: "framing", t: "How are frames marked on the stream?", why: "The decoder and DMA must know where a frame starts and ends.",
+        o: [["TUSER = start of frame, TLAST = end of frame", "Standard video-stream style.", 1], ["TLAST at the end of every line", "Line-based framing."], ["No sideband: size comes from registers only", ""]] },
+      { id: "fifo", t: "Output FIFO depth for backpressure?", why: "Encoder output is bursty (one pair per run) and TREADY can drop at any time.",
+        o: [["16 entries", ""], ["64 entries", "Reasonable start; confirm by simulation.", 1], ["256 entries", ""], ["Decide from simulation with random TREADY", ""]] },
+      { id: "header", t: "Who writes the 8-byte stream header?", why: "Header = magic, version, width, height, mode.",
+        o: [["The accelerator, at the start of every encoded frame", "Stream is self-describing; decoder reads it back.", 1], ["Software", "Accelerator outputs payload only."]] }
+    ]},
+    { id: "apb", title: "Control registers", tag: "APB", qs: [
+      { id: "apb_ver", t: "Which APB version?", why: "APB4 adds byte strobes (PSTRB) and protection (PPROT).",
+        o: [["APB3", "PREADY and PSLVERR, no strobes."], ["APB4", "Byte strobes; common in new designs.", 1], ["APB2", "Oldest, no wait states or errors."]] },
+      { id: "regmap", t: "Register map", why: "Proposed: CTRL (enable, start, encode/decode, soft reset), MODE (step, predictor, depth), IMG_W, IMG_H, STATUS (idle/busy/done/error code), OUT_BYTES, IRQ_EN, IRQ_STATUS (write 1 to clear), CYCLES, VERSION.",
+        o: [["Use the proposed map", "", 1], ["Proposed map plus extra registers (say which in the note)", ""], ["Different map (describe in the note)", ""]] },
+      { id: "mode_change", t: "When may MODE be changed?", why: "Changing the mode mid-frame corrupts the stream.",
+        o: [["Only while idle; writes while busy are ignored and flagged", "", 1], ["Any time; takes effect at the next frame", "Needs a shadow register."]] },
+      { id: "irq", t: "How does software learn a frame is done?", why: "",
+        o: [["Interrupt line plus status register", "", 1], ["Polling STATUS only", ""], ["Interrupt only", ""]] },
+      { id: "perf", t: "Performance counter (cycles per frame)?", why: "Gives real encode and decode times for the report.",
+        o: [["Yes, CYCLES register", "", 1], ["No", ""]] }
+    ]},
+    { id: "power", title: "Clocks, on/off and frequency", tag: "clocking", qs: [
+      { id: "clocks", t: "How many clock domains?", why: "Every crossing needs synchronizers or async FIFOs; the most common source of hard bugs.",
+        o: [["One clock for APB, AXI and core", "No crossings at all.", 1], ["APB on its own clock; AXI and core share one", "One crossing for control bits."], ["Three clocks: APB, AXI, core", ""]] },
+      { id: "onoff", t: "What does “turn off” mean?", why: "Power gating needs isolation cells and state retention; usually beyond a course project.",
+        o: [["Clock gating plus soft reset", "Registers keep their values.", 1], ["Power gating", ""], ["Software disable bit only (clock keeps running)", ""]] },
+      { id: "freq", t: "How is frequency changed?", why: "Switching a clock needs a glitch-free mux; changing it mid-frame is unsafe.",
+        o: [["Internal clock divider set from APB, only while idle", "Glitch-free switch inside the block.", 1], ["External PLL; the block just accepts any clock up to its maximum", ""], ["Fixed frequency, no change", ""]] },
+      { id: "fclk", t: "Target clock frequency?", why: "The cycle model assumed 200 MHz: 10.4 ms per 1920×1080 frame.",
+        o: [["100 MHz", "~48 frames/s at 1080p."], ["200 MHz", "~96 frames/s at 1080p.", 1], ["300 MHz or more", ""], ["Whatever the FPGA reaches", ""]] }
+    ]},
+    { id: "op", title: "Encode and decode operation", tag: "engine", qs: [
+      { id: "engines", t: "One engine or two?", why: "Two separate engines can encode and decode at the same time, at about twice the area.",
+        o: [["One shared engine, encode or decode at a time", "Shares the Huffman ROMs.", 1], ["Separate encoder and decoder, can run together", ""]] },
+      { id: "modes", t: "Which compression modes?", why: "From the codec study: lossless ×2.78, step 3 ×3.66 (error ≤ 1), per-image choice ×3.58 (error ≤ 1, worst detail 96%).",
+        o: [["Lossless + step 3, mode chosen per image by software", "Version D.", 1], ["Lossless only", ""], ["Lossless + step 3 + step 4", "Adds error ≤ 2 for maximum compression."]] },
+      { id: "expand", t: "What if compression makes the image bigger?", why: "On noise, RLE writes a pair for every pixel and the output exceeds the input.",
+        o: [["Raw (stored) fallback mode when output would be larger", "Output never exceeds input + header.", 1], ["Hard output-size limit; stop with an error", ""], ["Ignore; size the buffer for the worst case", ""]] },
+      { id: "dec_err", t: "Decoder receives a corrupted or truncated stream?", why: "It must never hang the system.",
+        o: [["Stop, set an error code in STATUS, raise the IRQ", "", 1], ["Continue best-effort and flag the error", ""]] },
+      { id: "frames", t: "One frame per start, or continuous video?", why: "",
+        o: [["One frame per START command", "", 1], ["Continuous: frames back to back until stopped", ""]] },
+      { id: "maxsize", t: "Maximum image size?", why: "The header has 16 bits per dimension. Version D needs no line buffer, so size costs almost nothing.",
+        o: [["1920×1080", ""], ["4096×4096", ""], ["Up to 65535×65535 (header limit)", "", 1]] }
+    ]},
+    { id: "impl", title: "Tables, target and budget", tag: "implementation", qs: [
+      { id: "tables", t: "Huffman tables: fixed or loadable?", why: "Fixed ROM tables cost about 15% compression versus a table per image, but need one pass and no frame buffer.",
+        o: [["Fixed ROM (trained on the dataset)", "", 1], ["Loadable RAM through APB", "Retune without a new design; costs a RAM."], ["Fixed defaults, optionally overwritten", ""]] },
+      { id: "target", t: "Implementation target?", why: "Decides whether ROMs are block RAM or logic, and what clock is realistic.",
+        o: [["FPGA (name the board in the note)", ""], ["ASIC synthesis flow (name the library in the note)", ""], ["FPGA prototype plus ASIC synthesis numbers", ""]] },
+      { id: "budget", t: "Area or resource budget?", why: "Write the limit in the note (LUTs, BRAMs, or mm² / gates).",
+        o: [["No fixed budget; report what it uses", ""], ["Fixed budget (in the note)", ""]] }
+    ]},
+    { id: "ver", title: "Design language and verification", tag: "verification", qs: [
+      { id: "hdl", t: "HDL?", why: "",
+        o: [["SystemVerilog", "", 1], ["Verilog-2001", ""], ["VHDL", ""]] },
+      { id: "tb", t: "Testbench approach?", why: "The MATLAB golden model gives the expected bytes for all 210 images.",
+        o: [["cocotb (Python) comparing bytes with the golden model", "Reuses the Python tools and image set.", 1], ["UVM in SystemVerilog", ""], ["Plain SystemVerilog testbench", ""]] },
+      { id: "checks", t: "Protocol checking?", why: "Random TREADY/TVALID backpressure and APB errors are where bugs hide.",
+        o: [["Assertions for AXI-Stream and APB, plus random backpressure tests", "", 1], ["Vendor verification IP", ""], ["Directed tests only", ""]] }
+    ]}
+  ];
+  const ALL = GROUPS.flatMap(g => g.qs.map(q => ({ ...q, group: g.title })));
+  const STATUSES = [["open", "Open"], ["proposed", "Proposed"], ["agreed", "Agreed"]];
+
+  // ---------------- state ----------------
+  const state = {};          // id -> {choice, other, note, status, updatedAt}
+  ALL.forEach(q => state[q.id] = { choice: "", other: "", note: "", status: "open", updatedAt: "" });
+  let db = null, col = null, useLocal = false;
+  const LS = "spec-decisions-v1";
+
+  function loadLocal() {
+    try { const s = JSON.parse(localStorage.getItem(LS) || "{}"); for (const k in s) if (state[k]) Object.assign(state[k], s[k]); } catch (e) {}
+  }
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+
+  // ---------------- render ----------------
+  const form = document.getElementById("form");
+  function el(tag, attrs, text) { const e = document.createElement(tag); if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+  GROUPS.forEach(g => {
+    const sec = el("section", { class: "group", "aria-labelledby": "g-" + g.id });
+    const h = el("h2", { id: "g-" + g.id }); h.append(el("span", null, g.title), el("span", { class: "tag" }, g.tag));
+    sec.append(h);
+    g.qs.forEach(q => {
+      const card = el("div", { class: "q", id: "q-" + q.id });
+      const head = el("div", { class: "q-head" });
+      head.append(el("p", { class: "q-title", id: "t-" + q.id }, q.t));
+      const st = el("div", { class: "status", role: "group", "aria-label": "Status of: " + q.t });
+      STATUSES.forEach(([v, lab]) => {
+        const b = el("button", { type: "button", class: "s-" + v, id: "st-" + q.id + "-" + v, "aria-pressed": "false" }, lab);
+        b.addEventListener("click", () => change(q.id, { status: v }));
+        st.append(b);
+      });
+      head.append(st);
+      card.append(head);
+      if (q.why) card.append(el("p", { class: "q-why" }, q.why));
+      const fs = el("fieldset", { class: "opts", "aria-labelledby": "t-" + q.id });
+      q.o.forEach((o, i) => {
+        const id = "o-" + q.id + "-" + i;
+        const lab = el("label", { class: "opt", for: id });
+        const r = el("input", { type: "radio", name: "r-" + q.id, id, value: o[0] });
+        r.addEventListener("change", () => change(q.id, { choice: o[0], status: state[q.id].status === "open" ? "proposed" : state[q.id].status }));
+        const span = el("span", { class: "lbl" }); span.append(document.createTextNode(o[0]));
+        if (o[2]) span.append(el("span", { class: "sug" }, "suggested"));
+        if (o[1]) span.append(el("span", { class: "hint" }, o[1]));
+        lab.append(r, span); fs.append(lab);
+      });
+      const oid = "o-" + q.id + "-other";
+      const lab = el("label", { class: "opt", for: oid });
+      const r = el("input", { type: "radio", name: "r-" + q.id, id: oid, value: "__other" });
+      r.addEventListener("change", () => { change(q.id, { choice: "__other", status: state[q.id].status === "open" ? "proposed" : state[q.id].status }); document.getElementById("ot-" + q.id).focus(); });
+      const span = el("span", { class: "lbl", style: "flex:1" }); span.append(document.createTextNode("Other"));
+      const ot = el("input", { type: "text", id: "ot-" + q.id, placeholder: "A different answer (this replaces the option above)", "aria-label": "Other answer for: " + q.t });
+      ot.addEventListener("input", () => change(q.id, { other: ot.value, choice: "__other" }, true));
+      const wrap = el("div", { class: "other" }); wrap.append(ot); span.append(wrap);
+      lab.append(r, span); fs.append(lab);
+      card.append(fs);
+      const note = el("textarea", { id: "n-" + q.id, rows: "1", placeholder: "Comments, doubts, “check later”: they go here and keep your chosen option", "aria-label": "Note for: " + q.t });
+      note.addEventListener("input", () => change(q.id, { note: note.value }, true));
+      const nl = el("label", { class: "note-lbl", for: "n-" + q.id }, "Note");
+      card.append(nl, note, el("span", { class: "meta", id: "m-" + q.id }));
+      sec.append(card);
+    });
+    form.append(sec);
+  });
+  form.addEventListener("submit", e => e.preventDefault());
+
+  function answerText(q) {
+    const s = state[q.id];
+    if (!s.choice) return "";
+    if (s.choice === "__other") return "Own answer: " + (s.other || "(not specified)");
+    const o = q.o.find(x => x[0] === s.choice);
+    return s.choice + (o && o[1] ? " (" + o[1].replace(/\.$/, "") + ")" : "");
+  }
+  function paintOne(q) {
+    const s = state[q.id];
+    const card = document.getElementById("q-" + q.id);
+    card.className = "q st-" + s.status;
+    STATUSES.forEach(([v]) => document.getElementById("st-" + q.id + "-" + v).setAttribute("aria-pressed", s.status === v ? "true" : "false"));
+    card.querySelectorAll('input[type=radio]').forEach(r => { r.checked = r.value === s.choice; r.closest(".opt").classList.toggle("sel", r.checked); });
+    const ot = document.getElementById("ot-" + q.id); if (document.activeElement !== ot) ot.value = s.other || "";
+    const n = document.getElementById("n-" + q.id); if (document.activeElement !== n) n.value = s.note || "";
+    document.getElementById("m-" + q.id).textContent = s.updatedAt ? "Last change " + new Date(s.updatedAt).toLocaleString() : "";
+  }
+  function paintSummary() {
+    let agreed = 0, proposed = 0, answered = 0, num = 0;
+    const lines = ["IMAGE COMPRESSION ACCELERATOR: SPEC DECISIONS", "Status: OPEN = not decided, PROPOSED = my suggestion, AGREED = confirmed with the supervisor.", ""];
+    GROUPS.forEach(g => {
+      lines.push("== " + g.title + " (" + g.tag + ") ==");
+      g.qs.forEach(q => {
+        const s = state[q.id], a = answerText(q);
+        if (a) answered++;
+        if (s.status === "agreed") agreed++; else if (s.status === "proposed") proposed++;
+        num++;
+        lines.push(num + ". " + q.t + "   [" + s.status.toUpperCase() + "]");
+        if (q.why) lines.push("   Context: " + q.why);
+        lines.push("   Answer:  " + (a || "(no answer yet)"));
+        if (s.note) lines.push("   Note:    " + s.note);
+        lines.push("");
+      });
+      lines.push("");
+    });
+    const n = ALL.length;
+    document.getElementById("progressTxt").innerHTML = "";
+    const t = document.getElementById("progressTxt");
+    t.append("Answered ", el("b", null, String(answered)), " of " + n + " · agreed ", el("b", null, String(agreed)), " · proposed ", el("b", null, String(proposed)));
+    document.getElementById("barAgreed").style.width = (100 * agreed / n) + "%";
+    document.getElementById("barProposed").style.width = (100 * proposed / n) + "%";
+    document.getElementById("summary").textContent = lines.join("\n");
+  }
+  function paintAll() { ALL.forEach(paintOne); paintSummary(); }
+
+  // ---------------- saving ----------------
+  const saveState = document.getElementById("saveState");
+  const timers = {};
+  function change(id, patch, debounce) {
+    Object.assign(state[id], patch, { updatedAt: new Date().toISOString() });
+    paintOne(ALL.find(q => q.id === id)); paintSummary();
+    clearTimeout(timers[id]);
+    timers[id] = setTimeout(() => persist(id), debounce ? 600 : 0);
+  }
+  async function persist(id) {
+    if (useLocal || !col) { saveLocal(); saveState.textContent = "Saved here"; return; }
+    saveState.textContent = "Saving…";
+    try { await col.doc(id).set({ ...state[id] }); saveState.textContent = "Saved"; }
+    catch (e) {
+      if (e && e.code === "unavailable") { setTimeout(() => persist(id), 800 + Math.random() * 800); return; }
+      saveState.textContent = "Not saved";
+      const nb = document.getElementById("localNotice");
+      nb.textContent = e && e.code === "invalid_argument"
+        ? "You can view this page but not change it. Ask the owner for edit access."
+        : "Saving failed (" + ((e && e.code) || "error") + "). Your last change is only on this screen.";
+      nb.hidden = false;
+    }
+  }
+
+  document.getElementById("fillSuggested").addEventListener("click", () => {
+    ALL.forEach(q => {
+      if (state[q.id].choice) return;
+      const s = q.o.find(o => o[2]);
+      if (s) change(q.id, { choice: s[0], status: "proposed" });
+    });
+  });
+  document.getElementById("copySummary").addEventListener("click", async () => {
+    const txt = document.getElementById("summary").textContent;
+    try { await navigator.clipboard.writeText(txt); saveState.textContent = "Copied"; }
+    catch (e) {
+      const r = document.createRange(); r.selectNodeContents(document.getElementById("summary"));
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      saveState.textContent = "Selected: press Ctrl+C";
+    }
+  });
+
+  // ---------------- start ----------------
+  paintAll();
+  (async () => {
+    try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
+    if (!db) {
+      useLocal = true; loadLocal(); paintAll();
+      document.getElementById("localNotice").hidden = false;
+      return;
+    }
+    col = db.collection("answers");
+    col.onSnapshot(snap => {
+      snap.docs.forEach(d => {
+        if (!state[d.id] || !d.exists) return;
+        const v = d.data() || {};
+        state[d.id] = { choice: v.choice || "", other: v.other || "", note: v.note || "", status: v.status || "open", updatedAt: v.updatedAt || "" };
+      });
+      paintAll();
+    }, err => {
+      const nb = document.getElementById("localNotice");
+      nb.textContent = "Live updates stopped (" + ((err && err.code) || "error") + "). Reload the page to reconnect.";
+      nb.hidden = false;
+    });
+  })();
+})();
+</script>

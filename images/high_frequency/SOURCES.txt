@@ -1,0 +1,31 @@
+Synthetic, generated with numpy/Pillow. 1920x1080 grayscale.
+chess_01_sq1px.png	chessboard, square size 1px
+chess_02_sq2px.png	chessboard, square size 2px
+chess_03_sq4px.png	chessboard, square size 4px
+chess_04_sq8px.png	chessboard, square size 8px
+chess_05_sq16px.png	chessboard, square size 16px
+text_01_arial14pt.png	text (arial.ttf, 14px, black on white); public-domain text (Moby-Dick)
+text_02_times22pt_inv.png	text (times.ttf, 22px, white on black); public-domain text (Moby-Dick)
+text_03_cour32pt.png	text (cour.ttf, 32px, black on white); public-domain text (Moby-Dick)
+text_04_verdana48pt.png	text (verdana.ttf, 48px, black on white); public-domain text (Moby-Dick)
+text_05_georgia90pt_inv.png	text (georgia.ttf, 90px, white on black); public-domain text (Moby-Dick)
+chess_06_sq3px.png	chessboard, square size 3px
+chess_07_sq5px.png	chessboard, square size 5px
+chess_08_sq6px.png	chessboard, square size 6px
+chess_09_sq12px.png	chessboard, square size 12px
+chess_10_sq24px.png	chessboard, square size 24px
+chess_11_sq32px.png	chessboard, square size 32px
+stripes_01_vertical1px.png	vertical black/white stripes, 1px wide
+stripes_02_horizontal2px.png	horizontal black/white stripes, 2px wide
+stripes_03_diagonal2px.png	diagonal black/white stripes, 2px wide
+stripes_04_vertical3px.png	vertical black/white stripes, 3px wide
+text_06_calibri10pt.png	text (calibri.ttf, 10px, black on white); public-domain text
+text_07_consola12pt.png	text (consola.ttf, 12px, black on white); public-domain text
+text_08_segoeui16pt.png	text (segoeui.ttf, 16px, black on white); public-domain text
+text_09_arial18pt_inv.png	text (arial.ttf, 18px, white on black); public-domain text
+text_10_times12pt.png	text (times.ttf, 12px, black on white); public-domain text
+text_11_verdana24pt.png	text (verdana.ttf, 24px, black on white); public-domain text
+text_12_georgia28pt_inv.png	text (georgia.ttf, 28px, white on black); public-domain text
+text_13_cour16pt_inv.png	text (cour.ttf, 16px, white on black); public-domain text
+text_14_calibri40pt.png	text (calibri.ttf, 40px, black on white); public-domain text
+text_15_times60pt.png	text (times.ttf, 60px, black on white); public-domain text

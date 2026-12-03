@@ -1,0 +1,31 @@
+Originals: Wikimedia Commons (free licenses; attribution required). Converted to 1920x1080 8-bit grayscale.
+nat_01.png	commons.wikimedia.org File:01-พระที่นั่งคูหาคฤหาสน์.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_02.png	commons.wikimedia.org File:2013 Cogden Bridge.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_03.png	commons.wikimedia.org File:2014 Track on Fremington Edge.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_04.png	commons.wikimedia.org File:2015 Ribblehead Viaduct 1.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_05.png	commons.wikimedia.org File:2015 Swaledale from Kisdon Hill.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_06.png	commons.wikimedia.org File:2019 - Parc national des Pyrenees - Vallée de Gavarnie.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_07.png	commons.wikimedia.org File:2909 vallon moy res.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_08.png	commons.wikimedia.org File:AB BDe 4-4 Jakobsbad - Urnäsch.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_09.png	commons.wikimedia.org File:Aguarales de Valpalmas, Zaragoza, España, 2015-01-06, DD 26.JPG	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_10.png	commons.wikimedia.org File:Albeck Benesirnitz Leonhard-Kapelle 06052015 3266.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_11.png	commons.wikimedia.org File:Albeck Seebachern Fahrweg zum Weissen Kreuz 22112017 2052.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_12.png	commons.wikimedia.org File:Algar do Carvao, isla de Terceira, Azores, Portugal, 2020-07-25, DD 68-70 HDR.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_13.png	commons.wikimedia.org File:2015 Kłodzko, ul. Dusznicka, myjnia samochodowa 02.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_14.png	commons.wikimedia.org File:20151030 Syrians and Iraq refugees arrive at Skala Sykamias Lesvos Greece 2.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_15.png	commons.wikimedia.org File:20160805 - Inle Lake, Myanmar - 8453 DxO.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_16.png	commons.wikimedia.org File:20160805 Inle Lake 7434.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_17.png	commons.wikimedia.org File:A bad sales day.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_18.png	commons.wikimedia.org File:A girl set fire to cook breakfast by using a coal-filled clay pot; July 2014.jpg	CC BY 2.0	centre-cropped to 16:9, scaled x1.00
+nat_19.png	commons.wikimedia.org File:A man and his donkey on the way back from the field in Aswan, Egypt (edited).jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_20.png	commons.wikimedia.org File:A man carries a huge hammerhead through the streets of Mogadishu.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_21.png	commons.wikimedia.org File:A touareg at the Festival au Desert near Timbuktu, Mali 2012.jpg	CC BY 2.0	centre-cropped to 16:9, scaled x1.00
+nat_22.png	commons.wikimedia.org File:Ana rosa metro station, São Paulo, Brazil.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_23.png	commons.wikimedia.org File:2014 Scar House Reservoir Dam.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_24.png	commons.wikimedia.org File:2018 01 (Blue) - Chaouen.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_25.png	commons.wikimedia.org File:Amboy (California, USA) -- 2012 -- 4.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_26.png	commons.wikimedia.org File:Antwerp Central Station full size.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_27.png	commons.wikimedia.org File:Arabs Baths of Alhama de Granada in Andalusia, Spain.jpg	CC BY 2.0	centre-cropped to 16:9, scaled x1.00
+nat_28.png	commons.wikimedia.org File:Atomium sphere (DSCF1211).jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+nat_29.png	commons.wikimedia.org File:Brazil Belém Las Docas 02.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x1.00
+nat_30.png	commons.wikimedia.org File:Brighton MMB 34 West Pier.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00

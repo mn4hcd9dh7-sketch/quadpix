@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 170" width="720" height="170" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="720" height="170" fill="#FFFFFF"/>
+<rect x="30" y="50" width="150" height="60" rx="5" fill="#FFFFFF" stroke="#2560C9" stroke-width="1.5"/>
+<text x="105.0" y="84.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">stage N-1</text>
+<rect x="285" y="50" width="150" height="60" rx="5" fill="#FFFFFF" stroke="#2560C9" stroke-width="1.5"/>
+<text x="360.0" y="77.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">stage N</text><text x="360.0" y="91.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">data + valid regs</text>
+<rect x="540" y="50" width="150" height="60" rx="5" fill="#FFFFFF" stroke="#2560C9" stroke-width="1.5"/>
+<text x="615.0" y="84.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">stage N+1</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="180,70 285,70"/>
+<text x="232.5" y="64.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">valid, data →</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="435,70 540,70"/>
+<text x="487.5" y="64.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">valid, data →</text>
+<polyline fill="none" stroke="#C25A1C" stroke-width="1.4" marker-end="url(#ar)" points="540,95 435,95"/>
+<text x="487.5" y="89.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">← ready</text>
+<polyline fill="none" stroke="#C25A1C" stroke-width="1.4" marker-end="url(#ar)" points="285,95 180,95"/>
+<text x="232.5" y="89.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">← ready</text>
+<text x="360.0" y="140.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">a stage loads new data when it is empty or its output is being accepted:  load = ce &amp; (~valid_q | ready_out)</text>
+<text x="360.0" y="158.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">ready_out of a stage = ce &amp; (~valid_q | ready_in)   — a stall propagates backwards in one cycle per stage</text>
+</svg>

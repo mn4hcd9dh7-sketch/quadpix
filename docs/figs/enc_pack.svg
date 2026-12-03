@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 230" width="780" height="230" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="780" height="230" fill="#FFFFFF"/>
+<rect x="20" y="30" width="140" height="50" rx="5" fill="#EEF2F5" stroke="#16202B" stroke-width="1.5"/>
+<text x="90.0" y="52.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">header words</text><text x="90.0" y="66.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">QP·v2·W·H·mode</text>
+<rect x="20" y="110" width="140" height="50" rx="5" fill="#EEF2F5" stroke="#16202B" stroke-width="1.5"/>
+<text x="90.0" y="132.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">code bits</text><text x="90.0" y="146.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">≤ 30 bits / pair</text>
+<rect x="220" y="60" width="110" height="70" rx="5" fill="#FFFFFF" stroke="#2560C9" stroke-width="1.5"/>
+<text x="275.0" y="92.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">mux</text><text x="275.0" y="106.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">header first</text>
+<rect x="390" y="40" width="200" height="110" rx="5" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="490.0" y="85.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">accumulator</text><text x="490.0" y="99.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">acc[63:0], fill[6:0]</text><text x="490.0" y="113.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">acc |= bits &lt;&lt; (64 − fill − n)</text>
+<rect x="650" y="70" width="110" height="50" rx="5" fill="#DDF2E8" stroke="#1D7A55" stroke-width="1.5"/>
+<text x="705.0" y="92.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">FIFO</text><text x="705.0" y="106.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">push word</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="160,55 220,80"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="160,135 220,110"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="330,95 390,95"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="590,95 650,95"/>
+<text x="620.0" y="89.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">acc[63:32]</text>
+<text x="490.0" y="175.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">when fill ≥ 32: push acc[63:32], shift acc left by 32, fill −= 32</text>
+<text x="490.0" y="195.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">at end of frame: pad with zeros to a byte, push last word with TKEEP, assert TLAST</text>
+</svg>

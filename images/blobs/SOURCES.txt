@@ -1,0 +1,31 @@
+Synthetic, generated with numpy. 1920x1080, flat background, two blobs, no texture.
+blobs_01.png	bg=128, blob1=200, blob2=60, edge_softness_px=1
+blobs_02.png	bg=30, blob1=220, blob2=220, edge_softness_px=1
+blobs_03.png	bg=220, blob1=40, blob2=100, edge_softness_px=1
+blobs_04.png	bg=128, blob1=150, blob2=110, edge_softness_px=1
+blobs_05.png	bg=100, blob1=118, blob2=82, edge_softness_px=1
+blobs_06.png	bg=90, blob1=180, blob2=180, edge_softness_px=1
+blobs_07.png	bg=128, blob1=230, blob2=20, edge_softness_px=1
+blobs_08.png	bg=60, blob1=200, blob2=150, edge_softness_px=1
+blobs_09.png	bg=0, blob1=255, blob2=128, edge_softness_px=1
+blobs_10.png	bg=200, blob1=60, blob2=140, edge_softness_px=40
+blobs_11.png	bg=152, blob1=144, blob2=146, LOW contrast, gap=1.27, edge_softness_px=1, shape_p=2
+blobs_12.png	bg=117, blob1=180, blob2=14, high contrast, gap=0.81, edge_softness_px=1, shape_p=2
+blobs_13.png	bg=68, blob1=75, blob2=57, LOW contrast, gap=1.60, edge_softness_px=1, shape_p=4
+blobs_14.png	bg=33, blob1=102, blob2=145, high contrast, gap=0.74, edge_softness_px=1, shape_p=2
+blobs_15.png	bg=53, blob1=57, blob2=48, LOW contrast, gap=1.35, edge_softness_px=1, shape_p=2
+blobs_16.png	bg=153, blob1=48, blob2=77, high contrast, gap=1.54, edge_softness_px=1, shape_p=3
+blobs_17.png	bg=153, blob1=144, blob2=163, LOW contrast, gap=0.88, edge_softness_px=8, shape_p=2
+blobs_18.png	bg=125, blob1=201, blob2=49, high contrast, gap=0.93, edge_softness_px=1, shape_p=3
+blobs_19.png	bg=117, blob1=128, blob2=110, LOW contrast, gap=1.02, edge_softness_px=25, shape_p=3
+blobs_20.png	bg=135, blob1=83, blob2=219, high contrast, gap=0.64, edge_softness_px=1, shape_p=4
+blobs_21.png	bg=45, blob1=49, blob2=53, LOW contrast, gap=1.13, edge_softness_px=1, shape_p=2
+blobs_22.png	bg=225, blob1=124, blob2=149, high contrast, gap=1.25, edge_softness_px=1, shape_p=2
+blobs_23.png	bg=153, blob1=150, blob2=150, LOW contrast, gap=1.16, edge_softness_px=8, shape_p=2
+blobs_24.png	bg=196, blob1=104, blob2=243, high contrast, gap=0.88, edge_softness_px=1, shape_p=2
+blobs_25.png	bg=137, blob1=134, blob2=148, LOW contrast, gap=0.81, edge_softness_px=1, shape_p=4
+blobs_26.png	bg=213, blob1=141, blob2=146, high contrast, gap=1.06, edge_softness_px=1, shape_p=2
+blobs_27.png	bg=88, blob1=99, blob2=82, LOW contrast, gap=1.39, edge_softness_px=1, shape_p=3
+blobs_28.png	bg=138, blob1=83, blob2=255, high contrast, gap=0.97, edge_softness_px=8, shape_p=2
+blobs_29.png	bg=55, blob1=65, blob2=44, LOW contrast, gap=1.37, edge_softness_px=1, shape_p=4
+blobs_30.png	bg=73, blob1=144, blob2=0, high contrast, gap=1.00, edge_softness_px=1, shape_p=3

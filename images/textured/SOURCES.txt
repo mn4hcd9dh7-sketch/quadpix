@@ -1,0 +1,31 @@
+Cropped to 16:9, resized to 1920x1080, converted to grayscale. Originals: Wikimedia Commons (free licenses, attribution required).
+tex_01.png	commons.wikimedia.org File:Coiled rope 03235.jpg	CC BY-SA 3.0
+tex_02.png	commons.wikimedia.org File:Desiccation-cracks hg.jpg	CC BY-SA 2.5
+tex_03.png	commons.wikimedia.org File:Glass cobweb.jpg	CC BY-SA 4.0
+tex_04.png	commons.wikimedia.org File:Heap of cans South Korea Pavilion Expo 2015.JPG	CC BY-SA 4.0
+tex_05.png	commons.wikimedia.org File:Rusty rebar nets.jpg	CC BY-SA 4.0
+tex_06.png	commons.wikimedia.org File:Stained wooden clapboard siding.jpg	CC BY-SA 3.0
+tex_07.png	commons.wikimedia.org File:Propane tanks.jpg	CC BY-SA 4.0
+tex_08.png	commons.wikimedia.org File:Pine log cross-sections, Teutendorf, 2016-09-17.jpg	CC BY-SA 4.0
+tex_09.png	commons.wikimedia.org File:Paver Blocks Exterior Circular 3008px.jpg	GFDL 1.2
+tex_10.png	commons.wikimedia.org File:Shoe trees.jpg	CC0
+tex_11.png	commons.wikimedia.org File:Aerial view of Portuguese calçada, Instituto Superior Técnico, Lisbon, Portugal julesvernex2.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.60
+tex_12.png	commons.wikimedia.org File:Afdrukken van waterdruppels in ijslaag op Jonkersloot. Locatie, Natuurterrein De Famberhorst 01.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.37
+tex_13.png	commons.wikimedia.org File:Beilstein - Schmidhausen - Hebelstraße - Holzzaun - Augen (1).jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.21
+tex_14.png	commons.wikimedia.org File:Colombo April 2013-2.jpg	CC BY-SA 3.0	centre-cropped to 16:9, scaled x0.42
+tex_15.png	commons.wikimedia.org File:Dülmen, Kirchspiel, Dernekamp, Getreidefeld -- 2024 -- 0003.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.24
+tex_16.png	commons.wikimedia.org File:Haltern am See, Sythen, Werkzeughalle der Quarzwerke -- 2015 -- 5012.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.35
+tex_17.png	commons.wikimedia.org File:Jardim de Infância Ernestina Pessoa Vitória Espírito Santo Tiles 2019-5130.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.32
+tex_18.png	commons.wikimedia.org File:Kirschholzbrett -- 2021 -- 7656.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.29
+tex_19.png	commons.wikimedia.org File:Kopenhagen (DK), Nyhavn -- 2017 -- 1711.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.37
+tex_20.png	commons.wikimedia.org File:Mallnitz Stappitzer See Wasseroberfläche 02.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x0.32
+tex_21.png	commons.wikimedia.org File:Man turns drying chili peppers, Turkey.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_22.png	commons.wikimedia.org File:Morro Jable (Fuerteventura, Spain), Strand -- 2025 -- 2487.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_23.png	commons.wikimedia.org File:Münster, Westdeutsche Lotterie -- 2018 -- 0417.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_24.png	commons.wikimedia.org File:Orange texture made of a fishing net on a wooden board at golden hour.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_25.png	commons.wikimedia.org File:Pajara (Fuerteventura, Spain), Mirador Astronómico de Sicasumbre, Ausblick -- 2025 -- 7140.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_26.png	commons.wikimedia.org File:Parque Estadual do Jalapão João Paulo Marques Dandretta (16) edited.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_27.png	commons.wikimedia.org File:Pastellkreide -- 2025 -- 8665.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_28.png	commons.wikimedia.org File:Rügen, Beach at Sellin -- 2009 -- 1173.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_29.png	commons.wikimedia.org File:Stone lattice, Windsor, Ontario, 2026-05-09 02.jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00
+tex_30.png	commons.wikimedia.org File:Windows of former Seagram Distillers Building (Seagram Lofts, Waterloo, Ontario, Canada).jpg	CC BY-SA 4.0	centre-cropped to 16:9, scaled x1.00

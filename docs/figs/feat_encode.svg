@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 640" width="760" height="640" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="760" height="640" fill="#FFFFFF"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="380.0,52.0 380.0,74.0"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="380.0,136.0 380.0,168.0"/>
+<text x="388.0" y="150.0" text-anchor="start" font-size="10.5" font-weight="600" fill="#C25A1C">yes</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="485.0,105.0 535.0,105.0 535.0,105.0 585.0,105.0"/>
+<text x="493.0" y="100.0" text-anchor="start" font-size="10.5" font-weight="600" fill="#C25A1C">no</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="380.0,212.0 380.0,238.0"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="380.0,282.0 380.0,308.0"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="380.0,352.0 380.0,378.0"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="380.0,422.0 380.0,449.0"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="480.0,480.0 580.0,480.0 580.0,538.0"/>
+<text x="488.0" y="475.0" text-anchor="start" font-size="10.5" font-weight="600" fill="#C25A1C">DONE</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)" points="280.0,480.0 180.0,480.0 180.0,538.0"/>
+<text x="272.0" y="475.0" text-anchor="end" font-size="10.5" font-weight="600" fill="#C25A1C">ERR</text>
+<rect x="280.0" y="8.0" width="200" height="44" rx="22.0" fill="#EEF2F5" stroke="#16202B" stroke-width="1.5"/>
+<text x="380.0" y="34.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">encode a frame</text>
+<polygon points="380,74.0 485.0,105 380,136.0 275.0,105" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.5"/>
+<text x="380.0" y="109.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">STATUS.ENC_BUSY = 0?</text>
+<rect x="240.0" y="168.0" width="280" height="44" rx="4" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="380.0" y="187.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">write ENC_MODE, ENC_SIZE,</text><text x="380.0" y="201.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">IRQ_EN; set CTRL.ENC_EN</text>
+<rect x="240.0" y="238.0" width="280" height="44" rx="4" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="380.0" y="257.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">start DMA: image → s_enc_axis,</text><text x="380.0" y="271.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">m_enc_axis → output buffer</text>
+<rect x="240.0" y="308.0" width="280" height="44" rx="4" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="380.0" y="334.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">write CTRL.ENC_START</text>
+<rect x="220.0" y="378.0" width="320" height="44" rx="4" fill="#DDF2E8" stroke="#1D7A55" stroke-width="1.5"/>
+<text x="380.0" y="397.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">hardware: header, then 1 pixel/clock</text><text x="380.0" y="411.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">through quantize → DPCM → RLE → Huffman</text>
+<polygon points="380,449.0 480.0,480 380,511.0 280.0,480" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.5"/>
+<text x="380.0" y="477.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">IRQ: ENC_DONE</text><text x="380.0" y="491.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">or ENC_ERR?</text>
+<rect x="465.0" y="538.0" width="230" height="44" rx="4" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="580.0" y="557.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">read ENC_OUT_BYTES,</text><text x="580.0" y="571.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">clear IRQ_STATUS</text>
+<rect x="65.0" y="538.0" width="230" height="44" rx="4" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="180.0" y="557.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16202B">read ENC_ERR_CODE,</text><text x="180.0" y="571.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">soft reset (ENC_SRST)</text>
+<rect x="585.0" y="83.0" width="110" height="44" rx="4" fill="#FFFFFF" stroke="#C9D2DA" stroke-dasharray="4 3"/>
+<text x="640.0" y="109.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">wait / poll</text>
+</svg>

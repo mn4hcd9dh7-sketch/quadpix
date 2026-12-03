@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VLSIC Architecture Specification v0.1</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+:root { --ink:#16202B; --muted:#55626F; --line:#C9D2DA; --blue:#2560C9; --blue-soft:#E3ECFA; --orange:#C25A1C; --orange-soft:#FBEEDD; --green:#1D7A55; --green-soft:#DDF2E8; }
+body { font-family: "Segoe UI", Inter, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.45; margin: 0; }
+h1 { font-size: 26pt; margin: 0 0 6pt; line-height: 1.1; }
+h2 { font-size: 15pt; margin: 18pt 0 6pt; border-bottom: 1.5px solid var(--ink); padding-bottom: 3pt; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; page-break-after: avoid; }
+p { margin: 0 0 6pt; }
+.cover { height: 245mm; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+.cover .eyebrow { font-family: Consolas, monospace; font-size: 9pt; letter-spacing: .12em; color: var(--blue); text-transform: uppercase; }
+.cover .sub { font-size: 13pt; color: var(--muted); max-width: 140mm; }
+.meta td { padding: 2pt 10pt 2pt 0; font-size: 10pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid var(--line); padding: 3pt 5pt; vertical-align: top; text-align: left; }
+th { background: #EEF2F5; font-weight: 600; }
+tr { page-break-inside: avoid; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; }
+.cap { font-size: 9pt; color: var(--muted); margin: 3pt 0 12pt; text-align: center; }
+.cap b { color: var(--ink); }
+figure { margin: 8pt 0 4pt; page-break-inside: avoid; text-align: center; }
+figure svg, figure img { max-width: 100%; }
+.st { display: inline-block; font-size: 7.5pt; font-weight: 700; padding: 0 4pt; border-radius: 3pt; letter-spacing: .03em; }
+.st.A { background: var(--green-soft); color: var(--green); }
+.st.P { background: var(--blue-soft); color: var(--blue); }
+.st.O { background: var(--orange-soft); color: var(--orange); }
+.box { border: 1px solid var(--line); border-left: 4px solid var(--orange); background: #FBF7F2; padding: 6pt 8pt; margin: 6pt 0 10pt; font-size: 9.5pt; page-break-inside: avoid; }
+.box.info { border-left-color: var(--blue); background: #F3F7FD; }
+.toc li { margin: 1pt 0; }
+.pb { page-break-before: always; }
+ul { margin: 0 0 6pt 16pt; padding: 0; } li { margin: 1pt 0; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div>
+    <p class="eyebrow">VLSI Lab · Project 11093 · Technion</p>
+    <h1>Image Compression Accelerator (VLSIC)<br>Architecture Specification</h1>
+    <p class="sub">Encoder and decoder accelerator for 8-bit grayscale images: quantizer → DPCM → RLE → Huffman, controlled over APB4 and streaming over AXI4-Stream.</p>
+  </div>
+  <div>
+    <table class="meta" style="width:auto;border:0">
+      <tr><td style="border:0"><b>Document</b></td><td style="border:0">VLSIC-ARCH-001</td></tr>
+      <tr><td style="border:0"><b>Version</b></td><td style="border:0">0.1 (initial draft for supervisor review)</td></tr>
+      <tr><td style="border:0"><b>Date</b></td><td style="border:0">2 December 2026</td></tr>
+      <tr><td style="border:0"><b>Authors</b></td><td style="border:0">Huseen-Mohammad Agbaria, Faleh Falah</td></tr>
+      <tr><td style="border:0"><b>Supervisor</b></td><td style="border:0">Mohamad Boshnak</td></tr>
+    </table>
+    <p style="font-size:9pt;color:var(--muted)">Decision status used throughout: <span class="st A">AGREED</span> confirmed with the supervisor · <span class="st P">PROPOSED</span> student proposal, awaiting confirmation · <span class="st O">OPEN</span> not decided yet.</p>
+  </div>
+</section>
+
+<h2>Contents</h2>
+<ol class="toc">
+  <li>Introduction and scope</li><li>Decision status</li><li>System context</li><li>Top-level architecture and interfaces</li>
+  <li>Compression algorithm and modes</li><li>Bitstream format</li><li>Register map</li><li>Clocking, reset and power</li>
+  <li>Operation flow and error handling</li><li>Performance</li><li>Hardware resource estimate</li><li>Verification strategy</li><li>Open issues</li>
+</ol>
+<h3>Revision history</h3>
+<table><tr><th style="width:12%">Version</th><th style="width:18%">Date</th><th>Change</th></tr>
+<tr><td>0.1</td><td>2026-12-02</td><td>First draft, built from the spec-decision form and the 210-image codec study.</td></tr></table>
+
+<h2>1. Introduction and scope</h2>
+<p>VLSIC is a hardware accelerator that compresses and decompresses 8-bit grayscale images. It is the outcome of a study of RLE, Huffman, JPEG and their combinations on 210 test images in seven categories (textured, natural, medical, high-frequency, gradients/noise, QR/barcodes and synthetic blobs). The chosen codec chains a quantizer, a left-neighbour predictor (DPCM), run-length coding and Huffman coding. It runs in one pass over the image with no frame buffer.</p>
+<h3>1.1 Features</h3>
+<ul>
+  <li>Separate encoder and decoder engines that can run at the same time <span class="st A">AGREED</span>.</li>
+  <li>Three compression modes: lossless, step 3 (max error 1 gray level), step 4 (max error 2) <span class="st A">AGREED</span>, plus a raw (stored) mode for images that would expand <span class="st P">PROPOSED</span>.</li>
+  <li>APB4 slave for control and status; AXI4-Stream, 32 bits (4 pixels per beat), for pixels and compressed data <span class="st P">PROPOSED</span>.</li>
+  <li>Interrupt line plus status register <span class="st A">AGREED</span>; turning on/off by clock gating plus soft reset, with the gating visible in STATUS <span class="st P">PROPOSED</span>.</li>
+  <li>Effective frequency change from APB while idle <span class="st P">PROPOSED</span> (see §8.3).</li>
+  <li>8-bit pixels; RTL parameterized by <span class="mono">PIXEL_W</span> for later extension <span class="st P">PROPOSED</span>. Grayscale only <span class="st A">AGREED</span>.</li>
+</ul>
+<h3>1.2 Not in scope</h3>
+<ul><li>Color images, pixel depths above 8 bits in this version, AI restoration (stays a software study), power gating, DMA inside the accelerator.</li></ul>
+
+<h2>2. Decision status</h2>
+<p>Table 1 lists every architecture decision from the decision form, with its current status. Sections that depend on a proposed or open item say so.</p>
+<table>
+<tr><th style="width:4%">#</th><th style="width:34%">Question</th><th>Current answer</th><th style="width:12%">Status</th></tr>
+<tr><td>1</td><td>Pixel depth</td><td>8-bit now, RTL parameterized by PIXEL_W</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>2</td><td>Grayscale or color</td><td>Grayscale only</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>3</td><td>Data path</td><td>AXI4-Stream in and out, external DMA</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>4</td><td>AXI width</td><td>32 bit (4 pixels per beat)</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>5</td><td>Frame marking</td><td>TUSER = start of frame, TLAST = end of frame</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>6</td><td>Output FIFO depth</td><td>64 entries (to confirm by simulation)</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>7</td><td>Stream header</td><td>Written by the accelerator, every encoded frame</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>8</td><td>APB version</td><td>APB4</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>9</td><td>Register map</td><td>Proposed map (§7)</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>10</td><td>Mode changes</td><td>Only while idle; writes while busy ignored and flagged</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>11</td><td>Completion signalling</td><td>Interrupt line plus status register</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>12</td><td>Cycle counters</td><td>Yes (low priority)</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>13</td><td>Clock domains</td><td>APB on its own clock; AXI and core share one (“challenging”)</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>14</td><td>Turning off</td><td>Clock gating plus soft reset, gating state readable</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>15</td><td>Frequency change</td><td>Internal divider set from APB, only while idle (implemented as a clock-enable throttle, §8.3)</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>16</td><td>Target clock</td><td>200 MHz</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>17</td><td>Engines</td><td>Separate encoder and decoder, can run together</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>18</td><td>Compression modes</td><td>Lossless + step 3 + step 4</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>19</td><td>Expanding images</td><td>Raw (stored) fallback; question on noise handling and parity</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>20</td><td>Corrupted stream</td><td>Stop, error code in STATUS, IRQ; same for the encoder</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>21</td><td>Frames per start</td><td>To check later</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>22</td><td>Maximum image size</td><td>Up to 65535 × 65535 (header limit)</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>23</td><td>Huffman tables</td><td>To check (fixed ROM assumed in this draft)</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>24</td><td>Implementation target</td><td>FPGA prototype plus ASIC synthesis numbers (to check)</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>25</td><td>Area budget</td><td>No fixed budget; report usage</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>26</td><td>HDL</td><td>SystemVerilog</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>27</td><td>Testbench</td><td>Depends on available time (§12)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>28</td><td>Protocol checks</td><td>Assertions for AXI-Stream and APB, random backpressure</td><td><span class="st A">AGREED</span></td></tr>
+</table>
+<p class="cap"><b>Table 1.</b> Architecture decisions and their status (from the decision form, 2 Dec 2026).</p>
+
+<h2 class="pb">3. System context</h2>
+<p>VLSIC sits next to a processor and a DMA engine (Figure 1). Software configures it over APB, a DMA streams pixels or compressed bytes through the AXI4-Stream ports, and an interrupt reports completion or errors.</p>
+<figure>
+<svg viewBox="0 0 760 270" width="700" font-family="Segoe UI, Arial" font-size="12">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker></defs>
+  <rect x="20" y="20" width="150" height="56" rx="6" fill="#EEF2F5" stroke="#16202B"/><text x="95" y="44" text-anchor="middle" font-weight="600">CPU</text><text x="95" y="62" text-anchor="middle" fill="#55626F">driver software</text>
+  <rect x="20" y="190" width="150" height="56" rx="6" fill="#EEF2F5" stroke="#16202B"/><text x="95" y="214" text-anchor="middle" font-weight="600">DDR memory</text><text x="95" y="232" text-anchor="middle" fill="#55626F">images, streams</text>
+  <rect x="245" y="190" width="160" height="56" rx="6" fill="#EEF2F5" stroke="#16202B"/><text x="325" y="214" text-anchor="middle" font-weight="600">DMA</text><text x="325" y="232" text-anchor="middle" fill="#55626F">MM ↔ stream</text>
+  <line x1="205" y1="30" x2="205" y2="250" stroke="#16202B" stroke-width="3"/><text x="212" y="140" fill="#55626F" font-size="10">AXI4 interconnect</text>
+  <line x1="170" y1="48" x2="205" y2="48" stroke="#16202B"/><line x1="170" y1="218" x2="205" y2="218" stroke="#16202B"/><line x1="205" y1="218" x2="245" y2="218" stroke="#16202B"/>
+  <rect x="470" y="20" width="270" height="230" rx="8" fill="#F3F7FD" stroke="#2560C9" stroke-width="2"/><text x="605" y="40" text-anchor="middle" font-weight="700" fill="#2560C9">VLSIC accelerator</text>
+  <rect x="490" y="55" width="230" height="40" rx="5" fill="#FFF" stroke="#2560C9"/><text x="605" y="80" text-anchor="middle">APB4 slave · registers · IRQ</text>
+  <rect x="490" y="115" width="110" height="60" rx="5" fill="#FFF" stroke="#2560C9"/><text x="545" y="142" text-anchor="middle" font-weight="600">Encoder</text><text x="545" y="160" text-anchor="middle" fill="#55626F" font-size="10">pixels → bytes</text>
+  <rect x="610" y="115" width="110" height="60" rx="5" fill="#FFF" stroke="#2560C9"/><text x="665" y="142" text-anchor="middle" font-weight="600">Decoder</text><text x="665" y="160" text-anchor="middle" fill="#55626F" font-size="10">bytes → pixels</text>
+  <rect x="490" y="190" width="230" height="40" rx="5" fill="#FFF" stroke="#2560C9"/><text x="605" y="215" text-anchor="middle">clock gating · throttle · reset</text>
+  <path d="M170,40 L440,40 L440,75 L490,75" fill="none" stroke="#16202B" marker-end="url(#ar)"/><text x="300" y="34" font-size="10" fill="#55626F">APB4 (pclk)</text>
+  <path d="M490,90 L455,90 L455,58 L170,58" fill="none" stroke="#C25A1C" stroke-dasharray="4 3" marker-end="url(#ar)"/><text x="300" y="72" font-size="10" fill="#C25A1C">irq</text>
+  <path d="M405,205 L450,205 L450,150 L490,150" fill="none" stroke="#16202B" marker-end="url(#ar)"/>
+  <path d="M490,165 L460,165 L460,225 L405,225" fill="none" stroke="#16202B" marker-end="url(#ar)"/>
+  <text x="408" y="184" font-size="9.5" fill="#55626F">AXI4-Stream ×4</text><text x="412" y="242" font-size="9.5" fill="#55626F">(aclk, 32 bit)</text>
+</svg>
+</figure>
+<p class="cap"><b>Figure 1.</b> System context: VLSIC is configured by the CPU over APB4 and fed by a DMA over AXI4-Stream.</p>
+
+<h2>4. Top-level architecture and interfaces</h2>
+<p>Figure 2 shows the inside of the accelerator. The register file runs on <span class="mono">pclk</span>; both engines, their FIFOs and the four stream ports run on <span class="mono">aclk</span>. A clock-domain-crossing (CDC) block carries configuration and commands into the <span class="mono">aclk</span> domain and status back.</p>
+<figure>
+<svg viewBox="0 0 780 330" width="720" font-family="Segoe UI, Arial" font-size="10.5">
+  <defs><marker id="a2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#16202B"/></marker></defs>
+  <rect x="10" y="10" width="760" height="70" rx="6" fill="#F7F9FB" stroke="#C9D2DA"/>
+  <rect x="20" y="22" width="190" height="46" rx="5" fill="#FFF" stroke="#16202B"/><text x="115" y="41" text-anchor="middle" font-weight="600">APB4 slave + register file</text><text x="115" y="57" text-anchor="middle" fill="#55626F">pclk domain · IRQ logic</text>
+  <rect x="240" y="22" width="120" height="46" rx="5" fill="#FBEEDD" stroke="#C25A1C"/><text x="300" y="41" text-anchor="middle" font-weight="600">CDC</text><text x="300" y="57" text-anchor="middle" fill="#55626F">2-FF sync, handshake</text>
+  <rect x="390" y="22" width="370" height="46" rx="5" fill="#FFF" stroke="#16202B"/><text x="575" y="41" text-anchor="middle" font-weight="600">Clock and reset control (aclk)</text><text x="575" y="57" text-anchor="middle" fill="#55626F">clock gate per engine · throttle (clock enable) · soft resets · status</text>
+  <line x1="210" y1="45" x2="240" y2="45" stroke="#16202B" marker-end="url(#a2)"/><line x1="360" y1="45" x2="390" y2="45" stroke="#16202B" marker-end="url(#a2)"/>
+  <text x="14" y="104" font-weight="700" fill="#2560C9">ENCODER</text>
+  <g font-size="9.8">
+  <rect x="20" y="112" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="59" y="132" text-anchor="middle">Unpack</text><text x="59" y="146" text-anchor="middle" fill="#55626F">32 → 8 bit</text>
+  <rect x="113" y="112" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9" stroke-dasharray="4 2"/><text x="152" y="132" text-anchor="middle">Quantizer</text><text x="152" y="146" text-anchor="middle" fill="#55626F">÷1 / ÷3 / ÷4</text>
+  <rect x="206" y="112" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9" stroke-dasharray="4 2"/><text x="245" y="132" text-anchor="middle">DPCM</text><text x="245" y="146" text-anchor="middle" fill="#55626F">closed loop</text>
+  <rect x="299" y="112" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="338" y="132" text-anchor="middle">RLE</text><text x="338" y="146" text-anchor="middle" fill="#55626F">runs 1–256</text>
+  <rect x="392" y="112" width="78" height="48" rx="4" fill="#FBEEDD" stroke="#C25A1C"/><text x="431" y="132" text-anchor="middle">Huffman</text><text x="431" y="146" text-anchor="middle" fill="#55626F">ROM V + C</text>
+  <rect x="485" y="112" width="88" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="529" y="132" text-anchor="middle">Bit packer</text><text x="529" y="146" text-anchor="middle" fill="#55626F">+ header</text>
+  <rect x="588" y="112" width="70" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="623" y="132" text-anchor="middle">FIFO</text><text x="623" y="146" text-anchor="middle" fill="#55626F">64 × 32</text>
+  <rect x="673" y="112" width="88" height="48" rx="4" fill="#FFF" stroke="#16202B"/><text x="717" y="132" text-anchor="middle">Encoder</text><text x="717" y="146" text-anchor="middle" fill="#55626F">control FSM</text>
+  </g>
+  <g stroke="#16202B"><line x1="98" y1="136" x2="113" y2="136" marker-end="url(#a2)"/><line x1="191" y1="136" x2="206" y2="136" marker-end="url(#a2)"/><line x1="284" y1="136" x2="299" y2="136" marker-end="url(#a2)"/><line x1="377" y1="136" x2="392" y2="136" marker-end="url(#a2)"/><line x1="470" y1="136" x2="485" y2="136" marker-end="url(#a2)"/><line x1="573" y1="136" x2="588" y2="136" marker-end="url(#a2)"/></g>
+  <text x="20" y="176" fill="#55626F" font-size="9.5">s_enc_axis (pixels in)</text><text x="590" y="176" fill="#55626F" font-size="9.5">m_enc_axis (bytes out)</text>
+  <text x="14" y="214" font-weight="700" fill="#2560C9">DECODER</text>
+  <g font-size="9.8">
+  <rect x="20" y="222" width="70" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="55" y="242" text-anchor="middle">FIFO</text><text x="55" y="256" text-anchor="middle" fill="#55626F">64 × 32</text>
+  <rect x="105" y="222" width="88" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="149" y="242" text-anchor="middle">Bit reader</text><text x="149" y="256" text-anchor="middle" fill="#55626F">+ header parse</text>
+  <rect x="208" y="222" width="78" height="48" rx="4" fill="#FBEEDD" stroke="#C25A1C"/><text x="247" y="242" text-anchor="middle">Huffman</text><text x="247" y="256" text-anchor="middle" fill="#55626F">decode</text>
+  <rect x="301" y="222" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="340" y="242" text-anchor="middle">Run</text><text x="340" y="256" text-anchor="middle" fill="#55626F">expander</text>
+  <rect x="394" y="222" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9" stroke-dasharray="4 2"/><text x="433" y="242" text-anchor="middle">Inverse</text><text x="433" y="256" text-anchor="middle" fill="#55626F">DPCM</text>
+  <rect x="487" y="222" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9" stroke-dasharray="4 2"/><text x="526" y="242" text-anchor="middle">De-quantize</text><text x="526" y="256" text-anchor="middle" fill="#55626F">×1 / ×3 / ×4</text>
+  <rect x="580" y="222" width="78" height="48" rx="4" fill="#FFF" stroke="#2560C9"/><text x="619" y="242" text-anchor="middle">Pack</text><text x="619" y="256" text-anchor="middle" fill="#55626F">8 → 32 bit</text>
+  <rect x="673" y="222" width="88" height="48" rx="4" fill="#FFF" stroke="#16202B"/><text x="717" y="242" text-anchor="middle">Decoder</text><text x="717" y="256" text-anchor="middle" fill="#55626F">control FSM</text>
+  </g>
+  <g stroke="#16202B"><line x1="90" y1="246" x2="105" y2="246" marker-end="url(#a2)"/><line x1="193" y1="246" x2="208" y2="246" marker-end="url(#a2)"/><line x1="286" y1="246" x2="301" y2="246" marker-end="url(#a2)"/><line x1="379" y1="246" x2="394" y2="246" marker-end="url(#a2)"/><line x1="472" y1="246" x2="487" y2="246" marker-end="url(#a2)"/><line x1="565" y1="246" x2="580" y2="246" marker-end="url(#a2)"/></g>
+  <text x="20" y="286" fill="#55626F" font-size="9.5">s_dec_axis (bytes in)</text><text x="582" y="286" fill="#55626F" font-size="9.5">m_dec_axis (pixels out)</text>
+  <text x="20" y="314" fill="#55626F" font-size="9.5">Dashed blocks are bypassed by the mode (step 1 = no quantizer; predictor can be turned off). Orange = ROM-based block. All blocks below the top band run on aclk.</text>
+</svg>
+</figure>
+<p class="cap"><b>Figure 2.</b> VLSIC block diagram: APB register file (pclk), CDC, clock/reset control and the two independent engines (aclk).</p>
+
+<h3>4.1 Ports</h3>
+<table>
+<tr><th style="width:26%">Port group</th><th style="width:40%">Signals</th><th style="width:10%">Clock</th><th>Notes</th></tr>
+<tr><td>Clocks and resets</td><td class="mono">pclk, presetn, aclk, aresetn</td><td>—</td><td>Active-low resets, synchronous de-assertion.</td></tr>
+<tr><td>APB4 slave</td><td class="mono">paddr[11:0], psel, penable, pwrite, pwdata[31:0], pstrb[3:0], pprot[2:0], prdata[31:0], pready, pslverr</td><td>pclk</td><td>Zero-wait-state reads and writes; PSLVERR on unmapped address.</td></tr>
+<tr><td>Interrupt</td><td class="mono">irq</td><td>pclk</td><td>Level, active high; OR of enabled IRQ_STATUS bits.</td></tr>
+<tr><td>Encoder input (s_enc_axis)</td><td class="mono">tdata[31:0], tvalid, tready, tlast, tuser[0]</td><td>aclk</td><td>4 pixels per beat, pixel 0 in bits [7:0]; tuser = start of frame; tlast on the last beat.</td></tr>
+<tr><td>Encoder output (m_enc_axis)</td><td class="mono">tdata[31:0], tkeep[3:0], tvalid, tready, tlast</td><td>aclk</td><td>Compressed bytes, header first; tkeep marks the valid bytes of the last beat.</td></tr>
+<tr><td>Decoder input (s_dec_axis)</td><td class="mono">tdata[31:0], tkeep[3:0], tvalid, tready, tlast</td><td>aclk</td><td>Compressed bytes as produced by the encoder.</td></tr>
+<tr><td>Decoder output (m_dec_axis)</td><td class="mono">tdata[31:0], tvalid, tready, tlast, tuser[0]</td><td>aclk</td><td>Same pixel packing as the encoder input.</td></tr>
+</table>
+<p class="cap"><b>Table 2.</b> Top-level ports. Widths assume PIXEL_W = 8 and a 32-bit stream.</p>
+
+<h2 class="pb">5. Compression algorithm and modes</h2>
+<p>Each pixel <i>x</i> goes through four stages. With step <i>s</i> &gt; 1 the quantizer works <b>inside the predictor loop</b> (closed loop, as in JPEG-LS near-lossless), so the decoder rebuilds exactly the same values and every pixel error stays within ⌊<i>s</i>/2⌋:</p>
+<ol>
+  <li><b>Predict:</b> <i>p</i> = reconstructed left pixel (0 at the start of each row); with the predictor off, <i>p</i> = 0.</li>
+  <li><b>Quantize the residual:</b> <i>q</i> = round((<i>x</i> − <i>p</i>) / <i>s</i>); reconstruction <i>x̂</i> = clip(<i>p</i> + <i>q</i>·<i>s</i>, 0, 255) becomes the next prediction.</li>
+  <li><b>Run-length code:</b> equal consecutive symbols (<i>q</i> mod 256, raster order) form runs of 1 to 256.</li>
+  <li><b>Huffman code:</b> each run is sent as a value code word (table V) followed by a length code word (table C, symbol = length − 1).</li>
+</ol>
+<table>
+<tr><th>Mode</th><th>Step</th><th class="num">Max error</th><th class="num">Ratio, custom table per image</th><th class="num">Ratio, fixed ROM tables</th><th class="num">MSE</th><th class="num">PSNR</th><th class="num">Worst detail kept</th></tr>
+<tr><td>Lossless</td><td>1</td><td class="num">0</td><td class="num">×2.78</td><td class="num">×2.46</td><td class="num">0</td><td class="num">∞</td><td class="num">100%</td></tr>
+<tr><td>Near-lossless 1</td><td>3</td><td class="num">1</td><td class="num">×3.66</td><td class="num">TBD</td><td class="num">0.44</td><td class="num">54.4 dB</td><td class="num">33%</td></tr>
+<tr><td>Near-lossless 2</td><td>4</td><td class="num">2</td><td class="num">×4.01</td><td class="num">×3.56</td><td class="num">1.00</td><td class="num">50.7 dB</td><td class="num">27%</td></tr>
+<tr><td>Raw (stored)</td><td>—</td><td class="num">0</td><td class="num">×1.00</td><td class="num">×1.00</td><td class="num">0</td><td class="num">∞</td><td class="num">100%</td></tr>
+</table>
+<p class="cap"><b>Table 3.</b> Compression modes on all 210 test images (total original bytes ÷ total compressed bytes). Fixed-table numbers come from the bit-exact MATLAB golden model with the predictor chosen per image; the step-3 fixed tables are not trained yet.</p>
+<div class="box info"><b>Choosing the mode per image (software).</b> The study showed that near-lossless modes erase detail that is fainter than their error (worst case 27%: soft blob edges; 42%: smooth gradients; 56%: faint brain MRIs). Software should select <b>lossless</b> when an image’s fine detail varies by less than 2 gray levels and step 3 otherwise. With that rule the worst image keeps 96% of its detail, at ×3.58 overall.</div>
+<figure><img src="figs/ratio_per_mode.svg" alt="Bar chart of compression ratio per image category for lossless, step 3 and step 4" style="width:170mm"></figure>
+<p class="cap"><b>Figure 3.</b> Compression ratio per category and mode (custom table per image, log scale). Flat images (QR codes, blobs) reach ×150–×210 because of the RLE stage; photos stay below ×2.1.</p>
+
+<h2>6. Bitstream format</h2>
+<p>Every encoded frame starts with an 8-byte header written by the accelerator <span class="st P">PROPOSED</span>, followed by the Huffman payload, padded with zeros to a whole byte (Figure 4).</p>
+<figure>
+<svg viewBox="0 0 760 130" width="700" font-family="Segoe UI, Arial" font-size="11">
+  <g text-anchor="middle">
+  <rect x="10" y="20" width="70" height="44" fill="#E3ECFA" stroke="#2560C9"/><text x="45" y="40">0x56 'V'</text><text x="45" y="56" fill="#55626F" font-size="9.5">byte 0</text>
+  <rect x="80" y="20" width="70" height="44" fill="#E3ECFA" stroke="#2560C9"/><text x="115" y="40">0x43 'C'</text><text x="115" y="56" fill="#55626F" font-size="9.5">byte 1</text>
+  <rect x="150" y="20" width="70" height="44" fill="#E3ECFA" stroke="#2560C9"/><text x="185" y="40">version</text><text x="185" y="56" fill="#55626F" font-size="9.5">byte 2 = 2</text>
+  <rect x="220" y="20" width="120" height="44" fill="#FFF" stroke="#2560C9"/><text x="280" y="40">width</text><text x="280" y="56" fill="#55626F" font-size="9.5">bytes 3–4, big-endian</text>
+  <rect x="340" y="20" width="120" height="44" fill="#FFF" stroke="#2560C9"/><text x="400" y="40">height</text><text x="400" y="56" fill="#55626F" font-size="9.5">bytes 5–6, big-endian</text>
+  <rect x="460" y="20" width="80" height="44" fill="#FBEEDD" stroke="#C25A1C"/><text x="500" y="40">mode</text><text x="500" y="56" fill="#55626F" font-size="9.5">byte 7</text>
+  <rect x="540" y="20" width="210" height="44" fill="#F7F9FB" stroke="#16202B" stroke-dasharray="5 3"/><text x="645" y="40">payload: (V, C) code words …</text><text x="645" y="56" fill="#55626F" font-size="9.5">MSB first, zero-padded to a byte</text>
+  </g>
+  <text x="460" y="88" font-size="10">mode byte: bits [1:0] step code (0 = lossless, 1 = step 3, 2 = step 4, 3 = raw)</text>
+  <text x="460" y="104" font-size="10">bit 2 = predictor enabled, bits [7:3] reserved (0)</text>
+  <text x="10" y="88" font-size="10" fill="#55626F">Version 2 replaces the golden model’s version 1, whose mode byte</text>
+  <text x="10" y="104" font-size="10" fill="#55626F">coded log2(step) and cannot express step 3.</text>
+</svg>
+</figure>
+<p class="cap"><b>Figure 4.</b> Stream layout: 8-byte header, then the Huffman payload.</p>
+<ul>
+  <li>Huffman codes are canonical, at most 15 bits long (limit 16), from fixed tables in ROM <span class="st O">OPEN</span>: one value table and one length table per predictor setting, 256 entries each.</li>
+  <li>Runs are 1 to 256 pixels and continue across row ends; the DPCM prediction resets at each row start.</li>
+  <li>The decoder reads width, height and mode from the header; IMG_W/IMG_H registers are used by the encoder only.</li>
+</ul>
+
+<h2 class="pb">7. Register map</h2>
+<p>All registers are 32 bits, APB4, word-aligned (base offset 0x000). Configuration registers can be written only while the engine concerned is idle; a write while busy is ignored and sets STATUS.CFG_IGNORED <span class="st A">AGREED</span>.</p>
+<table>
+<tr><th style="width:8%">Offset</th><th style="width:15%">Name</th><th style="width:8%">Access</th><th>Fields</th></tr>
+<tr><td class="mono">0x000</td><td>ID</td><td>RO</td><td class="mono">[31:16] 0x5643 ('VC') · [15:8] major = 0 · [7:0] minor = 1</td></tr>
+<tr><td class="mono">0x004</td><td>CTRL</td><td>RW</td><td class="mono">[0] ENC_EN (clock on) · [1] DEC_EN · [2] ENC_START (W1, self-clear) · [3] DEC_START (W1, self-clear) · [4] ENC_SRST (W1) · [5] DEC_SRST (W1)</td></tr>
+<tr><td class="mono">0x008</td><td>ENC_MODE</td><td>RW*</td><td class="mono">[1:0] STEP (0 lossless, 1 step 3, 2 step 4, 3 raw) · [2] PRED_EN (reset 1)</td></tr>
+<tr><td class="mono">0x00C</td><td>ENC_SIZE</td><td>RW*</td><td class="mono">[15:0] WIDTH · [31:16] HEIGHT (pixels, 1–65535)</td></tr>
+<tr><td class="mono">0x010</td><td>CLK_DIV</td><td>RW*</td><td class="mono">[3:0] N: engines advance on 1 of every N+1 aclk cycles (0 = full speed)</td></tr>
+<tr><td class="mono">0x014</td><td>STATUS</td><td>RO</td><td class="mono">[0] ENC_BUSY · [1] ENC_DONE · [2] ENC_ERR · [3] ENC_GATED · [4] DEC_BUSY · [5] DEC_DONE · [6] DEC_ERR · [7] DEC_GATED · [8] ENC_EXPANDED · [9] CFG_IGNORED · [19:16] ENC_ERR_CODE · [23:20] DEC_ERR_CODE</td></tr>
+<tr><td class="mono">0x018</td><td>ENC_OUT_BYTES</td><td>RO</td><td class="mono">[31:0] bytes written by the last encode, header included</td></tr>
+<tr><td class="mono">0x01C</td><td>DEC_SIZE</td><td>RO</td><td class="mono">[15:0] WIDTH · [31:16] HEIGHT read from the last header</td></tr>
+<tr><td class="mono">0x020</td><td>DEC_MODE</td><td>RO</td><td class="mono">[7:0] mode byte read from the last header</td></tr>
+<tr><td class="mono">0x024</td><td>IRQ_EN</td><td>RW</td><td class="mono">[0] ENC_DONE · [1] ENC_ERR · [2] DEC_DONE · [3] DEC_ERR · [4] CFG_IGNORED</td></tr>
+<tr><td class="mono">0x028</td><td>IRQ_STATUS</td><td>RW1C</td><td class="mono">same bits as IRQ_EN; write 1 to clear</td></tr>
+<tr><td class="mono">0x02C</td><td>ENC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last encode <span class="st O">OPEN</span></td></tr>
+<tr><td class="mono">0x030</td><td>DEC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last decode <span class="st O">OPEN</span></td></tr>
+</table>
+<p class="cap"><b>Table 4.</b> Register map. RW* = writable only while the engine is idle. Unmapped offsets return PSLVERR.</p>
+
+<h2>8. Clocking, reset and power</h2>
+<h3>8.1 Clock domains <span class="st P">PROPOSED</span></h3>
+<p>Two clocks: <span class="mono">pclk</span> for APB and the register file, <span class="mono">aclk</span> for the stream ports and both engines (Figure 5). Only control crosses between them:</p>
+<ul>
+  <li>Configuration (MODE, SIZE, CLK_DIV) is quasi-static: it changes only while idle, so it is sampled in the aclk domain when the synchronized START arrives.</li>
+  <li>START and soft-reset pulses cross with a toggle synchronizer (2 flip-flops plus edge detect).</li>
+  <li>BUSY, DONE, ERR, GATED and error codes return through 2-flip-flop synchronizers; OUT_BYTES and the cycle counters are read only after DONE, when they are stable.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 760 170" width="680" font-family="Segoe UI, Arial" font-size="11">
+  <defs><marker id="a3" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#16202B"/></marker></defs>
+  <rect x="10" y="10" width="230" height="150" rx="8" fill="#F3F7FD" stroke="#2560C9"/><text x="125" y="30" text-anchor="middle" font-weight="700" fill="#2560C9">pclk domain</text>
+  <rect x="30" y="45" width="190" height="40" rx="4" fill="#FFF" stroke="#16202B"/><text x="125" y="70" text-anchor="middle">APB slave + register file</text>
+  <rect x="30" y="100" width="190" height="40" rx="4" fill="#FFF" stroke="#16202B"/><text x="125" y="125" text-anchor="middle">IRQ_STATUS / irq</text>
+  <rect x="270" y="10" width="140" height="150" rx="8" fill="#FBEEDD" stroke="#C25A1C"/><text x="340" y="30" text-anchor="middle" font-weight="700" fill="#C25A1C">CDC</text>
+  <text x="340" y="62" text-anchor="middle" font-size="10">toggle sync: START, SRST →</text><text x="340" y="92" text-anchor="middle" font-size="10">← 2-FF sync: BUSY, DONE,</text><text x="340" y="106" text-anchor="middle" font-size="10">ERR, GATED, codes</text><text x="340" y="136" text-anchor="middle" font-size="10">config sampled at START</text>
+  <rect x="440" y="10" width="310" height="150" rx="8" fill="#F3F7FD" stroke="#2560C9"/><text x="595" y="30" text-anchor="middle" font-weight="700" fill="#2560C9">aclk domain</text>
+  <rect x="460" y="45" width="130" height="40" rx="4" fill="#FFF" stroke="#16202B"/><text x="525" y="63" text-anchor="middle">clock gate (ICG)</text><text x="525" y="77" text-anchor="middle" font-size="9.5" fill="#55626F">one per engine</text>
+  <rect x="460" y="100" width="130" height="40" rx="4" fill="#FFF" stroke="#16202B"/><text x="525" y="118" text-anchor="middle">throttle counter</text><text x="525" y="132" text-anchor="middle" font-size="9.5" fill="#55626F">clock enable 1 of N+1</text>
+  <rect x="610" y="45" width="125" height="95" rx="4" fill="#FFF" stroke="#2560C9"/><text x="672" y="85" text-anchor="middle">encoder</text><text x="672" y="101" text-anchor="middle">decoder</text><text x="672" y="117" text-anchor="middle" font-size="9.5" fill="#55626F">+ stream ports</text>
+  <line x1="240" y1="65" x2="270" y2="65" stroke="#16202B" marker-end="url(#a3)"/><line x1="410" y1="65" x2="460" y2="65" stroke="#16202B" marker-end="url(#a3)"/>
+  <line x1="460" y1="120" x2="410" y2="120" stroke="#16202B" marker-end="url(#a3)"/><line x1="270" y1="120" x2="220" y2="120" stroke="#16202B" marker-end="url(#a3)"/>
+  <line x1="590" y1="65" x2="610" y2="65" stroke="#16202B" marker-end="url(#a3)"/><line x1="590" y1="120" x2="610" y2="120" stroke="#16202B" marker-end="url(#a3)"/>
+</svg>
+</figure>
+<p class="cap"><b>Figure 5.</b> Clock domains and the only signals that cross them.</p>
+<h3>8.2 On/off <span class="st P">PROPOSED</span></h3>
+<p>CTRL.ENC_EN and CTRL.DEC_EN drive an integrated clock-gating cell per engine. With the bit cleared the engine’s clock stops and its registers keep their values; STATUS.ENC_GATED / DEC_GATED report the gate state, as requested. Soft reset (ENC_SRST / DEC_SRST) clears an engine’s pipeline, FIFOs and status without touching the register file.</p>
+<h3>8.3 Frequency change: a resolved conflict <span class="st P">PROPOSED</span></h3>
+<div class="box"><b>Conflict in the form answers.</b> “AXI and core share one clock” and “internal clock divider” cannot both hold: a divided core clock would differ from aclk and add a second crossing, with asynchronous FIFOs on all four stream ports. <b>Proposal:</b> implement the divider as a <b>clock-enable throttle</b>. The engines stay on aclk and advance only on 1 of every N+1 cycles (CLK_DIV.N); the stream ports simply hold TREADY low on the other cycles. Effective throughput becomes f<sub>aclk</sub>/(N+1) with no new clock domain. A real frequency change, if needed, is left to an external PLL.</div>
+<h3>8.4 Reset</h3>
+<p>presetn resets the register file; aresetn resets both engines. Both are asserted asynchronously and released synchronously to their own clock.</p>
+
+<h2 class="pb">9. Operation flow and error handling</h2>
+<h3>9.1 Encoding a frame</h3>
+<ol>
+  <li>Software checks STATUS.ENC_BUSY = 0, writes ENC_MODE and ENC_SIZE, enables IRQ_EN bits, and sets CTRL.ENC_EN.</li>
+  <li>Software starts the DMA (memory → s_enc_axis and m_enc_axis → memory) and writes CTRL.ENC_START.</li>
+  <li>The encoder emits the header, then the payload; at TLAST of the input it flushes the bit packer and asserts TLAST on the output.</li>
+  <li>STATUS.ENC_DONE and the IRQ are raised; ENC_OUT_BYTES holds the stream size.</li>
+</ol>
+<figure>
+<svg viewBox="0 0 760 150" width="680" font-family="Segoe UI, Arial" font-size="11">
+  <defs><marker id="a4" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#16202B"/></marker></defs>
+  <g text-anchor="middle">
+  <rect x="10" y="20" width="90" height="40" rx="20" fill="#EEF2F5" stroke="#16202B"/><text x="55" y="45">IDLE</text>
+  <rect x="140" y="20" width="100" height="40" rx="20" fill="#FFF" stroke="#2560C9"/><text x="190" y="45">HEADER</text>
+  <rect x="280" y="20" width="110" height="40" rx="20" fill="#FFF" stroke="#2560C9"/><text x="335" y="45">STREAM</text>
+  <rect x="430" y="20" width="100" height="40" rx="20" fill="#FFF" stroke="#2560C9"/><text x="480" y="45">FLUSH</text>
+  <rect x="570" y="20" width="90" height="40" rx="20" fill="#DDF2E8" stroke="#1D7A55"/><text x="615" y="45">DONE</text>
+  <rect x="280" y="95" width="110" height="40" rx="20" fill="#FBEEDD" stroke="#C25A1C"/><text x="335" y="120">ERROR</text>
+  </g>
+  <g stroke="#16202B" fill="none">
+  <line x1="100" y1="40" x2="140" y2="40" marker-end="url(#a4)"/><line x1="240" y1="40" x2="280" y2="40" marker-end="url(#a4)"/><line x1="390" y1="40" x2="430" y2="40" marker-end="url(#a4)"/><line x1="530" y1="40" x2="570" y2="40" marker-end="url(#a4)"/>
+  <path d="M335,60 L335,95" marker-end="url(#a4)"/><path d="M615,60 L615,80 L55,80 L55,60" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+  <path d="M280,115 L30,115 L30,60" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+  </g>
+  <g font-size="9.5" fill="#55626F"><text x="104" y="34">START</text><text x="244" y="34">8 bytes</text><text x="394" y="34">TLAST</text><text x="534" y="34">last word</text><text x="340" y="76">bad size / code</text><text x="420" y="94">DONE read or next START</text><text x="120" y="110">soft reset</text></g>
+</svg>
+</figure>
+<p class="cap"><b>Figure 6.</b> Engine control state machine (encoder shown; the decoder replaces HEADER by header parsing).</p>
+<h3>9.2 Error codes <span class="st P">PROPOSED</span></h3>
+<p>Both engines stop on an error, report a 4-bit code and raise the IRQ, as the form note asked for the encoder too.</p>
+<table>
+<tr><th style="width:9%">Code</th><th style="width:28%">Name</th><th>Meaning</th></tr>
+<tr><td>0</td><td>NONE</td><td>No error.</td></tr>
+<tr><td>1</td><td>ENC_SIZE_MISMATCH</td><td>Input TLAST arrived before or after WIDTH × HEIGHT pixels.</td></tr>
+<tr><td>2</td><td>ENC_NO_SOF</td><td>First input beat had TUSER = 0.</td></tr>
+<tr><td>3</td><td>ENC_BAD_CONFIG</td><td>WIDTH or HEIGHT is 0, or a reserved mode was set.</td></tr>
+<tr><td>8</td><td>DEC_BAD_MAGIC</td><td>Header does not start with 'VC'.</td></tr>
+<tr><td>9</td><td>DEC_BAD_VERSION</td><td>Header version is not 2.</td></tr>
+<tr><td>10</td><td>DEC_BAD_MODE</td><td>Reserved bits or unsupported step in the mode byte.</td></tr>
+<tr><td>11</td><td>DEC_BAD_CODE</td><td>No valid code word within 16 bits.</td></tr>
+<tr><td>12</td><td>DEC_RUN_OVERFLOW</td><td>Runs add up to more than WIDTH × HEIGHT pixels.</td></tr>
+<tr><td>13</td><td>DEC_TRUNCATED</td><td>Input TLAST before all pixels were decoded.</td></tr>
+</table>
+<p class="cap"><b>Table 5.</b> Error codes reported in STATUS.ENC_ERR_CODE / DEC_ERR_CODE.</p>
+<h3>9.3 Images that expand <span class="st P">PROPOSED</span></h3>
+<p>On noise, every pixel becomes its own run and the stream grows beyond the image. Because the encoder works in one pass, it cannot know this in advance. Version 0.1 handles it in two steps: the encoder sets STATUS.ENC_EXPANDED when ENC_OUT_BYTES exceeds WIDTH × HEIGHT + 8, and software re-encodes that image in raw mode (STEP = 3). A per-line fallback inside the encoder is a possible later improvement. Parity or CRC bits, raised in the form, would <i>detect</i> corrupted streams but would not prevent expansion; a CRC field in the header is listed as an open issue.</p>
+
+<h2>10. Performance</h2>
+<table>
+<tr><th>Quantity</th><th class="num">Value</th><th>Basis</th></tr>
+<tr><td>Encoder throughput</td><td class="num">1 pixel / cycle</td><td>Fully pipelined, one pixel per aclk</td></tr>
+<tr><td>Encode time, 1920 × 1080 at 200 MHz</td><td class="num">10.4 ms (96 frames/s)</td><td>2 073 600 pixels + 16 cycles pipeline fill</td></tr>
+<tr><td>Decoder throughput</td><td class="num">0.5–1 pixel / cycle</td><td>1 code word per cycle, 2 code words per run</td></tr>
+<tr><td>Decode time, 1920 × 1080 at 200 MHz</td><td class="num">10.4–20.7 ms (avg 12.7–13.6 ms)</td><td>max(pixels, 2 × runs) cycles; slowest on noise</td></tr>
+<tr><td>Input bandwidth needed</td><td class="num">200 MB/s</td><td>1 byte per pixel per cycle = 25% of a 32-bit stream at 200 MHz</td></tr>
+<tr><td>Time at CLK_DIV = N</td><td class="num">× (N + 1)</td><td>Clock-enable throttle (§8.3)</td></tr>
+<tr><td>MATLAB golden model, per 1080p image</td><td class="num">≈ 0.6 s encode, ≈ 0.14 s decode</td><td>For comparison only</td></tr>
+</table>
+<p class="cap"><b>Table 6.</b> Performance figures from the cycle model; to be replaced by RTL simulation and synthesis results. The target clock (200 MHz) is still <span class="st O">OPEN</span>.</p>
+
+<h2>11. Hardware resource estimate</h2>
+<table>
+<tr><th>Block</th><th class="num">Storage</th><th>Notes</th></tr>
+<tr><td>Huffman ROMs, encoder</td><td class="num">4 × 256 × 19 bit ≈ 19.5 kbit</td><td>V and C tables × predictor on/off; 4-bit length + 15-bit code per entry</td></tr>
+<tr><td>Huffman tables, decoder</td><td class="num">≈ 19.5 kbit</td><td>Separate engines need their own copy, or one dual-port ROM shared by both</td></tr>
+<tr><td>÷3 lookup (quantizer)</td><td class="num">511 × 8 bit ≈ 4 kbit</td><td>Residual range −255…255; or a multiply-by-reciprocal instead</td></tr>
+<tr><td>Encoder output FIFO</td><td class="num">64 × 32 bit = 2 kbit</td><td>Depth <span class="st O">OPEN</span>, to size with random-backpressure simulation</td></tr>
+<tr><td>Decoder input FIFO</td><td class="num">64 × 32 bit = 2 kbit</td><td>Same</td></tr>
+<tr><td>Bit packer / bit reader</td><td class="num">2 × 64-bit buffers</td><td>Up to 30 bits enter per run (15 + 15)</td></tr>
+<tr><td>Register file</td><td class="num">13 × 32 bit</td><td>Table 4</td></tr>
+<tr><td>Line buffer</td><td class="num">none</td><td>DPCM needs only the previous pixel</td></tr>
+</table>
+<p class="cap"><b>Table 7.</b> Storage estimate before synthesis. Logic area and maximum clock come after synthesis on the chosen target (<span class="st O">OPEN</span>).</p>
+
+<h2>12. Verification strategy</h2>
+<ul>
+  <li><b>Golden model:</b> the bit-exact MATLAB encoder/decoder (<span class="mono">matlab/accel/vlsic_encode.m</span>, <span class="mono">vlsic_decode.m</span>) produces the expected bytes for every test image. It must be updated to header version 2 and closed-loop step 3 before RTL comparison.</li>
+  <li><b>Test set:</b> the 210 images, plus size tests from 1 × 1 to 4K including odd sizes (480 of 480 combinations already pass on the model).</li>
+  <li><b>Checks</b> <span class="st A">AGREED</span>: assertions for AXI4-Stream (TVALID stability, no data change while stalled) and APB4 (setup/access phases), random TREADY/TVALID backpressure on all four ports.</li>
+  <li><b>Testbench approach</b> <span class="st A">AGREED</span> “depending on time”: baseline SystemVerilog testbench reading golden vectors from files; cocotb comparison against the Python tools if time allows.</li>
+</ul>
+
+<h2>13. Open issues</h2>
+<table>
+<tr><th style="width:5%">#</th><th style="width:30%">Issue</th><th>What is needed</th></tr>
+<tr><td>1</td><td>Clock domains (“challenging”)</td><td>Confirm two clocks, or simplify to one clock for the first RTL version.</td></tr>
+<tr><td>2</td><td>Frequency change</td><td>Accept the clock-enable throttle (§8.3) instead of a divided clock.</td></tr>
+<tr><td>3</td><td>Huffman tables</td><td>Fixed ROM or loadable; train fixed tables for step 3 (closed loop).</td></tr>
+<tr><td>4</td><td>Frames per START</td><td>Single frame or continuous streaming.</td></tr>
+<tr><td>5</td><td>Expanding images</td><td>Confirm ENC_EXPANDED + software re-encode in raw mode; decide on a header CRC.</td></tr>
+<tr><td>6</td><td>Target, clock, budget</td><td>FPGA board and/or ASIC library; 200 MHz target; area limit.</td></tr>
+<tr><td>7</td><td>FIFO depth, max image size, cycle counters</td><td>Confirm the proposed values (64 entries, 65535², counters kept).</td></tr>
+<tr><td>8</td><td>Golden model update</td><td>Header version 2, closed-loop step 3, raw mode.</td></tr>
+</table>
+<p class="cap"><b>Table 8.</b> Open issues for the next review.</p>
+</body>
+</html>

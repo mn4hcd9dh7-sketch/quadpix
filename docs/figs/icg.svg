@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150" width="640" height="150" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="640" height="150" fill="#FFFFFF"/>
+<rect x="60" y="45" width="150" height="60" rx="5" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
+<text x="135.0" y="72.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">latch</text><text x="135.0" y="86.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">transparent while CLK = 0</text>
+<rect x="330" y="45" width="120" height="60" rx="5" fill="#DDF2E8" stroke="#1D7A55" stroke-width="1.5"/>
+<text x="390.0" y="79.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">AND</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="20,75 60,75"/>
+<text x="40.0" y="69.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">EN</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="210,75 330,75"/>
+<text x="270.0" y="69.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">EN_latched</text>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="390,20 390,45"/>
+<polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="450,75 560,75"/>
+<text x="505.0" y="69.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">GCLK</text>
+<text x="390.0" y="15.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">CLK</text>
+<text x="320.0" y="135.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">the latch holds EN while CLK is high, so GCLK never glitches</text>
+<text x="600.0" y="80.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">→ engine</text>
+</svg>

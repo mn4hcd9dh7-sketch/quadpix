@@ -1,0 +1,31 @@
+Originals: Wikimedia Commons (free licenses; attribution required). Converted to 1920x1080 8-bit grayscale.
+med_01.png	commons.wikimedia.org File:MRI Brain T1 Axial (1).jpg	CC BY-SA 4.0	scaled x1.00 to fit, black padding
+med_02.png	commons.wikimedia.org File:MRI Brain T1 Axial (5).jpg	CC BY-SA 4.0	scaled x1.00 to fit, black padding
+med_03.png	commons.wikimedia.org File:MRI Brain T1 Axial (10).jpg	CC BY-SA 4.0	scaled x1.00 to fit, black padding
+med_04.png	commons.wikimedia.org File:MRI Brain T2 Axial (3).jpg	CC BY-SA 4.0	scaled x1.12 to fit, black padding
+med_05.png	commons.wikimedia.org File:MRI Brain T2 Axial (11).jpg	CC BY-SA 4.0	scaled x1.00 to fit, black padding
+med_06.png	commons.wikimedia.org File:Mri Brain Flair Axial (4).jpg	CC BY-SA 4.0	scaled x1.12 to fit, black padding
+med_07.png	commons.wikimedia.org File:Mri Brain Flair Axial (13).jpg	CC BY-SA 4.0	scaled x1.00 to fit, black padding
+med_08.png	commons.wikimedia.org File:MRI Brain DWI Axial (11).jpg	CC BY-SA 4.0	scaled x1.12 to fit, black padding
+med_09.png	commons.wikimedia.org File:Pallidumspitzenkalk 78W - CT axial und koronar - 001.jpg	CC BY-SA 4.0	scaled x0.94 to fit, black padding
+med_10.png	commons.wikimedia.org File:Verkalktes Meningeom rechts infratentoriell 92W - CT axial - 001.jpg	CC BY-SA 4.0	scaled x1.19 to fit, black padding
+med_11.png	commons.wikimedia.org File:Institute of Lung Diseases, Azerbaijan (70056).jpg	CC BY 4.0	scaled x0.63 to fit, black padding
+med_12.png	commons.wikimedia.org File:Pallidumspitzenkalk in der Computertomografie 84M - CT axial - 001.jpg	CC BY-SA 4.0	scaled x1.02 to fit, black padding
+med_13.png	commons.wikimedia.org File:CT-Thorax-5.0-B70f-Lungs.jpg	CC BY-SA 4.0	scaled x1.12 to fit, black padding
+med_14.png	commons.wikimedia.org File:CT of lymphocytic interstitial pneumonia.jpg	CC BY 4.0	scaled x1.00 to fit, black padding
+med_15.png	commons.wikimedia.org File:Elastofibroma dorsi beidseits voluminoes 84W - CT axial und coronar KM pv - 001.jpg	CC BY-SA 4.0	scaled x1.00 to fit, black padding
+med_16.png	commons.wikimedia.org File:Trichterbrust in der Computertomografie 23M - CT axial und Volumen Rendering - 001.jpg	CC BY-SA 4.0	scaled x1.00 to fit, black padding
+med_17.png	commons.wikimedia.org File:Knee MRI, T1T2PD 01.jpg	CC BY-SA 3.0	scaled x1.41 to fit, black padding
+med_18.png	commons.wikimedia.org File:Medical X-Ray imaging AAA02 nevit.jpg	CC BY-SA 3.0	scaled x0.56 to fit, black padding
+med_19.png	commons.wikimedia.org File:Chest x-ray - posteroanterior view.jpg	CC BY-SA 3.0	scaled x0.56 to fit, black padding
+med_20.png	commons.wikimedia.org File:Chest X-ray 1300275.JPG	CC BY-SA 3.0	scaled x0.75 to fit, black padding
+med_21.png	commons.wikimedia.org File:Boy chest x-ray pic.jpg	CC BY-SA 4.0	scaled x0.42 to fit, black padding
+med_22.png	commons.wikimedia.org File:Human chest x-ray, adult male, with central venous catheter.jpg	Public domain	scaled x0.56 to fit, black padding
+med_23.png	commons.wikimedia.org File:Kerley b lines.jpg	CC BY-SA 3.0	scaled x0.57 to fit, black padding
+med_24.png	commons.wikimedia.org File:Institute of Lung Diseases, Azerbaijan (15613).jpg	CC BY 4.0	scaled x0.81 to fit, black padding
+med_25.png	commons.wikimedia.org File:Institute of Lung Diseases, Azerbaijan (90544).jpg	CC BY 4.0	scaled x0.61 to fit, black padding
+med_26.png	commons.wikimedia.org File:Medical X-Ray imaging ABR02 nevit.jpg	CC BY-SA 3.0	scaled x0.69 to fit, black padding
+med_27.png	commons.wikimedia.org File:Medical X-Ray imaging ACM02 nevit.jpg	CC BY-SA 3.0	scaled x0.71 to fit, black padding
+med_28.png	commons.wikimedia.org File:Medical X-Ray imaging AFU02 nevit.jpg	CC BY-SA 3.0	scaled x0.71 to fit, black padding
+med_29.png	commons.wikimedia.org File:Low intensity mass on mammography MLO view.jpg	CC BY-SA 4.0	scaled x0.42 to fit, black padding
+med_30.png	commons.wikimedia.org File:Lump marker mammography.jpg	CC BY-SA 4.0	scaled x0.29 to fit, black padding

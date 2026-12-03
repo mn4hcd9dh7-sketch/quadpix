@@ -1,0 +1,74 @@
+VLSI project 11093 - summary of today's work (2 Dec 2026)
+
+1. Architecture questions
+   We went through everything the accelerator must support: APB for registers, AXI for image streaming, encode, decode, change mode, status, on/off and optional frequency change.
+   - Pixel depth: keep 8-bit for now, but write the RTL with a PIXEL_W parameter. Deeper pixels (12-16 bit, e.g. medical) would need a different entropy coder, because the 256-entry Huffman tables grow to 65,536 entries.
+   - All open questions went into a shared decision form:
+     https://claude.ai/artifact/7Rv5i7wSJ1hbkH1Zm9WAed
+     It has 28 questions: 8 agreed, 12 proposed, 8 open. You need edit access to change answers.
+
+2. What is agreed so far
+   - Separate encoder and decoder engines that can run at the same time
+   - Modes: lossless + step 3 (max error 1) + step 4 (max error 2)
+   - Grayscale only, SystemVerilog, interrupt + status register
+   - Mode changes only while idle
+   - Protocol assertions + random backpressure tests
+
+3. Conflict found in our answers
+   "AXI and core share one clock" + "internal clock divider" would create a second clock domain on all four stream ports.
+   Proposed fix: a clock-enable throttle (CLK_DIV = N). The engines stay on the AXI clock and work on 1 of every N+1 cycles, so there is no new clock domain.
+
+4. Documents made today (all in VLSI_Project)
+   - docs/arch_spec.pdf: Architecture Specification v0.1, 12 pages, 6 figures, 8 tables. It covers:
+     - block diagram
+     - ports
+     - register map (13 registers)
+     - stream header v2
+     - clocks/CDC
+     - state machine and error codes
+     - performance
+     - storage estimate
+     - open issues
+   - docs/uarch_plan.pdf: Microarchitecture plan, 5 pages:
+     - module tree
+     - encoder stages E0-E5 and decoder stages D0-D4 with signal widths
+     - two critical timing paths
+     - 8 design choices
+     - milestones M1-M5
+   - Project Requirements_11093.pdf: requirements document in the same format as project 11092's.
+   - Review presentation (13 slides):
+     https://claude.ai/artifact/A92X1SPRCiATS7nEsZ1r9w
+
+5. Key numbers (210 test images)
+   - Compression:
+     - lossless x2.78 (x2.46 with fixed ROM tables)
+     - step 3: x3.66, PSNR 54.4 dB
+     - step 4: x4.01, PSNR 50.7 dB
+     - choosing lossless for faint images: x3.58, at least 96% of fine detail on every image
+   - Speed at 200 MHz, 1920x1080 (cycle model, not synthesis yet):
+     - encode 10.4 ms (96 frames/s)
+     - decode 10.4-20.7 ms
+   - Storage: about 39 kbit of Huffman ROM, two 2-kbit FIFOs, no line buffer.
+
+6. RTL started (rtl/)
+   - quadpix_pkg.sv: parameters, register offsets, error codes, and the quantize/reconstruct arithmetic shared by encoder and decoder
+   - quadpix_top.sv: all top-level ports, sub-blocks still TODO
+   - Found an exact divide-by-3 without a lookup table: round(r/3) = sign(r)*((|r|*171 + 256) >> 9)
+   - Tested in Icarus Verilog against Python: 12,288 cases, 0 mismatches; error limits hold (0 / 1 / 2)
+
+7. Still open (to settle with the supervisor)
+   - one or two clocks
+   - accept the throttle instead of a clock divider
+   - Huffman tables fixed or loadable
+   - one frame or continuous streaming per START
+   - FPGA or ASIC target, 200 MHz, area budget
+   - FIFO depth, maximum image size, cycle counters
+
+8. Next steps
+   - M1: update the MATLAB golden model (header v2, closed-loop step 3, raw mode) and export test vectors
+   - M2: encoder RTL, byte-exact on all 210 images
+   - M3: decoder RTL
+   - M4: top level (APB, CDC, clocks, IRQ)
+   - M5: synthesis
+
+Note: the decks and the form are private until shared from their Share menu.
