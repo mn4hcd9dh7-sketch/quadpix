@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APB video lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<header class="top band"><div class="in">
+  <nav id="nav" aria-label="Lessons"></nav>
+  <h1>APB: the register bus</h1>
+  <p class="lede">How the Advanced Peripheral Bus moves one word: the SETUP and ACCESS phases, wait states, errors and byte strobes, and why it trades speed for tiny logic. Press play; switch on Voice to have it narrated.</p>
+</div></header>
+<main class="band"><div class="in">
+  <div id="player"></div>
+  <section class="below">
+    <aside class="chap"><h2>Chapters</h2><ol id="chapters"></ol></aside>
+    <article class="notes">
+      <h2>Notes to keep</h2>
+      <p>APB (AMBA APB, versions APB2 → APB3 → APB4 → APB5) is a non-pipelined bus for low-bandwidth register access. A bridge from AXI or AHB is the only requester; each peripheral is a completer with its own <code>PSEL</code>.</p>
+      <h3>Every transfer takes at least two clocks</h3>
+      <ul>
+        <li><b>SETUP</b> (1 cycle): <code>PSEL=1</code>, <code>PENABLE=0</code>; address, direction, write data and strobes are driven.</li>
+        <li><b>ACCESS</b> (1 or more cycles): <code>PENABLE=1</code>. The transfer completes on the rising edge where <span class="key">PSEL, PENABLE and PREADY are all 1</span>.</li>
+        <li>After ACCESS the bus returns to IDLE, or goes straight to SETUP for the next transfer. Transfers never overlap.</li>
+        <li><code>PADDR</code>, <code>PWRITE</code>, <code>PWDATA</code>, <code>PSTRB</code>, <code>PPROT</code> must not change from SETUP until the transfer completes.</li>
+      </ul>
+      <h3>Signals</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Signal</th><th>From</th><th>Since</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>PSELx</code></td><td>Requester</td><td>APB2</td><td>Selects one completer</td></tr>
+          <tr><td><code>PENABLE</code></td><td>Requester</td><td>APB2</td><td>High in ACCESS, the second phase</td></tr>
+          <tr><td><code>PADDR</code>, <code>PWRITE</code>, <code>PWDATA</code></td><td>Requester</td><td>APB2</td><td>Address, 1 = write, write data</td></tr>
+          <tr><td><code>PRDATA</code></td><td>Completer</td><td>APB2</td><td>Read data, sampled when the transfer completes</td></tr>
+          <tr><td><code>PREADY</code></td><td>Completer</td><td>APB3</td><td>Low = wait state; tie high for zero-wait completers</td></tr>
+          <tr><td><code>PSLVERR</code></td><td>Completer</td><td>APB3</td><td>Error; only meaningful in the completing cycle</td></tr>
+          <tr><td><code>PSTRB</code></td><td>Requester</td><td>APB4</td><td>One bit per write byte lane; all zero on reads</td></tr>
+          <tr><td><code>PPROT</code></td><td>Requester</td><td>APB4</td><td>[0] privileged, [1] non-secure, [2] instruction</td></tr>
+        </tbody></table></div>
+      <h3>Trade-offs</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>You get</th><th>You give up</th></tr></thead>
+        <tbody>
+          <tr><td>Completer logic is a decoder and registers; easy timing; low power</td><td>Best case one word every two clocks (50% of a pipelined bus)</td></tr>
+          <tr><td>Simple verification: one transfer at a time, fixed phases</td><td>No bursts, no outstanding transfers, no out-of-order completion</td></tr>
+          <tr><td><code>PREADY</code> lets slow or clock-crossing blocks take their time</td><td>Every wait state stalls the whole APB segment</td></tr>
+        </tbody></table></div>
+      <h3>A zero-wait register block (SystemVerilog)</h3>
+<pre><code>module apb_regs #(parameter int N = 4) (
+  input  logic        pclk, presetn,
+  input  logic        psel, penable, pwrite,
+  input  logic [11:0] paddr,
+  input  logic [31:0] pwdata,
+  input  logic [3:0]  pstrb,
+  output logic [31:0] prdata,
+  output logic        pready, pslverr
+);
+  logic [31:0] r [N];
+  wire idx_ok = (paddr[11:2] &lt; N);
+  wire wr     = psel &amp; penable &amp; pwrite;     // ACCESS phase only
+  assign pready  = 1'b1;                     // zero wait states
+  assign pslverr = psel &amp; penable &amp; !idx_ok;  // unmapped address
+
+  always_ff @(posedge pclk or negedge presetn)
+    if (!presetn) r &lt;= '{default: '0};
+    else if (wr &amp;&amp; idx_ok)
+      for (int b = 0; b &lt; 4; b++)
+        if (pstrb[b]) r[paddr[11:2]][8*b +: 8] &lt;= pwdata[8*b +: 8];
+
+  assign prdata = idx_ok ? r[paddr[11:2]] : '0;
+endmodule</code></pre>
+      <h3>Bugs that show up in reviews</h3>
+      <ul>
+        <li>Write enable without <code>PENABLE</code>: the register loads in SETUP as well.</li>
+        <li>Side-effect reads (FIFO pop, clear-on-read) triggered on <code>PSEL</code> alone: they fire twice, or before the transfer completes. Trigger on <code>PSEL &amp; PENABLE &amp; PREADY</code>.</li>
+        <li>Driving <code>PSLVERR</code> outside the completing cycle and expecting the requester to see it.</li>
+      </ul>
+    </article>
+  </section>
+</div></main>
+<script src="player.js"></script>
+<script>
+{
+const {T, box, arr, path, dot, qpt, on, fadeAt, wave, lerp, ease, clamp, ramp} = G;
+const cub = (p, t) => { const u = 1 - t; return [u*u*u*p[0] + 3*u*u*t*p[2] + 3*u*t*t*p[4] + t*t*t*p[6], u*u*u*p[1] + 3*u*u*t*p[3] + 3*u*t*t*p[5] + t*t*t*p[7]]; };
+
+const scenes = [
+{title: "Where APB lives", caps: [
+  "APB, the Advanced Peripheral Bus, is the slowest and simplest member of Arm's AMBA bus family.",
+  "A fast system bus, AXI or AHB, connects the CPU and memory. A bridge hangs a low-speed APB segment off it.",
+  "On the APB side live blocks that only need register reads and writes: timers, UARTs, GPIO, and the control registers of an accelerator like QuadPix.",
+  "The bridge is the only requester on APB. Every peripheral is a completer, picked by its own select line, PSEL."],
+ draw: s => {
+  let o = ""; const t0 = 1 - on(s, 1);
+  if (t0 > 0) { o += T(800, 300, "APB", {s: 210, a: "middle", w: 600, c: "disp tco", op: t0}); o += T(800, 390, "Advanced Peripheral Bus, part of Arm AMBA", {s: 40, a: "middle", c: "mut", op: t0}); }
+  const a = on(s, 1), b = on(s, 2), c = on(s, 3);
+  if (a > 0) {
+    o += `<rect x="60" y="70" width="640" height="560" rx="18" class="zone-co" opacity="${a}"/>` + T(90, 118, "Fast side: AXI", {s: 26, w: 600, c: "tco", op: a});
+    o += box(110, 160, 250, 110, "CPU", {op: a}) + box(110, 430, 250, 110, "Memory", {op: a});
+    o += box(450, 160, 200, 380, "AXI\ninterconnect", {op: a, c: "bx-pale"});
+    o += arr(362, 215, 446, 215, {op: a, c: "co", w: 4}) + arr(446, 485, 364, 485, {op: a, c: "co", w: 4, both: 1});
+    o += box(760, 270, 260, 130, "AXI → APB\nbridge", {op: a, c: "bx-co", tc: "on-co"});
+    o += arr(652, 335, 756, 335, {op: a, c: "co", w: 4});
+  }
+  if (b > 0) {
+    o += `<rect x="730" y="450" width="830" height="410" rx="18" class="bx-dash" opacity="${b}"/>` + T(1530, 495, "Slow side: APB", {s: 26, w: 600, a: "end", c: "mut", op: b});
+    o += `<g opacity="${b}"><line x1="890" y1="400" x2="890" y2="560" class="ln" stroke-width="5"/><line x1="850" y1="560" x2="1450" y2="560" class="ln" stroke-width="5"/></g>`;
+    ["UART", "Timer", "GPIO", "QuadPix\nregisters"].forEach((n, i) => {
+      const cx = 850 + i * 200;
+      o += `<line x1="${cx}" y1="560" x2="${cx}" y2="660" class="${c > 0 ? "ln-red" : "ln"}" stroke-width="${c > 0 ? 4 : 3}" opacity="${b}"/>`;
+      o += box(cx - 90, 660, 180, 120, n, {op: b, s: n.length > 6 ? 24 : 28, c: i === 3 ? "bx-pale" : "bx"});
+      if (c > 0) o += T(cx + 10, 620, "PSEL" + i, {s: 21, w: 700, c: "tred", op: c});
+    });
+    o += T(1180, 540, "APB", {s: 24, w: 700, a: "middle", op: b});
+  }
+  if (c > 0) o += T(1040, 440, "one requester", {s: 22, w: 600, c: "tco", op: c});
+  return o;
+}},
+{title: "The signals", caps: [
+  "Here is the whole interface: requester outputs travel right, completer outputs come back left. The clock PCLK and reset PRESETn are shared.",
+  "PSEL picks the completer, PENABLE marks the second phase of a transfer, and PADDR, PWRITE and PWDATA carry the address, the direction and the write data.",
+  "Coming back: PRDATA for reads, PREADY to stretch a transfer with wait states, and PSLVERR to report an error.",
+  "APB4 added two more: PSTRB, one strobe per byte lane for partial writes, and PPROT, the protection type. APB5 adds wake-up and user signals that we will not need."],
+ draw: s => {
+  const SIG = [["PSEL", 1, 1, "one per completer"], ["PENABLE", 1, 1, "2nd phase"], ["PADDR[31:0]", 1, 1, ""], ["PWRITE", 1, 1, "1 = write"], ["PWDATA[31:0]", 1, 1, ""], ["PSTRB[3:0]", 1, 3, "byte lanes"], ["PPROT[2:0]", 1, 3, "protection"], ["PRDATA[31:0]", 0, 2, ""], ["PREADY", 0, 2, "0 = wait"], ["PSLVERR", 0, 2, "error"]];
+  let o = box(80, 150, 290, 640, "Requester\n(bridge)", {c: "bx-co", tc: "on-co"}) + box(1230, 150, 290, 640, "Completer\n(peripheral)");
+  o += T(800, 110, "PCLK and PRESETn go to both sides", {s: 24, a: "middle", c: "mut"});
+  SIG.forEach(([n, f, g, note], i) => {
+    const y = 210 + i * 58, op = s.c === 0 || s.c === g ? 1 : .2, p = ease(ramp(s.t, .3 + i * .3, .9 + i * .3));
+    o += T(800, y - 10, n, {s: 24, a: "middle", w: 600, c: "mono", op: op * (p > 0 ? 1 : 0)});
+    if (note) o += T(1215, y - 10, note, {s: 19, a: "end", c: "mut", op: op * (p > 0 ? 1 : 0)});
+    o += f ? arr(380, y + 6, 1218, y + 6, {p, c: "co", w: s.c === g ? 5 : 3, op}) : arr(1220, y + 6, 382, y + 6, {p, c: "ink", w: s.c === g ? 5 : 3, op});
+  });
+  return o;
+}},
+{title: "Three states", caps: [
+  "Every transfer walks the same three-state machine.",
+  "In IDLE nothing is selected. When a transfer is needed the bus moves to SETUP: PSEL goes high, address and control are driven, and PENABLE stays low.",
+  "SETUP always lasts exactly one clock. On the next edge the bus moves to ACCESS, where PENABLE rises.",
+  "The bus stays in ACCESS while PREADY is low. When PREADY is high, the transfer completes on that clock edge.",
+  "Then it goes back to IDLE, or straight to SETUP if another transfer is waiting. Two transfers can never overlap."],
+ draw: s => {
+  const P = {I: [300, 440], S: [800, 440], A: [1300, 440]}, R = 125;
+  const loop = [1240, 330, 1190, 160, 1410, 160, 1360, 330];
+  let act = "I", tk = null;
+  if (s.c === 1) { const k = ease(ramp(s.cp, .25, .8)); tk = [lerp(428, 672, k), 440]; act = k >= 1 ? "S" : "I"; }
+  if (s.c === 2) { const k = ease(ramp(s.cp, .2, .75)); tk = [lerp(928, 1172, k), 440]; act = k >= 1 ? "A" : "S"; }
+  if (s.c === 3) { act = "A"; tk = cub(loop, (s.ct * .5) % 1); }
+  if (s.c === 4) { if (s.cp < .5) { tk = qpt(1220, 537, 1050, 690, 880, 537, ease(s.cp * 2)); act = "A"; } else { tk = qpt(1260, 562, 800, 900, 340, 562, ease((s.cp - .5) * 2)); act = "A"; } }
+  let o = "";
+  const st = [["I", "IDLE", ["PSEL = 0"]], ["S", "SETUP", ["PSEL = 1", "PENABLE = 0"]], ["A", "ACCESS", ["PSEL = 1", "PENABLE = 1"]]];
+  o += arr(428, 440, 672, 440, {c: "co", w: 4}) + T(550, 415, "transfer", {s: 22, a: "middle", w: 600});
+  o += arr(928, 440, 1172, 440, {c: "co", w: 4}) + T(1050, 415, "next clock", {s: 22, a: "middle", w: 600});
+  o += path(`M${loop[0]},${loop[1]} C${loop[2]},${loop[3]} ${loop[4]},${loop[5]} ${loop[6]},${loop[7]}`, {c: "red", w: 4}) + T(1300, 150, "PREADY = 0 (wait)", {s: 22, a: "middle", w: 700, c: "tred"});
+  o += path("M1220,537 Q1050,690 880,537", {c: "co", w: 4, op: s.c >= 4 ? 1 : .35}) + T(1050, 660, "PREADY = 1, more to do", {s: 21, a: "middle", w: 600, op: s.c >= 4 ? 1 : .35});
+  o += path("M1260,562 Q800,900 340,562", {c: "co", w: 4, op: s.c >= 4 ? 1 : .35}) + T(800, 770, "PREADY = 1, done", {s: 21, a: "middle", w: 600, op: s.c >= 4 ? 1 : .35});
+  st.forEach(([k, n, sig]) => {
+    const [x, y] = P[k], a = act === k;
+    o += `<circle cx="${x}" cy="${y}" r="${R}" class="${a ? "bx-co" : "bx"}"/>`;
+    o += T(x, y - 10, n, {s: 36, a: "middle", w: 600, c: "disp " + (a ? "on-co" : "")});
+    sig.forEach((l, i) => { o += T(x, y + 30 + i * 28, l, {s: 21, a: "middle", c: "mono " + (a ? "on-co" : "mut")}); });
+  });
+  if (tk) o += dot(tk[0], tk[1], 15);
+  return o;
+}},
+{title: "A write, no waiting", caps: [
+  "A write with no wait states. The first cycle is SETUP: PSEL and PWRITE go high, and the address and write data are valid.",
+  "The second cycle is ACCESS: PENABLE rises, and this completer already has PREADY high.",
+  "On the next rising edge, with PSEL, PENABLE and PREADY all high, the completer stores the data. Two clocks per transfer is the fastest APB can go.",
+  "One rule to remember: address, write data and control must stay stable from SETUP until the transfer completes."],
+ draw: s => {
+  const rows = [{n: "PCLK", k: "clk"}, {n: "PSEL", k: "bit", v: [0, 1, 1, 0, 0]}, {n: "PENABLE", k: "bit", v: [0, 0, 1, 0, 0]}, {n: "PWRITE", k: "bit", v: [0, 1, 1, 0, 0]},
+    {n: "PADDR", k: "bus", v: [null, "0x04", "0x04", null, null]}, {n: "PWDATA", k: "bus", v: [null, "0xCAFE", "0xCAFE", null, null]}, {n: "PREADY", k: "bit", v: [0, 0, 1, 0, 0], c: "ink"}];
+  const up = [lerp(0, 2, s.cp), 2 + s.cp, 3 + 2 * s.cp, 5][s.c];
+  const spans = s.c === 2 ? [{c0: 1, c1: 3, col: "co", label: "2 clocks"}] : s.c >= 3 ? [{c0: 1, c1: 3, col: "yel", label: "held stable"}] : [];
+  return wave({x: 330, y: 150, cw: 220, n: 5, rows, rh: 72, upto: up, lab: ["IDLE", "SETUP", "ACCESS", "IDLE", "IDLE"], marks: [{c: 3, label: "data stored here", dy: 76}], spans});
+}},
+{title: "A read with wait states", caps: [
+  "Now a read from a slow completer. SETUP looks the same, except PWRITE is low.",
+  "In ACCESS the completer holds PREADY low. Each low cycle is a wait state, and everything the requester drives must hold still.",
+  "When the completer has the data, it drives PRDATA and raises PREADY. The requester samples PRDATA on that edge. Here it reads 0x5150, the QuadPix ID register.",
+  "This read took four cycles. Wait states let a slow block, or one in another clock domain, take as long as it needs."],
+ draw: s => {
+  const rows = [{n: "PCLK", k: "clk"}, {n: "PSEL", k: "bit", v: [0, 1, 1, 1, 1, 0, 0]}, {n: "PENABLE", k: "bit", v: [0, 0, 1, 1, 1, 0, 0]}, {n: "PWRITE", k: "bit", v: [0, 0, 0, 0, 0, 0, 0]},
+    {n: "PADDR", k: "bus", v: [null, "0x10", "0x10", "0x10", "0x10", null, null]}, {n: "PREADY", k: "bit", v: [0, 0, 0, 0, 1, 0, 0], c: "ink"}, {n: "PRDATA", k: "bus", v: [null, null, null, null, "0x5150", null, null]}];
+  const up = [lerp(0, 2, s.cp), 2 + 2 * s.cp, 4 + 1.6 * s.cp, 7][s.c];
+  const spans = s.c >= 1 && s.c < 3 ? [{c0: 2, c1: 4, col: "red", label: "wait states", op: on(s, 1)}] : s.c >= 3 ? [{c0: 1, c1: 5, col: "co", label: "4 clocks"}] : [];
+  return wave({x: 330, y: 150, cw: 165, n: 7, rows, rh: 72, upto: up, lab: ["IDLE", "SETUP", "ACCESS", "ACCESS", "ACCESS", "IDLE", "IDLE"], marks: [{c: 5, label: "PRDATA sampled", dy: 76}], spans});
+}},
+{title: "Errors and byte strobes", caps: [
+  "PSLVERR lets a completer reject a transfer, for example a write to a read-only register or to an address that does not exist.",
+  "It only counts in the last cycle of the transfer, when PSEL, PENABLE and PREADY are all high. At any other time, ignore it.",
+  "An error does not undo anything: a failed write may or may not have changed the register, and read data that comes with an error cannot be trusted.",
+  "PSTRB, added in APB4, has one bit per byte lane. With PSTRB equal to 0011, a write updates only the two lower bytes. On reads PSTRB must be all zeros."],
+ draw: s => {
+  const rows = [{n: "PCLK", k: "clk"}, {n: "PSEL", k: "bit", v: [0, 1, 1, 0, 0]}, {n: "PENABLE", k: "bit", v: [0, 0, 1, 0, 0]}, {n: "PREADY", k: "bit", v: [0, 0, 1, 0, 0], c: "ink"}, {n: "PSLVERR", k: "bit", v: [0, 0, 1, 0, 0], red: 1}];
+  let o = wave({x: 300, y: 150, cw: 150, n: 5, rows, rh: 70, upto: s.c === 0 ? lerp(0, 5, s.cp) : 5, lab: ["IDLE", "SETUP", "ACCESS", "IDLE", "IDLE"],
+    marks: [{c: 3, label: "error reported", dy: 76}], spans: s.c >= 1 ? [{c0: 2, c1: 3, col: "red", label: "only valid here", op: on(s, 1)}] : []});
+  o += box(300, 620, 760, 120, "A failed write may or may not have landed.\nRead data with an error is not to be trusted.", {c: "bx-red", s: 24, w: 500, op: on(s, 2)});
+  const p = on(s, 3);
+  if (p > 0) {
+    const X = i => 1130 + i * 104, rowsP = [["PWDATA", ["AA", "BB", "CC", "DD"], 215, [0, 0, 0, 0]], ["PSTRB", ["0", "0", "1", "1"], 330, [0, 0, 1, 1]], ["register before", ["11", "22", "33", "44"], 445, [0, 0, 0, 0]], ["register after", ["11", "22", "CC", "DD"], 560, [0, 0, 1, 1]]];
+    o += T(1130, 165, "PSTRB = 0011", {s: 32, w: 600, c: "disp", op: p});
+    rowsP.forEach(([lab, v, y, hl]) => {
+      o += T(1130, y - 12, lab, {s: 19, c: "mut", w: 600, op: p});
+      v.forEach((b, i) => { o += box(X(i), y, 96, 64, b, {c: hl[i] ? "bx-co" : "bx", tc: hl[i] ? "on-co" : "mono", s: 26, op: p}); });
+    });
+    o += T(1130, 670, "byte 3", {s: 18, c: "mut", op: p}) + T(1538, 670, "byte 0", {s: 18, c: "mut", a: "end", op: p});
+  }
+  return o;
+}},
+{title: "Why so slow on purpose", caps: [
+  "Why use a bus this slow? Because register traffic is rare and small.",
+  "At best APB moves one word every two clocks, half of what a pipelined bus like AXI moves, with no bursts and only one transfer in flight.",
+  "In exchange the completer is a decoder and some flip-flops. No channels, no buffers, low power, easy timing and easy verification.",
+  "The rule of thumb: control and status on APB, data streams and memory on AXI. That is how QuadPix is split: APB4 for its registers, AXI4-Stream for the pixels."],
+ draw: s => {
+  const x0 = 300, cw = 140, rev = s.c === 0 ? 0 : s.c === 1 ? lerp(0, 8, ease(s.cp)) : 8;
+  let o = "";
+  for (let i = 0; i < 8; i++) o += T(x0 + i * cw + cw / 2, 205, String(i + 1), {s: 19, a: "middle", c: "mut"});
+  o += T(270, 290, "APB", {s: 28, a: "end", w: 600, c: "disp"}) + T(270, 460, "AXI burst", {s: 28, a: "end", w: 600, c: "disp"});
+  o += T(160, 205, "clock", {s: 19, c: "mut"});
+  for (let i = 0; i < 8; i++) {
+    const op = clamp(rev - i);
+    if (op <= 0) break;
+    o += box(x0 + i * cw + 3, 230, cw - 6, 100, (i % 2 ? "ACCESS" : "SETUP") + "\nW" + Math.floor(i / 2), {c: i % 2 ? "bx-co" : "bx-pale", tc: i % 2 ? "on-co" : "", s: 20, op, r: 8});
+    o += box(x0 + i * cw + 3, 400, cw - 6, 100, i ? "D" + i : "AW+D0", {c: "bx-co", tc: "on-co", s: i ? 26 : 20, op, r: 8});
+  }
+  if (rev >= 8) { o += T(1440, 292, "4 words", {s: 28, w: 700, c: "disp"}) + T(1440, 462, "8 words", {s: 28, w: 700, c: "disp tco"}); }
+  const p = on(s, 2);
+  if (p > 0) {
+    o += T(300, 590, "APB completer", {s: 28, w: 600, c: "disp", op: p}) + T(920, 590, "AXI subordinate", {s: 28, w: 600, c: "disp", op: p});
+    ["address decoder + registers", "no buffering", "one transfer in flight"].forEach((l, i) => o += T(300, 640 + i * 42, l, {s: 24, op: p}));
+    ["5 channel handshakes", "burst counters, ID tracking", "many transfers in flight"].forEach((l, i) => o += T(920, 640 + i * 42, l, {s: 24, op: p}));
+  }
+  const q = on(s, 3);
+  if (q > 0) o += T(800, 820, "QuadPix: APB4 for registers, AXI4-Stream for pixels", {s: 30, a: "middle", w: 600, c: "disp tco", op: q});
+  return o;
+}},
+{title: "Building a completer", caps: [
+  "Building a completer is short work. The write enable is PSEL and PENABLE and PWRITE, on the cycle where PREADY is high.",
+  "The address decoder picks which register loads. Reads go through a multiplexer driven by the same address.",
+  "If the completer can always answer in one cycle, tie PREADY high and PSLVERR low. That is a zero-wait-state completer.",
+  "Two classic bugs: a write enable without PENABLE, which also fires in SETUP, and a pop-on-read FIFO register that pops on PSEL alone, so it fires twice."],
+ draw: s => {
+  let o = "";
+  const a = on(s, 0, .4), b = on(s, 1);
+  ["PSEL", "PENABLE", "PWRITE", "PREADY"].forEach((n, i) => { const y = 180 + i * 35; o += `<line x1="260" y1="${y}" x2="420" y2="${y}" class="ln" opacity="${a}"/>` + T(250, y + 8, n, {s: 22, a: "end", w: 600, c: "mono", op: a}); });
+  o += `<path d="M420,160 h70 a75,75 0 0 1 0,150 h-70 z" class="bx" opacity="${a}"/>` + `<line x1="565" y1="235" x2="740" y2="235" class="ln-co" stroke-width="4" opacity="${a}"/>` + T(650, 222, "wr_en", {s: 22, a: "middle", w: 700, c: "tco mono", op: a});
+  o += `<line x1="740" y1="235" x2="740" y2="612" class="ln-co" stroke-width="4" opacity="${a}"/>`;
+  for (let i = 0; i < 4; i++) {
+    const y = 150 + i * 130, yc = y + 50;
+    o += `<line x1="740" y1="${yc - 12}" x2="792" y2="${yc - 12}" class="ln-co" opacity="${a}"/>` + dot(740, yc - 12, 6, "tokc", a);
+    o += `<path d="M792,${yc - 25} h22 a25,25 0 0 1 0,50 h-22 z" class="bx" opacity="${a}"/>` + arr(839, yc, 895, yc, {op: a});
+    o += box(900, y, 260, 100, `REG${i}  0x${(i * 4).toString(16).padStart(2, "0").toUpperCase()}`, {s: 24, op: a});
+    if (b > 0) {
+      const xi = 650 + i * 18, yo = 420 + i * 45;
+      o += `<polyline points="600,${yo} ${xi},${yo} ${xi},${yc + 12} 792,${yc + 12}" class="ln-mut" stroke-width="2.5" opacity="${b}"/>`;
+      o += arr(1160, yc, 1248, yc, {op: b});
+    }
+  }
+  o += arr(1030, 80, 1030, 146, {op: a}) + T(1045, 105, "PWDATA", {s: 21, w: 600, c: "mono", op: a});
+  if (b > 0) {
+    o += box(400, 400, 200, 190, "address\ndecode", {op: b, s: 26}) + arr(250, 495, 396, 495, {op: b}) + T(240, 503, "PADDR", {s: 22, a: "end", w: 600, c: "mono", op: b});
+    o += `<polygon points="1250,170 1330,220 1330,600 1250,650" class="bx-pale" opacity="${b}"/>` + T(1290, 400, "read\nmux", {s: 22, a: "middle", w: 600, mid: 1, op: b});
+    o += arr(1332, 410, 1530, 410, {op: b, c: "co", w: 4}) + T(1430, 392, "PRDATA", {s: 22, a: "middle", w: 700, c: "mono tco", op: b});
+    o += `<line x1="1290" y1="640" x2="1290" y2="690" class="ln-mut" stroke-dasharray="6 6" opacity="${b}"/>` + T(1290, 718, "PADDR", {s: 20, a: "middle", c: "mono mut", op: b});
+  }
+  const c = fadeAt(s, 2, 3);
+  if (c > 0) o += T(120, 760, "PREADY ← 1     PSLVERR ← 0     zero wait states", {s: 28, w: 600, c: "mono tco", op: c});
+  const d = on(s, 3);
+  if (d > 0) o += box(120, 700, 1360, 150, "Bug: wr_en = PSEL & PWRITE also writes in SETUP.\nBug: FIFO pop on PSEL & !PWRITE pops in SETUP and ACCESS.", {c: "bx-red", s: 26, w: 500, op: d});
+  return o;
+}},
+{title: "Summary", caps: [
+  "To sum up APB in five lines.",
+  "Two phases, SETUP then ACCESS, at least two clocks per transfer. It completes on the edge where PSEL, PENABLE and PREADY are high.",
+  "PREADY adds wait states, PSLVERR reports errors, PSTRB writes single bytes. And because nothing overlaps, the logic stays tiny: ideal for registers."],
+ pad: 3,
+ draw: s => {
+  const L = ["Two phases: SETUP, then ACCESS; 2 clocks minimum", "Completes when PSEL, PENABLE and PREADY are all 1", "PREADY = 0 adds wait states; PSLVERR flags an error", "PSTRB writes byte lanes; all zeros on a read", "No pipelining, no bursts: tiny logic for registers"];
+  let o = T(120, 150, "APB in five lines", {s: 54, w: 600, c: "disp"});
+  L.forEach((l, i) => { const op = ease(ramp(s.t, 2 + i * 1.6, 2.6 + i * 1.6)); o += `<rect x="120" y="${238 + i * 115}" width="22" height="22" rx="4" class="bx-co" opacity="${op}"/>` + T(170, 258 + i * 115, l, {s: 36, op}); });
+  return o;
+}}
+];
+Lesson({id: "apb", title: "APB", scenes});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APB AXI CDC exams</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="player.css">
+<style>
+/* VOICE everyday study, exam-hall calm
+   IDEA a printed exam paper from the same datasheet set as the lessons: numbered question sheet, answer boxes, a marked script at the end
+   PICTURE the live question card, large, with lettered answer boxes and the progress strip of question squares
+   COLOUR white, ink, cobalt for chosen/correct, red for wrong, pale #eef2ff panels; night #0a0d18
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT setup panel and progress side by side; the exam takes the full width; bank below; stacked on phones */
+.wrap{max-width:1240px;margin:0 auto}
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,26px);background:var(--bg)}
+.panel.pale{background:var(--pale)}
+.panel h2{font-size:26px;margin-bottom:14px}
+.lab{font-weight:600;font-size:15px;margin:16px 0 8px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{background:var(--cof);border-color:var(--cof);color:#fff}
+.chip small{opacity:.75;font-size:13px}
+.chip:focus-visible,.btn:focus-visible,.opt:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--co);outline-offset:2px}
+.btn{min-height:46px;padding:0 20px;border-radius:10px;border:1px solid var(--cof);background:var(--cof);color:#fff;font:600 16px Inter,sans-serif;cursor:pointer}
+.btn.ghost{background:var(--bg);color:var(--co)}
+.btn.red{background:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{width:100%;min-height:90px;resize:vertical}
+.start{margin-top:22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.note{color:var(--mut);font-size:14px}
+.bars{display:grid;gap:14px}
+.bar .bh{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.bar .bh b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.bar .tr{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px;display:flex}
+.bar .ok{background:var(--cof)}
+.bar .bad{background:var(--red)}
+.hist{list-style:none;margin:10px 0 0;padding:0}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.hist .sc{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.qbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dots{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:18px}
+.dots button{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 12px Inter,sans-serif;cursor:pointer;padding:0}
+.dots button.ans{background:var(--pale);border-color:var(--co)}
+.dots button.cur{outline:2px solid var(--co);outline-offset:1px}
+.dots button.good{background:var(--cof);color:#fff;border-color:var(--cof)}
+.dots button.wrong{background:var(--red);color:#fff;border-color:var(--red)}
+.dots button.flag{box-shadow:inset 0 -4px 0 var(--yel)}
+.card{border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,36px);background:var(--bg)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--pale);color:var(--co);margin-right:6px}
+.qt{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(22px,2.6vw,30px);line-height:1.25;letter-spacing:-.01em;margin:14px 0 6px;font-weight:600}
+.hint{color:var(--mut);font-size:14px;margin-bottom:16px}
+.opts{display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:center;text-align:left;width:100%;min-height:58px;padding:8px 14px 8px 8px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:16px/1.4 Inter,sans-serif;cursor:pointer}
+.opt .L{width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;font-family:"Space Grotesk",sans-serif}
+.opt:hover{border-color:var(--co)}
+.opt[aria-pressed=true]{border-color:var(--co);background:var(--pale)}
+.opt[aria-pressed=true] .L{background:var(--cof);border-color:var(--cof);color:#fff}
+.opt.right{border-color:var(--co);background:var(--pale)}
+.opt.right .L{background:var(--cof);border-color:var(--cof);color:#fff}
+.opt.wrongpick{border-color:var(--red);background:var(--redp)}
+.opt.wrongpick .L{background:var(--red);border-color:var(--red);color:#fff}
+.opt:disabled{cursor:default}
+.fb{margin-top:16px;padding:14px 16px;border-radius:12px;font-size:16px}
+.fb.ok{background:var(--pale);border:1px solid var(--co)}
+.fb.no{background:var(--redp);border:1px solid var(--red)}
+.fb b{display:block;margin-bottom:4px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:22px}
+.timer{font-variant-numeric:tabular-nums;font-weight:700;font-size:20px;white-space:nowrap}
+.timer.low{color:var(--red)}
+.big{font-family:"Space Grotesk",sans-serif;font-size:clamp(56px,9vw,96px);font-weight:600;line-height:1;letter-spacing:-.03em}
+.rev{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.rev li{border:1px solid var(--line);border-left:6px solid var(--co);border-radius:10px;padding:14px 16px}
+.rev li.x{border-left-color:var(--red)}
+.rev .a{font-size:15px;margin-top:6px}
+.rev .e{color:var(--mut);font-size:15px;margin-top:6px}
+.bank{margin-top:28px}
+.qlist{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.qlist details{border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.qlist summary{cursor:pointer;font-weight:500;min-height:28px}
+.qlist .ans{color:var(--co);font-weight:600;margin-top:8px}
+.qlist .ex{color:var(--mut);font-size:15px;margin-top:4px}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.form .full{grid-column:1/-1}
+.form label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.status{font-size:14px;color:var(--mut);margin-top:8px}
+.dlg{position:fixed;inset:0;background:rgba(10,13,24,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg[hidden]{display:none}
+.dlg .panel{max-width:440px}
+[hidden]{display:none!important}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}.form{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="in">
+  <nav aria-label="Lessons"><a href="https://claude.ai/artifact/1RbjYuAVLUwggrNsswTcUU">APB</a><a href="https://claude.ai/artifact/ADjvXKLQ5xgXda3NCrE1nE">AXI</a><a href="https://claude.ai/artifact/Seh5LHbG8UEDa6xPTkVsqG">CDC</a><a href="#" aria-current="page">Exam</a></nav>
+  <h1>Bus and CDC exam room</h1>
+  <p class="lede">Practice questions with instant feedback, or timed exams marked at the end. Questions come from a shared bank you can extend; your results build a per-topic score.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+
+<section id="home">
+  <div class="grid2">
+    <div class="panel">
+      <h2>New exam</h2>
+      <span class="lab">Topics</span><div class="chips" id="topics"></div>
+      <span class="lab">Questions</span><div class="chips" id="counts"></div>
+      <span class="lab">Level</span><div class="chips" id="levels"></div>
+      <span class="lab">Mode</span><div class="chips" id="modes"></div>
+      <div class="row" id="timeRow" style="margin-top:12px"><label for="mins" class="note">Time limit</label><input id="mins" type="number" min="1" max="180" value="15" style="width:90px"><span class="note">minutes</span></div>
+      <label class="row" style="margin-top:14px;font-size:15px"><input type="checkbox" id="wrongOnly" style="min-height:auto;width:20px;height:20px"> Only questions I last got wrong <span class="note" id="wrongN"></span></label>
+      <div class="start"><button class="btn" id="go">Start</button><span class="note" id="pool"></span></div>
+    </div>
+    <div class="panel pale">
+      <h2>Your progress</h2>
+      <div class="bars" id="bars"></div>
+      <span class="lab">Recent attempts</span>
+      <ul class="hist" id="hist"></ul>
+      <p class="status" id="hstat"></p>
+    </div>
+  </div>
+
+  <section class="bank panel">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Question bank</h2><span class="note" id="bsrc"></span></div>
+    <div class="row" style="margin-top:12px">
+      <input id="q" type="search" placeholder="Search questions" style="flex:1 1 220px" aria-label="Search questions">
+      <select id="bt" aria-label="Topic filter"><option value="">All topics</option><option>APB</option><option>AXI</option><option>CDC</option></select>
+      <button class="btn ghost" id="addBtn">Add a question</button>
+    </div>
+    <form id="form" class="form" hidden>
+      <label>Topic<select id="fTopic"><option>APB</option><option>AXI</option><option>CDC</option></select></label>
+      <label>Level<select id="fDiff"><option value="1">Basic</option><option value="2" selected>Medium</option><option value="3">Hard</option></select></label>
+      <label>Correct answers<input id="fAns" placeholder="e.g. B or A,C" required></label>
+      <label class="full">Question<textarea id="fQ" required></textarea></label>
+      <label class="full">Options, one per line (2 to 6)<textarea id="fOpts" required></textarea></label>
+      <label class="full">Explanation<textarea id="fExp" style="min-height:60px"></textarea></label>
+      <div class="full row"><button class="btn" type="submit" id="fSave">Save question</button><button class="btn ghost" type="button" id="fCancel">Cancel</button><span class="note" id="fMsg"></span></div>
+    </form>
+    <ul class="qlist" id="qlist"></ul>
+  </section>
+</section>
+
+<section id="run" hidden>
+  <div class="qbar"><div><span class="tag" id="rMode"></span><span class="note" id="rPos"></span></div><div class="row"><span class="timer" id="timer"></span><button class="btn ghost" id="quit">End</button></div></div>
+  <div class="dots" id="dots"></div>
+  <div class="card">
+    <div><span class="tag" id="qTopic"></span><span class="tag" id="qLevel"></span><span class="tag" id="qFlag" hidden>Flagged</span></div>
+    <p class="qt" id="qText"></p>
+    <p class="hint" id="qHint"></p>
+    <div class="opts" id="opts"></div>
+    <div id="fb"></div>
+    <div class="nav">
+      <div class="row"><button class="btn ghost" id="prev">Previous</button><button class="btn ghost" id="flag">Flag</button></div>
+      <div class="row"><button class="btn" id="check">Check</button><button class="btn" id="next">Next</button><button class="btn red" id="submit">Submit exam</button></div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:10px">Keys: A–F or 1–6 choose, Enter checks or moves on, arrows move between questions.</p>
+</section>
+
+<section id="result" hidden>
+  <div class="grid2">
+    <div class="panel"><p class="note" id="resMeta"></p><div class="big" id="resPct"></div><p style="font-size:18px;margin:8px 0 0" id="resLine"></p><p class="status" id="resSave"></p>
+      <div class="start"><button class="btn" id="again">Retry the wrong ones</button><button class="btn ghost" id="home2">New exam</button></div></div>
+    <div class="panel pale"><h2>By topic</h2><div class="bars" id="resBars"></div></div>
+  </div>
+  <h2 style="margin:28px 0 12px">Marked script</h2>
+  <ul class="rev" id="rev"></ul>
+</section>
+
+<div class="dlg" id="dlg" hidden><div class="panel"><h2 id="dlgT">Submit?</h2><p id="dlgP"></p><div class="row"><button class="btn" id="dlgY">Submit</button><button class="btn ghost" id="dlgN">Keep going</button></div></div></div>
+</div></main>
+
+<script>
+{
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const TOP = ["APB", "AXI", "CDC"], LV = {1: "Basic", 2: "Medium", 3: "Hard"}, LET = "ABCDEF";
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const valid = q => q && typeof q.q === "string" && TOP.includes(q.topic) && Array.isArray(q.opts) && q.opts.length >= 2 && q.opts.every(o => typeof o === "string") && Array.isArray(q.ans) && q.ans.length && q.ans.every(n => Number.isInteger(n) && n >= 0 && n < q.opts.length);
+
+let fileQs = [], dbQs = null, db = null, uid = null, attempts = [], canWrite = true, editing = null;
+let set = {topics: [...TOP], count: 10, level: 0, mode: "practice"};
+let run = null, timerId = null;
+try { const s = JSON.parse(localStorage.getItem("exam-setup") || "null"); if (s && Array.isArray(s.topics)) set = Object.assign(set, s); } catch (e) {}
+const bank = () => (dbQs && dbQs.length ? dbQs : fileQs);
+const lastRes = () => { const m = {}; attempts.slice().sort((a, b) => a.at - b.at).forEach(a => (a.items || []).forEach(it => { m[it.id] = !!it.ok; })); return m; };
+
+function chips(el, items, isOn, onClick) {
+  el.innerHTML = items.map(([v, l, sub]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${isOn(v)}">${esc(l)}${sub != null ? ` <small>${esc(sub)}</small>` : ""}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => { onClick(b.dataset.v); renderHome(); });
+}
+function pool() {
+  const lr = lastRes();
+  return bank().filter(q => set.topics.includes(q.topic) && (!set.level || q.diff == set.level) && (!$("wrongOnly").checked || lr[q.id] === false));
+}
+function renderHome() {
+  try { localStorage.setItem("exam-setup", JSON.stringify(set)); } catch (e) {}
+  const B = bank();
+  chips($("topics"), TOP.map(t => [t, t, B.filter(q => q.topic === t).length]), v => set.topics.includes(v), v => { set.topics = set.topics.includes(v) ? set.topics.filter(x => x !== v) : [...set.topics, v]; });
+  chips($("counts"), [[5, "5"], [10, "10"], [15, "15"], [20, "20"], [0, "All"]], v => set.count == v, v => set.count = +v);
+  chips($("levels"), [[0, "All levels"], [1, "Basic"], [2, "Medium"], [3, "Hard"]], v => set.level == v, v => set.level = +v);
+  chips($("modes"), [["practice", "Practice", "feedback each question"], ["exam", "Exam", "timed, marked at end"]], v => set.mode === v, v => set.mode = v);
+  $("timeRow").hidden = set.mode !== "exam";
+  const lr = lastRes(), wrongN = B.filter(q => lr[q.id] === false).length;
+  $("wrongN").textContent = wrongN ? `(${wrongN})` : "(none yet)";
+  const p = pool(), n = set.count ? Math.min(set.count, p.length) : p.length;
+  $("pool").textContent = p.length ? `${n} of ${p.length} matching questions` : "No questions match these settings";
+  $("go").disabled = !p.length;
+  $("bars").innerHTML = TOP.map(t => {
+    const qs = B.filter(q => q.topic === t), ok = qs.filter(q => lr[q.id] === true).length, bad = qs.filter(q => lr[q.id] === false).length, tot = qs.length || 1;
+    return `<div class="bar"><div class="bh"><b>${t}</b><span>${ok} right, ${bad} wrong, ${qs.length - ok - bad} not tried</span></div><div class="tr"><span class="ok" style="width:${ok / tot * 100}%"></span><span class="bad" style="width:${bad / tot * 100}%"></span></div></div>`;
+  }).join("");
+  $("hist").innerHTML = attempts.slice(0, 8).map(a => `<li><span>${esc(new Date(a.at).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}))} · ${esc((a.topics || []).join(", "))} · ${a.mode === "exam" ? "Exam" : "Practice"}</span><span class="sc">${a.correct}/${a.n}</span></li>`).join("") || `<li><span class="note">No attempts yet. Finish an exam and it appears here.</span><span></span></li>`;
+  renderBank();
+}
+function renderBank() {
+  const term = $("q").value.trim().toLowerCase(), tp = $("bt").value;
+  const list = bank().filter(q => (!tp || q.topic === tp) && (!term || (q.q + " " + q.opts.join(" ") + " " + (q.exp || "")).toLowerCase().includes(term)));
+  $("bsrc").textContent = `${list.length} of ${bank().length} questions · ${dbQs && dbQs.length ? "shared database" : "built-in file"}`;
+  const canEd = db && canWrite && dbQs && dbQs.length;
+  $("addBtn").hidden = !(db && canWrite);
+  $("qlist").innerHTML = list.map(q => `<li><details><summary><span class="tag">${esc(q.topic)}</span>${esc(q.q)}</summary>
+    <ol type="A" style="margin:8px 0">${q.opts.map(o => `<li>${esc(o)}</li>`).join("")}</ol>
+    <div class="ans">Answer: ${q.ans.map(i => LET[i]).join(", ")} · ${LV[q.diff] || ""}</div>${q.exp ? `<div class="ex">${esc(q.exp)}</div>` : ""}
+    ${canEd ? `<div class="row" style="margin-top:8px"><button class="btn ghost" data-ed="${esc(q.id)}">Edit</button><button class="btn ghost" data-del="${esc(q.id)}">Delete</button></div>` : ""}</details></li>`).join("") || `<li class="note">No questions match.</li>`;
+  $("qlist").querySelectorAll("[data-ed]").forEach(b => b.onclick = () => openForm(bank().find(q => q.id === b.dataset.ed)));
+  $("qlist").querySelectorAll("[data-del]").forEach(b => b.onclick = () => ask("Delete question?", "It is removed from the shared bank for everyone.", "Delete", async () => {
+    try { await db.collection("questions").doc(b.dataset.del).delete(); } catch (e) { $("bsrc").textContent = "Delete failed: " + (e.code || e.message); }
+  }));
+}
+function openForm(q) {
+  editing = q ? q.id : null; $("form").hidden = false; $("fMsg").textContent = "";
+  $("fTopic").value = q ? q.topic : "APB"; $("fDiff").value = q ? String(q.diff || 2) : "2";
+  $("fQ").value = q ? q.q : ""; $("fOpts").value = q ? q.opts.join("\n") : ""; $("fAns").value = q ? q.ans.map(i => LET[i]).join(",") : ""; $("fExp").value = q ? q.exp || "" : "";
+  $("fQ").focus();
+}
+$("addBtn").onclick = () => openForm(null);
+$("fCancel").onclick = () => { $("form").hidden = true; };
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const opts = $("fOpts").value.split("\n").map(s => s.trim()).filter(Boolean);
+  const ans = [...new Set($("fAns").value.toUpperCase().split(/[\s,]+/).filter(Boolean).map(c => LET.indexOf(c)))];
+  if (opts.length < 2 || opts.length > 6) return $("fMsg").textContent = "Give 2 to 6 options.";
+  if (!ans.length || ans.some(i => i < 0 || i >= opts.length)) return $("fMsg").textContent = "Correct answers must be letters of existing options.";
+  const doc = {topic: $("fTopic").value, diff: +$("fDiff").value, type: ans.length > 1 ? "multi" : "single", q: $("fQ").value.trim(), opts, ans: ans.sort((a, b) => a - b), exp: $("fExp").value.trim(), src: "user"};
+  if (!doc.q) return $("fMsg").textContent = "Write the question.";
+  $("fSave").disabled = true; $("fMsg").textContent = "Saving…";
+  try { await db.collection("questions").doc(editing || "u" + Date.now().toString(36)).set(doc); $("form").hidden = true; $("form").reset(); }
+  catch (err) { $("fMsg").textContent = err.code === "invalid_argument" ? "You can view this bank but not change it." : err.code === "quota_exceeded" ? "The bank is full; delete some questions first." : "Could not save: " + (err.code || err.message); if (err.code === "invalid_argument") canWrite = false; }
+  $("fSave").disabled = false;
+});
+$("q").oninput = renderBank; $("bt").onchange = renderBank; $("wrongOnly").onchange = renderHome;
+
+function show(v) { ["home", "run", "result"].forEach(s => $(s).hidden = s !== v); window.scrollTo(0, 0); }
+function start(qs) {
+  const items = shuffle(qs).map(q => ({q, perm: shuffle(q.opts.map((_, i) => i)), pick: [], done: false, flag: false}));
+  run = {mode: set.mode, items, i: 0, t0: Date.now(), deadline: set.mode === "exam" ? Date.now() + Math.max(1, +$("mins").value || 15) * 60000 : 0, topics: [...new Set(qs.map(q => q.topic))]};
+  show("run"); renderQ(); tick(); clearInterval(timerId); timerId = setInterval(tick, 1000);
+}
+$("go").onclick = () => { const p = pool(); start(shuffle(p).slice(0, set.count ? Math.min(set.count, p.length) : p.length)); };
+const isRight = it => it.pick.length === it.q.ans.length && it.q.ans.every(a => it.pick.includes(a));
+function renderQ() {
+  const it = run.items[run.i], q = it.q, multi = q.ans.length > 1, ex = run.mode === "exam", reveal = !ex && it.done;
+  $("rMode").textContent = ex ? "Exam" : "Practice"; $("rPos").textContent = `Question ${run.i + 1} of ${run.items.length}`;
+  $("qTopic").textContent = q.topic; $("qLevel").textContent = LV[q.diff] || "—"; $("qFlag").hidden = !it.flag;
+  $("qText").textContent = q.q; $("qHint").textContent = multi ? "Choose all that apply." : "Choose one.";
+  $("opts").innerHTML = it.perm.map((oi, k) => {
+    const picked = it.pick.includes(oi), cls = reveal ? (q.ans.includes(oi) ? "right" : picked ? "wrongpick" : "") : "";
+    return `<button type="button" class="opt ${cls}" data-o="${oi}" aria-pressed="${picked && !reveal}" ${reveal ? "disabled" : ""}><span class="L">${LET[k]}</span><span>${esc(q.opts[oi])}</span></button>`;
+  }).join("");
+  $("opts").querySelectorAll(".opt").forEach(b => b.onclick = () => pick(+b.dataset.o));
+  $("fb").innerHTML = reveal ? `<div class="fb ${isRight(it) ? "ok" : "no"}"><b>${isRight(it) ? "Correct" : "Not quite: the answer is " + it.perm.map((oi, k) => q.ans.includes(oi) ? LET[k] : "").filter(Boolean).join(", ")}</b>${esc(q.exp || "")}</div>` : "";
+  $("check").hidden = ex || it.done; $("check").disabled = !it.pick.length;
+  const last = run.i === run.items.length - 1;
+  $("next").hidden = ex ? last : !it.done || last; $("submit").hidden = ex ? false : !(it.done && last);
+  $("submit").textContent = ex ? "Submit exam" : "See results";
+  $("prev").disabled = run.i === 0; $("flag").hidden = !ex; $("flag").textContent = it.flag ? "Unflag" : "Flag";
+  $("dots").innerHTML = run.items.map((x, k) => `<button type="button" data-k="${k}" aria-label="Question ${k + 1}" class="${k === run.i ? "cur " : ""}${!ex && x.done ? (isRight(x) ? "good" : "wrong") : x.pick.length ? "ans" : ""}${x.flag ? " flag" : ""}">${k + 1}</button>`).join("");
+  $("dots").querySelectorAll("button").forEach(b => b.onclick = () => { run.i = +b.dataset.k; renderQ(); });
+}
+function pick(oi) {
+  const it = run.items[run.i]; if (it.done && run.mode !== "exam") return;
+  if (it.q.ans.length > 1) it.pick = it.pick.includes(oi) ? it.pick.filter(x => x !== oi) : [...it.pick, oi]; else it.pick = [oi];
+  if (run.mode === "exam") it.done = it.pick.length > 0;
+  renderQ();
+}
+$("check").onclick = () => { const it = run.items[run.i]; if (!it.pick.length) return; it.done = true; renderQ(); };
+$("next").onclick = () => { if (run.i < run.items.length - 1) { run.i++; renderQ(); } };
+$("prev").onclick = () => { if (run.i > 0) { run.i--; renderQ(); } };
+$("flag").onclick = () => { const it = run.items[run.i]; it.flag = !it.flag; renderQ(); };
+$("submit").onclick = () => {
+  const open = run.items.filter(x => !x.pick.length).length, fl = run.items.filter(x => x.flag).length;
+  if (run.mode === "exam" && (open || fl)) ask("Submit the exam?", `${open ? open + " unanswered" : ""}${open && fl ? ", " : ""}${fl ? fl + " flagged" : ""}. Unanswered questions count as wrong.`, "Submit", finish);
+  else finish();
+};
+$("quit").onclick = () => ask("End this attempt?", "Answered questions are marked; the rest count as wrong.", "End and mark", finish);
+function tick() {
+  if (!run || !run.deadline) { $("timer").textContent = ""; return; }
+  const left = Math.max(0, Math.round((run.deadline - Date.now()) / 1000));
+  $("timer").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); $("timer").classList.toggle("low", left < 60);
+  if (left <= 0) finish();
+}
+async function finish() {
+  if (!run) return;
+  clearInterval(timerId); $("dlg").hidden = true;
+  const r = run; run = null;
+  const items = r.items.map(it => ({id: it.q.id, ok: isRight(it), pick: it.pick}));
+  const correct = items.filter(x => x.ok).length, secs = Math.round((Date.now() - r.t0) / 1000);
+  $("resPct").textContent = Math.round(correct / items.length * 100) + "%";
+  $("resLine").textContent = `${correct} of ${items.length} correct`;
+  $("resMeta").textContent = `${r.mode === "exam" ? "Exam" : "Practice"} · ${r.topics.join(", ")} · ${Math.floor(secs / 60)} min ${secs % 60} s`;
+  $("resBars").innerHTML = TOP.filter(t => r.items.some(it => it.q.topic === t)).map(t => {
+    const xs = r.items.filter(it => it.q.topic === t), ok = xs.filter(isRight).length;
+    return `<div class="bar"><div class="bh"><b>${t}</b><span>${ok} / ${xs.length}</span></div><div class="tr"><span class="ok" style="width:${ok / xs.length * 100}%"></span><span class="bad" style="width:${(xs.length - ok) / xs.length * 100}%"></span></div></div>`;
+  }).join("");
+  $("rev").innerHTML = r.items.map((it, k) => { const q = it.q, ok = isRight(it);
+    return `<li class="${ok ? "" : "x"}"><b>${k + 1}. ${esc(q.q)}</b><div class="a">Your answer: ${it.pick.length ? esc(it.pick.map(i => q.opts[i]).join("; ")) : "<i>none</i>"}${ok ? "" : `<br>Correct: <b>${esc(q.ans.map(i => q.opts[i]).join("; "))}</b>`}</div>${q.exp ? `<div class="e">${esc(q.exp)}</div>` : ""}</li>`; }).join("");
+  const wrong = r.items.filter(it => !isRight(it)).map(it => it.q);
+  $("again").hidden = !wrong.length; $("again").onclick = () => { set.mode = r.mode; start(wrong); };
+  show("result");
+  const rec = {at: Date.now(), mode: r.mode, topics: r.topics, n: items.length, correct, secs, items};
+  attempts.unshift(rec);
+  if (db && uid) {
+    $("resSave").textContent = "Saving to your history…";
+    try { await db.collection("data/users/" + uid).doc("a" + rec.at).set(rec); $("resSave").textContent = "Saved to your history."; }
+    catch (e) { $("resSave").textContent = "Not saved: " + (e.code === "invalid_argument" ? "your access level can't store results" : e.code || e.message); }
+  } else $("resSave").textContent = "History is kept only while this page is open (sign in to claude.ai to save it).";
+}
+$("home2").onclick = () => { show("home"); renderHome(); };
+function ask(t, p, yes, fn) { $("dlgT").textContent = t; $("dlgP").textContent = p; $("dlgY").textContent = yes; $("dlg").hidden = false; $("dlgY").onclick = () => { $("dlg").hidden = true; fn(); }; $("dlgY").focus(); }
+$("dlgN").onclick = () => { $("dlg").hidden = true; };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $("dlg").hidden = true;
+  if (!run || $("run").hidden || !$("dlg").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const it = run.items[run.i], k = e.key.toUpperCase();
+  let idx = LET.indexOf(k); if (idx < 0 && /^[1-6]$/.test(k)) idx = +k - 1;
+  if (idx >= 0 && idx < it.perm.length) { e.preventDefault(); pick(it.perm[idx]); }
+  else if (e.key === "Enter") { e.preventDefault(); if (!$("check").hidden && !$("check").disabled) $("check").click(); else if (!$("next").hidden) $("next").click(); else if (!$("submit").hidden) $("submit").click(); }
+  else if (e.key === "ArrowRight") $("next").hidden || $("next").click();
+  else if (e.key === "ArrowLeft") $("prev").click();
+});
+
+// data
+renderHome();
+fetch("questions.json").then(r => r.json()).then(a => { fileQs = (Array.isArray(a) ? a : []).filter(valid); renderHome(); }).catch(() => { $("bsrc").textContent = "Built-in bank could not be loaded."; });
+(async () => {
+  const cl = window.claude;
+  try { db = cl && cl.use ? await cl.use("db") : null; } catch (e) { db = null; }
+  if (!db) { $("hstat").textContent = "Results are not saved in this view (open it on claude.ai, signed in)."; return; }
+  let firm = false; const slow = setTimeout(() => { if (!firm) $("bsrc").textContent = "Shared bank not reachable yet; using the built-in file."; }, 10000);
+  db.collection("questions").onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { firm = true; clearTimeout(slow); }
+    dbQs = snap.docs.map(d => Object.assign({}, d.data(), {id: d.id})).filter(valid);
+    if (!$("home").hidden) renderHome();
+  }, err => { clearTimeout(slow); $("bsrc").textContent = "Shared bank unavailable (" + err.code + "); using the built-in file."; });
+  try { const u = await cl.use("user"); uid = u ? await u.id() : null; const w = u && u.can ? await u.can("data.write") : null; if (w === false) canWrite = false; } catch (e) {}
+  if (!uid) { $("hstat").textContent = "Sign in to keep your history."; renderHome(); return; }
+  try {
+    const s = await db.collection("data/users/" + uid).orderBy("at", "desc").limit(100).get();
+    attempts = s.docs.map(d => d.data()).filter(a => a && typeof a.at === "number" && Array.isArray(a.items)).concat(attempts.filter(a => !s.docs.some(d => d.id === "a" + a.at))).sort((a, b) => b.at - a.at);
+    $("hstat").textContent = attempts.length ? "" : "Your history is saved privately; only you can see it.";
+  } catch (e) { $("hstat").textContent = "History could not be loaded (" + (e.code || e.message) + ")."; }
+  if (!$("home").hidden) renderHome();
+})();
+}
+</script>
+</body>
+</html>

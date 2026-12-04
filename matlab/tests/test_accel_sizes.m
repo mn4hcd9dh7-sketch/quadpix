@@ -18,12 +18,13 @@ for s = 1:size(sizes, 1)
             case 'photo',    img = imresize(photo, [h w]);
         end
         for pred = 0:1
-            for step = [1 2 4 8]
+            for step = [0 1 3 4]                  % 0 = raw
                 nRun = nRun + 1;
                 try
-                    rec = quadpix_decode(quadpix_encode(img, pred, step, T), T);
+                    [enc, info] = quadpix_encode(img, pred, step, T);
+                    rec = quadpix_decode(enc, T);
                     e = max(abs(double(rec(:)) - double(img(:))));
-                    ok = isequal(size(rec), size(img)) && e <= floor(step / 2);
+                    ok = isequal(size(rec), size(img)) && e <= floor(step / 2) && numel(enc) == 8 + ceil(info.nbits / 8);
                 catch err
                     ok = false; fprintf('%dx%d %s pred%d step%d: %s\n', h, w, contents{c}, pred, step, err.message);
                 end

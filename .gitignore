@@ -17,3 +17,6 @@ desktop.ini
 Thumbs.db
 .DS_Store
 ~$*
+
+# Robustness test images (third-party wallpapers, generated noise)
+images_random/

@@ -1,6 +1,6 @@
 %% Accelerator codec study: compression, error and encode/decode time on all 210 images
 % Codec = bit-exact golden model in ./accel (quantizer -> DPCM -> RLE -> fixed-table Huffman).
-% Configurations: predictor off/on  x  quantizer step 1 (lossless), 2 (max error 1), 4 (max error 2).
+% Configurations: predictor off/on  x  quantizer step 1 (lossless), 3 (max error 1), 4 (max error 2), closed loop.
 % Tables are trained on images 1..15 of each category; images 16..30 are the TEST half (column Split).
 %
 % Time is reported two ways:
@@ -24,7 +24,7 @@ T = accel_train_tables(imgRoot, fullfile(here, 'accel'));
 fprintf('Tables trained (%s). Longest codes: V %d/%d bits, C %d/%d bits\n', T.trainedOn, ...
     max(T.mode(1).Vlen), max(T.mode(2).Vlen), max(T.mode(1).Clen), max(T.mode(2).Clen));
 
-cfgs = [0 1; 1 1; 0 2; 1 2; 0 4; 1 4];          % [pred step]
+cfgs = [0 1; 1 1; 0 3; 1 3; 0 4; 1 4];          % [pred step]
 rows = {};
 for c = 1:numel(categories)
     files = dir(fullfile(imgRoot, categories{c}, '*.png'));
@@ -39,7 +39,7 @@ for c = 1:numel(categories)
             e = double(rec) - double(img);
             maxErr = max(abs(e(:)));
             if step == 1, assert(maxErr == 0, 'lossless mode not lossless: %s', files(k).name);
-            else,         assert(maxErr <= step / 2, 'error bound broken: %s', files(k).name); end
+            else,         assert(maxErr <= floor(step / 2), 'error bound broken: %s', files(k).name); end
             mse = mean(e(:).^2);
             if mse == 0, p = Inf; else, p = 10 * log10(255^2 / mse); end
             if hasIPT, s = ssim(rec, img); else, s = NaN; end

@@ -331,7 +331,7 @@ blocks("apb_regs", 760, 260,
        [(740, 22, "irq", "end", 11, ORANGE), (265, 250, "status / counters / header fields from aclk (synchronized) feed the read mux")])
 blocks("enc_predq", 780, 270,
        [(20, 40, 90, 44, ["x (pixel)"], "gray"), (170, 40, 110, 44, ["subtract", "r = x − p"], "blue"),
-        (330, 30, 170, 64, ["quantize", "÷1 pass · ÷4 (|r|+2)>>2", "÷3 (|r|·171+256)>>9"], "orange"),
+        (330, 30, 170, 64, ["quantize", "÷1 pass · ÷4 (|r|+1)>>2", "÷3 (|r|·171+256)>>9"], "orange"),
         (560, 40, 120, 44, ["q mod 256", "→ RLE"], "gray"), (330, 150, 170, 54, ["reconstruct", "x̂ = clip(p + q·s)"], "orange"),
         (170, 150, 110, 54, ["pred reg", "p ← x̂"], "blue"), (20, 150, 90, 54, ["mux", "0 / p"], "white")],
        [([(110, 62), (170, 62)], ""), ([(280, 62), (330, 62)], "r"), ([(500, 62), (560, 62)], "q"),

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXI video lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<header class="top band"><div class="in">
+  <nav id="nav" aria-label="Lessons"></nav>
+  <h1>AXI: five channels and a handshake</h1>
+  <p class="lede">The VALID/READY handshake, write and read bursts, IDs and out-of-order completion, burst types, AXI4-Lite and AXI4-Stream, and the register slices that keep it fast. Press play; switch on Voice to have it narrated.</p>
+</div></header>
+<main class="band"><div class="in">
+  <div id="player"></div>
+  <section class="below">
+    <aside class="chap"><h2>Chapters</h2><ol id="chapters"></ol></aside>
+    <article class="notes">
+      <h2>Notes to keep</h2>
+      <p>AXI (AMBA AXI3/AXI4/AXI5) splits each transaction over independent channels, each with its own VALID/READY handshake. A manager (older name: master) issues transactions; a subordinate (slave) answers them.</p>
+      <h3>Channels</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Channel</th><th>Direction</th><th>Carries</th><th>Key signals</th></tr></thead>
+        <tbody>
+          <tr><td>AW</td><td>Manager → Sub</td><td>Write address and burst info</td><td><code>AWADDR AWLEN AWSIZE AWBURST AWID</code></td></tr>
+          <tr><td>W</td><td>Manager → Sub</td><td>Write data beats</td><td><code>WDATA WSTRB WLAST</code></td></tr>
+          <tr><td>B</td><td>Sub → Manager</td><td>One response per write burst</td><td><code>BRESP BID</code></td></tr>
+          <tr><td>AR</td><td>Manager → Sub</td><td>Read address and burst info</td><td><code>ARADDR ARLEN ARSIZE ARBURST ARID</code></td></tr>
+          <tr><td>R</td><td>Sub → Manager</td><td>Read data with a response per beat</td><td><code>RDATA RRESP RLAST RID</code></td></tr>
+        </tbody></table></div>
+      <h3>Handshake rules</h3>
+      <ul>
+        <li>A transfer happens on a rising edge where <span class="key">VALID and READY are both 1</span>.</li>
+        <li>A source must not wait for READY before asserting VALID. Once VALID is high it stays high, with the payload unchanged, until the transfer.</li>
+        <li>A destination may wait for VALID before asserting READY, and may lower READY again before VALID arrives.</li>
+        <li>Write data may arrive before its address. The B response comes only after the AW transfer and the last W beat (WLAST).</li>
+        <li>Same ID: responses in issue order. Different IDs: any order. AXI4 removed write-data interleaving (no <code>WID</code>).</li>
+      </ul>
+      <h3>Bursts</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>AxBURST</th><th>Address per beat</th><th>Length (AXI4)</th><th>Typical use</th></tr></thead>
+        <tbody>
+          <tr><td>FIXED</td><td>Same every beat</td><td>1–16</td><td>FIFO / data-port register</td></tr>
+          <tr><td>INCR</td><td>+ 2<sup>AxSIZE</sup> each beat</td><td>1–256</td><td>Normal memory access</td></tr>
+          <tr><td>WRAP</td><td>Increments, wraps at (beats × bytes) boundary</td><td>2, 4, 8, 16</td><td>Cache line fill, critical word first</td></tr>
+        </tbody></table></div>
+      <p>Beats = AxLEN + 1. Bytes per beat = 2<sup>AxSIZE</sup>. A burst must not cross a 4 KB boundary. Responses: OKAY, EXOKAY (exclusive access succeeded), SLVERR (subordinate error), DECERR (no subordinate at that address, usually from the interconnect).</p>
+      <h3>Which interface?</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Interface</th><th>Good at</th><th>Cost</th></tr></thead>
+        <tbody>
+          <tr><td>APB</td><td>Registers, simplest logic</td><td>2 clocks per word, no overlap</td></tr>
+          <tr><td>AXI4-Lite</td><td>Registers on an AXI fabric, no bridge</td><td>5 handshakes, single beats only</td></tr>
+          <tr><td>AXI4-Stream</td><td>Data flowing one way at 1 beat/clock</td><td>No addresses; framing via TLAST</td></tr>
+          <tr><td>AXI4</td><td>Memory traffic, DMA, many outstanding bursts</td><td>Largest logic, hardest verification</td></tr>
+        </tbody></table></div>
+      <h3>Skid buffer (register slice) for a ready/valid channel</h3>
+<pre><code>module skid #(parameter int W = 32) (
+  input  logic         clk, rst_n,
+  input  logic         s_valid, output logic s_ready, input  logic [W-1:0] s_data,
+  output logic         m_valid, input  logic m_ready, output logic [W-1:0] m_data
+);
+  logic         sk_v;            // skid slot holds a beat
+  logic [W-1:0] sk_d;
+  assign s_ready = !sk_v;        // registered: no comb path from m_ready
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) begin m_valid &lt;= 0; sk_v &lt;= 0; end
+    else begin
+      if (m_ready || !m_valid) begin           // output slot free
+        m_valid &lt;= sk_v || s_valid;
+        m_data  &lt;= sk_v ? sk_d : s_data;
+        sk_v    &lt;= 0;
+      end else if (s_valid &amp;&amp; s_ready)          // output stalled: park beat
+        begin sk_v &lt;= 1; sk_d &lt;= s_data; end
+    end
+endmodule</code></pre>
+      <p>The cost is one cycle of latency and one extra data register; the READY path no longer runs through the whole pipeline.</p>
+    </article>
+  </section>
+</div></main>
+<script src="player.js"></script>
+<script>
+{
+const {T, box, arr, path, dot, on, fadeAt, wave, lerp, ease, clamp, ramp} = G;
+function pipe(x1, x2, y, h, dir, lab, cls, tc, op) {
+  if (op <= 0) return "";
+  const hd = 34, e = 12;
+  const pts = dir > 0
+    ? `${x1},${y - h / 2} ${x2 - hd},${y - h / 2} ${x2 - hd},${y - h / 2 - e} ${x2},${y} ${x2 - hd},${y + h / 2 + e} ${x2 - hd},${y + h / 2} ${x1},${y + h / 2}`
+    : `${x2},${y - h / 2} ${x1 + hd},${y - h / 2} ${x1 + hd},${y - h / 2 - e} ${x1},${y} ${x1 + hd},${y + h / 2 + e} ${x1 + hd},${y + h / 2} ${x2},${y + h / 2}`;
+  return `<g opacity="${op}"><polygon points="${pts}" class="${cls}"/>${T((x1 + x2) / 2, y + 9, lab, {s: 26, a: "middle", w: 600, c: tc})}</g>`;
+}
+const dims = (rows, keep) => rows.map((r, i) => Object.assign({}, r, {dim: keep && !keep.includes(i)}));
+
+const scenes = [
+{title: "Five channels", caps: [
+  "AXI is the high-performance member of AMBA. Instead of one set of wires shared by every phase, it splits each transaction across five independent channels.",
+  "Writes use three: the write address channel AW, the write data channel W, and the write response channel B, which comes back.",
+  "Reads use two: the read address channel AR, and the read data channel R, which also carries the response.",
+  "Because the channels are independent, reads and writes run at the same time, and addresses can run ahead of data. This is where AXI's throughput comes from."],
+ draw: s => {
+  const CH = [["AW  write address", 1, 255, "w"], ["W  write data", 1, 355, "w"], ["B  write response", -1, 455, "w"], ["AR  read address", 1, 585, "r"], ["R  read data + response", -1, 685, "r"]];
+  let o = box(70, 170, 320, 580, "Manager\n(master)", {c: "bx-co", tc: "on-co", s: 32}) + box(1210, 170, 320, 580, "Subordinate\n(slave)", {s: 32});
+  CH.forEach(([n, d, y, g], i) => {
+    const op = s.c === 1 ? (g === "w" ? 1 : .22) : s.c === 2 ? (g === "r" ? 1 : .22) : 1;
+    const p = ease(ramp(s.t, .4 + i * .5, 1.2 + i * .5));
+    o += pipe(410, lerp(410, 1190, p), y, 64, d, p > .6 ? n : "", g === "w" ? "bx-co" : "bx-pale", g === "w" ? "on-co" : "", op * (p > 0 ? 1 : 0));
+    if (s.c >= 3) for (let j = 0; j < 2; j++) { const f = (s.t * .35 + i * .23 + j * .5) % 1; const x = d > 0 ? lerp(440, 1150, f) : lerp(1150, 440, f); o += dot(x, y - 44, 9, g === "w" ? "tokc" : "tok", on(s, 3)); }
+  });
+  o += T(800, 130, "each arrow = VALID, READY and a payload", {s: 24, a: "middle", c: "mut", op: on(s, 0, 1.5)});
+  return o;
+}},
+{title: "VALID and READY", caps: [
+  "Every channel uses the same two-wire handshake. The source drives VALID when it has something to send. The destination drives READY when it can take it.",
+  "A transfer happens on a rising clock edge where both are high. Nothing else counts as a transfer.",
+  "Here the source waits: VALID is up, READY is not. Once VALID is high, the source must keep it high and keep the data steady until the transfer happens.",
+  "Here the destination was ready first. That is allowed too, and READY may even drop again before VALID arrives.",
+  "And here both rise in the same cycle, so the transfer takes a single clock.",
+  "The deadlock rule: a source must never wait for READY before raising VALID. A destination may wait for VALID before raising READY."],
+ draw: s => {
+  const rows = [{n: "ACLK", k: "clk"}, {n: "VALID", k: "bit", v: [0, 1, 1, 1, 0, 0, 1, 0, 1, 0]}, {n: "READY", k: "bit", v: [0, 0, 0, 1, 0, 1, 1, 0, 1, 0], c: "ink"}, {n: "DATA", k: "bus", v: [null, "A", "A", "A", null, null, "B", null, "C", null]}];
+  const up = [lerp(0, 1, s.cp), lerp(1, 4.2, s.cp), 4.2, lerp(4.2, 7.2, s.cp), lerp(7.2, 10, s.cp), 10][s.c];
+  const spans = [];
+  if (s.c >= 2) spans.push({c0: 1, c1: 4, col: "yel", label: "VALID waits, data held"});
+  if (s.c >= 3) spans.push({c0: 5, c1: 7, col: "co", label: "READY first"});
+  if (s.c >= 4) spans.push({c0: 8, c1: 9, col: "co", label: "same cycle"});
+  let o = wave({x: 330, y: 170, cw: 115, n: 10, rows, rh: 85, upto: up, marks: [{c: 4, label: "transfer", dy: 78}, {c: 7, label: "transfer", dy: 78}, {c: 9, label: "transfer", dy: 78}], spans});
+  o += box(200, 660, 1200, 160, "Source: never wait for READY before raising VALID.\nDestination: may wait for VALID before raising READY.", {c: "bx-red", s: 30, w: 600, op: on(s, 5)});
+  return o;
+}},
+{title: "A write burst", caps: [
+  "A write burst. The manager sends one address on AW: start address 0x1000 with AWLEN equal to 3, which means four beats.",
+  "The data beats follow on W, one per handshake. On the third beat WREADY drops, so that beat waits and holds steady.",
+  "WLAST marks the final beat. There is no length on the W channel: the subordinate counts beats, and WLAST must agree.",
+  "Only after both the address and the last data beat does the subordinate send one response on B. OKAY means the whole burst succeeded.",
+  "One address, four data beats, one response. That is the efficiency AXI is built for."],
+ draw: s => {
+  const R = [{n: "ACLK", k: "clk"}, {n: "AWVALID", k: "bit", v: [0, 1, 1, 0, 0, 0, 0, 0, 0, 0]}, {n: "AWREADY", k: "bit", v: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0], c: "ink"}, {n: "AWADDR/LEN", k: "bus", v: [null, "0x1000 · 3", "0x1000 · 3", null, null, null, null, null, null, null]},
+    {n: "WVALID", k: "bit", v: [0, 0, 1, 1, 1, 1, 1, 0, 0, 0]}, {n: "WREADY", k: "bit", v: [0, 0, 1, 1, 0, 1, 1, 0, 0, 0], c: "ink"}, {n: "WDATA", k: "bus", v: [null, null, "D0", "D1", "D2", "D2", "D3", null, null, null]}, {n: "WLAST", k: "bit", v: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0]},
+    {n: "BVALID", k: "bit", v: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0], c: "red"}, {n: "BREADY", k: "bit", v: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], c: "ink"}, {n: "BRESP", k: "bus", v: [null, null, null, null, null, null, null, null, "OKAY", null]}];
+  const keep = [[0, 1, 2, 3], [0, 4, 5, 6, 7], [0, 6, 7], [0, 1, 2, 3, 7, 8, 9, 10], null][s.c];
+  const up = [lerp(0, 3.2, s.cp), lerp(3.2, 6.2, s.cp), lerp(6.2, 7.3, s.cp), lerp(7.3, 10, s.cp), 10][s.c];
+  return wave({x: 330, y: 110, cw: 118, n: 10, rows: dims(R, keep), rh: 58, fs: 21, upto: up,
+    marks: [{c: 3, label: "AW accepted", col: "co", dy: 76}, {c: 9, label: "B: OKAY", dy: 76}], spans: s.c >= 1 ? [{c0: 4, c1: 5, col: "red", label: "WREADY low", r0: 4, r1: 8}] : []});
+}},
+{title: "Reads, IDs and ordering", caps: [
+  "Reads use AR and R. Here the manager issues two read bursts back to back, without waiting for the first to finish. These are called outstanding transactions.",
+  "Each request carries an ID. Transactions with the same ID must complete in order. Transactions with different IDs may complete in any order.",
+  "So a fast target can answer ID 1 before a slow target answers ID 0. RID tells the manager which request each beat belongs to, and RLAST closes each burst.",
+  "The read response, RRESP, arrives with every data beat. There is no separate response channel for reads."],
+ draw: s => {
+  const R = [{n: "ACLK", k: "clk"}, {n: "ARVALID", k: "bit", v: [0, 1, 1, 0, 0, 0, 0, 0, 0, 0]}, {n: "ARREADY", k: "bit", v: [0, 1, 1, 0, 0, 0, 0, 0, 0, 0], c: "ink"}, {n: "ARID / LEN", k: "bus", v: [null, "ID0 ×2", "ID1 ×1", null, null, null, null, null, null, null]},
+    {n: "RVALID", k: "bit", v: [0, 0, 0, 0, 1, 0, 1, 1, 0, 0]}, {n: "RREADY", k: "bit", v: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], c: "ink"}, {n: "RID / RDATA", k: "bus", v: [null, null, null, null, "ID1 D0", null, "ID0 D0", "ID0 D1", null, null]}, {n: "RLAST", k: "bit", v: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0]}];
+  const keep = [[0, 1, 2, 3], null, [0, 4, 5, 6, 7], [0, 6]][s.c];
+  const up = [lerp(0, 3.2, s.cp), 3.2, lerp(3.2, 8.6, s.cp), 10][s.c];
+  let o = wave({x: 330, y: 130, cw: 115, n: 10, rows: dims(R, keep), rh: 70, upto: up, marks: [{c: 5, label: "ID1 done", dy: 50}, {c: 8, label: "ID0 done", dy: 50}]});
+  o += T(800, 840, "same ID: in order      different IDs: any order", {s: 28, a: "middle", w: 600, c: "disp tco", op: on(s, 1)});
+  return o;
+}},
+{title: "Burst types and rules", caps: [
+  "Three fields describe a burst. AxLEN is the number of beats minus one, AxSIZE sets the bytes per beat, and AxBURST picks the type.",
+  "FIXED repeats the same address, useful for a FIFO data register. INCR steps by the beat size. It is the normal case, and in AXI4 it can run to 256 beats.",
+  "WRAP increments and wraps at a boundary equal to the burst's total size. Cache line fills use it to start at the word the CPU needs first. Its length must be 2, 4, 8 or 16.",
+  "One hard rule: a burst must never cross a 4 kilobyte boundary, so a single subordinate always owns the whole burst.",
+  "And WSTRB marks which byte lanes of each write beat are valid, so partial and unaligned writes need no special cases."],
+ draw: s => {
+  let o = T(800, 150, "start 0x38 · AxSIZE = 4 bytes · AxLEN = 3 → 4 beats", {s: 32, a: "middle", w: 600, c: "disp"});
+  const rows = [["FIXED", ["0x38", "0x38", "0x38", "0x38"], 230, 1], ["INCR", ["0x38", "0x3C", "0x40", "0x44"], 360, 1], ["WRAP", ["0x38", "0x3C", "0x30", "0x34"], 490, 2]];
+  const dimR = s.c >= 3 ? .35 : 1;
+  rows.forEach(([n, v, y, c0]) => {
+    const vis = s.c < c0 ? 0 : s.c === c0 ? s.cp * 1.4 * 4 : 4;
+    o += T(400, y + 56, n, {s: 30, a: "end", w: 600, c: "disp", op: s.c >= c0 ? dimR : .2});
+    v.forEach((a, i) => { const op = clamp(vis - i) * dimR; o += box(430 + i * 230, y, 210, 90, a, {c: n === "WRAP" && i >= 2 ? "bx-red" : "bx-pale", s: 30, tc: "mono", op}); if (i && op > 0) o += arr(430 + i * 230 - 18, y + 45, 430 + i * 230 - 2, y + 45, {op, w: 2}); });
+  });
+  if (s.c >= 2) o += T(430, 625, "wraps inside the 16-byte block 0x30–0x3F", {s: 24, c: "tred", w: 600, op: on(s, 2) * dimR});
+  const k = fadeAt(s, 3, 4);
+  if (k > 0) {
+    const X = a => 200 + (a - 0xF80) / 256 * 1200;
+    o += `<g opacity="${k}"><line x1="200" y1="760" x2="1400" y2="760" class="ln" stroke-width="3"/>`;
+    [0xF80, 0xFC0, 0x1000, 0x1040, 0x1080].forEach(a => { o += `<line x1="${X(a)}" y1="748" x2="${X(a)}" y2="772" class="ln"/>` + T(X(a), 805, "0x" + a.toString(16).toUpperCase(), {s: 20, a: "middle", c: "mono mut"}); });
+    o += `<line x1="${X(0x1000)}" y1="680" x2="${X(0x1000)}" y2="780" class="ln-red" stroke-width="4"/>` + T(X(0x1000) + 12, 690, "4 KB boundary", {s: 22, w: 700, c: "tred"});
+    o += `<rect x="${X(0xFF0)}" y="716" width="${X(0x1010) - X(0xFF0)}" height="30" rx="6" class="bx-red"/>` + T(X(0xFF0) - 14, 740, "INCR 8 × 4 B from 0xFF0: illegal", {s: 22, a: "end", w: 600, c: "tred"}) + `</g>`;
+  }
+  const w = on(s, 4);
+  if (w > 0) {
+    o += T(430, 700, "WSTRB = 0110", {s: 28, w: 600, c: "disp", op: w});
+    ["0", "1", "1", "0"].forEach((b, i) => { o += box(700 + i * 120, 660, 110, 64, b, {c: b === "1" ? "bx-co" : "bx", tc: b === "1" ? "on-co" : "", s: 28, op: w}); o += T(755 + i * 120, 760, "byte " + (3 - i), {s: 18, a: "middle", c: "mut", op: w}); });
+    o += T(1200, 700, "only bytes 2 and 1 written", {s: 24, c: "tco", w: 600, op: w});
+  }
+  return o;
+}},
+{title: "AXI4-Lite and AXI4-Stream", caps: [
+  "Full AXI is more than many blocks need, so AMBA defines two cut-down versions.",
+  "AXI4-Lite keeps the five channels but drops bursts and IDs. Every transaction is one beat at the full data width. It is the AXI alternative to APB for control registers.",
+  "AXI4-Stream drops addresses altogether. One channel, data flowing one way, with the same VALID and READY handshake.",
+  "TLAST marks the end of a packet, such as the last pixel of an image. TKEEP marks valid bytes. TUSER, TID and TDEST carry side information and routing.",
+  "QuadPix streams pixels this way: 32 bits per beat, four 8-bit pixels, with TLAST at the end of the image."],
+ draw: s => {
+  const C = [["AXI4", ["5 channels", "bursts up to 256 beats", "IDs, out-of-order", "many outstanding", "memory, DMA, caches"]],
+    ["AXI4-Lite", ["5 channels", "1 beat per transaction", "no IDs, no bursts", "full-width data", "control registers"]],
+    ["AXI4-Stream", ["1 channel, no address", "TVALID / TREADY", "TDATA, TKEEP, TLAST", "TUSER, TID, TDEST", "pixels, packets, samples"]]];
+  const focus = [null, 1, 2, 2, 2][s.c];
+  let o = "";
+  C.forEach(([n, L], i) => {
+    const x = 80 + i * 493, op = focus == null || focus === i ? 1 : .28, p = ease(ramp(s.t, .3 + i * .6, 1 + i * .6));
+    o += `<g opacity="${op * p}"><rect x="${x}" y="110" width="455" height="${i === 2 ? 700 : 520}" rx="18" class="${focus === i ? "bx-pale" : "bx"}"/>`;
+    o += T(x + 34, 180, n, {s: 40, w: 600, c: "disp " + (i === 2 ? "tco" : "")});
+    L.forEach((l, j) => { o += `<rect x="${x + 34}" y="${226 + j * 56}" width="14" height="14" rx="3" class="bx-co"/>` + T(x + 62, 240 + j * 56, l, {s: 25}); });
+    o += `</g>`;
+  });
+  const q = on(s, 4);
+  if (q > 0) {
+    ["[31:24]", "[23:16]", "[15:8]", "[7:0]"].forEach((b, i) => { o += box(1100 + i * 100, 580, 92, 92, "px", {c: "bx-co", tc: "on-co", s: 26, op: q}); o += T(1146 + i * 100, 700, b, {s: 17, a: "middle", c: "mono mut", op: q}); });
+    o += T(1100, 560, "TDATA, one beat = 4 pixels", {s: 22, w: 600, op: q}) + T(1100, 760, "TLAST = 1 on the image's last beat", {s: 22, c: "tco", w: 600, op: q});
+  }
+  return o;
+}},
+{title: "Backpressure and skid buffers", caps: [
+  "Backpressure means READY travels backwards. In a long pipeline, if each stage computes its READY from the next stage's READY, the path runs through every stage.",
+  "That combinational chain can become the critical timing path of the whole design.",
+  "The fix is a register slice that registers READY. But the cycle READY falls, the slice may already have accepted one more beat, so it needs a second slot to park it: a skid buffer.",
+  "The cost is one cycle of latency and one extra data register per slice. The gain is a short timing path with full throughput."],
+ draw: s => {
+  const top = s.c >= 2 ? .3 : 1;
+  let o = "";
+  for (let i = 0; i < 4; i++) {
+    const x = 130 + i * 350;
+    o += box(x, 170, 220, 110, "Stage " + (i + 1), {s: 28, op: top});
+    if (i < 3) { o += arr(x + 222, 200, x + 346, 200, {c: "co", op: top}); o += arr(x + 346, 252, x + 224, 252, {c: "red", w: s.c === 1 ? 6 : 3, op: top}); }
+  }
+  o += T(415, 188, "data", {s: 20, a: "middle", c: "tco", w: 600, op: top}) + T(415, 280, "READY", {s: 20, a: "middle", c: "tred", w: 600, op: top});
+  if (s.c < 2) for (let j = 0; j < 3; j++) { const f = (s.t * .25 + j / 3) % 1; o += dot(lerp(150, 1350, f), 150, 10, "tokc"); }
+  const b = fadeAt(s, 1);
+  if (b > 0) o += `<line x1="130" y1="320" x2="1270" y2="320" class="ln-red" stroke-width="6" opacity="${b * top}"/>` + T(700, 360, "one combinational READY path through every stage", {s: 26, a: "middle", w: 700, c: "tred", op: b * top});
+  const c = on(s, 2);
+  if (c > 0) {
+    o += box(130, 520, 240, 130, "Stage A", {s: 28, op: c}) + box(1230, 520, 240, 130, "Stage B", {s: 28, op: c});
+    o += `<rect x="540" y="450" width="520" height="260" rx="18" class="bx-dash" opacity="${c}"/>` + T(800, 488, "register slice", {s: 24, a: "middle", w: 600, c: "mut", op: c});
+    const skidOn = s.c > 2 || s.cp > .55;
+    o += box(580, 520, 200, 100, "main", {c: "bx-co", tc: "on-co", s: 26, op: c}) + box(820, 520, 200, 100, skidOn ? "skid (parked)" : "skid", {c: skidOn ? "bx-red" : "bx", s: 22, op: c});
+    o += arr(372, 555, 576, 555, {c: "co", op: c}) + arr(1062, 555, 1226, 555, {c: "co", op: c});
+    o += arr(1226, 615, 1064, 615, {c: "red", op: c}) + arr(536, 615, 374, 615, {c: "red", op: c});
+    o += T(1145, 650, "READY", {s: 19, a: "middle", c: "tred", op: c}) + T(455, 650, "registered READY", {s: 19, a: "middle", c: "tred", op: c});
+  }
+  const d = on(s, 3);
+  if (d > 0) ["+1 cycle latency", "+1 data register", "short path, full rate"].forEach((l, i) => { o += box(130 + i * 460, 760, 420, 80, l, {c: i === 2 ? "bx-co" : "bx-pale", tc: i === 2 ? "on-co" : "", s: 26, op: d}); });
+  return o;
+}},
+{title: "Choosing an interface", caps: [
+  "Choosing an interface is a trade between throughput, flexibility and logic.",
+  "Full AXI gives the highest throughput, with outstanding and out-of-order transactions, but it has the largest interface logic and the hardest verification.",
+  "In an interconnect you also pay for arbitration, IDs that grow wider at every manager port, and buffering for each outstanding transaction you allow.",
+  "So: APB or AXI4-Lite for registers, AXI4-Stream for data that just flows, and full AXI when a block must read and write memory on its own, like a DMA.",
+  "QuadPix uses APB4 for its registers and AXI4-Stream for pixels. A DMA elsewhere in the system would move those streams to and from memory over full AXI."],
+ draw: s => {
+  const R = [["AXI4", 3, 3, "memory, DMA", 1], ["APB", 1, 1, "registers, smallest", 3], ["AXI4-Lite", 2, 2, "registers on AXI", 3], ["AXI4-Stream", 3, 1, "one-way data", 3]];
+  let o = T(200, 200, "Interface", {s: 22, c: "mut", w: 600}) + T(640, 200, "Throughput", {s: 22, c: "mut", w: 600, a: "middle"}) + T(940, 200, "Logic", {s: 22, c: "mut", w: 600, a: "middle"}) + T(1140, 200, "Best for", {s: 22, c: "mut", w: 600});
+  o += `<line x1="200" y1="222" x2="1460" y2="222" class="ln-mut"/>`;
+  R.forEach(([n, tp, lg, use, c0], i) => {
+    const y = 300 + i * 105, op = on(s, c0 === 3 ? 3 : 1);
+    if (op <= 0) return;
+    o += T(200, y + 10, n, {s: 34, w: 600, c: "disp", op});
+    for (let j = 0; j < 3; j++) { o += `<circle cx="${590 + j * 50}" cy="${y}" r="16" class="${j < tp ? "bx-co" : "bx"}" opacity="${op}"/>`; o += `<circle cx="${890 + j * 50}" cy="${y}" r="16" class="${j < lg ? "bx-red" : "bx"}" opacity="${op}"/>`; }
+    o += T(1140, y + 9, use, {s: 26, op});
+    o += `<line x1="200" y1="${y + 50}" x2="1460" y2="${y + 50}" class="grid" opacity="${op}"/>`;
+  });
+  o += T(800, 780, "Interconnect cost: arbitration, wider IDs per port, buffers per outstanding transaction", {s: 24, a: "middle", w: 600, op: fadeAt(s, 2, 4)});
+  o += T(800, 780, "QuadPix: APB4 registers + AXI4-Stream pixels", {s: 30, a: "middle", w: 600, c: "disp tco", op: on(s, 4)});
+  return o;
+}},
+{title: "Summary", caps: [
+  "To sum up AXI.",
+  "Five independent channels, each with a VALID and READY handshake. The source never waits for READY. Bursts send one address for up to 256 beats, never across 4 kilobytes.",
+  "IDs allow many outstanding transactions and out-of-order completion. Lite drops bursts, Stream drops addresses, and skid buffers keep long pipelines fast."],
+ pad: 3,
+ draw: s => {
+  const L = ["5 channels: AW, W, B for writes; AR, R for reads", "Transfer when VALID and READY are both 1", "Source never waits for READY; VALID holds until accepted", "Bursts: LEN+1 beats, FIXED / INCR / WRAP, no 4 KB crossing", "IDs: same ID in order, different IDs any order", "Lite: single beats. Stream: no address. Skid buffers: timing"];
+  let o = T(120, 140, "AXI in six lines", {s: 54, w: 600, c: "disp"});
+  L.forEach((l, i) => { const op = ease(ramp(s.t, 2 + i * 1.5, 2.6 + i * 1.5)); o += `<rect x="120" y="${215 + i * 100}" width="22" height="22" rx="4" class="bx-co" opacity="${op}"/>` + T(170, 235 + i * 100, l, {s: 34, op}); });
+  return o;
+}}
+];
+Lesson({id: "axi", title: "AXI", scenes});
+}
+</script>
+</body>
+</html>

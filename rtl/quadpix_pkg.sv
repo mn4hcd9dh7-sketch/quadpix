@@ -87,7 +87,7 @@ package quadpix_pkg;
   } err_e;
 
   // ---------------- shared arithmetic (encoder E1 and decoder D3) ----------------
-  // round(r / step) for r in [-255, 255], round half away from zero.
+  // round(r / step) for r in [-255, 255]. Step 3 has no ties; step 4 rounds a tie (|r| = 2, 6, ...) toward zero.
   // Step 3 uses an exact multiply-shift: verified for all 511 inputs.
   function automatic logic signed [8:0] quantize(input logic signed [9:0] r, input step_e step);
     logic [9:0] a;
@@ -96,7 +96,7 @@ package quadpix_pkg;
     a = r[9] ? 10'(-r) : 10'(r);
     unique case (step)
       STEP_3:  begin p3 = 18'(a) * 18'd171 + 18'd256; mag = 9'(p3 >> 9); end
-      STEP_4:  mag = 9'((a + 10'd2) >> 2);
+      STEP_4:  mag = 9'((a + 10'd1) >> 2);                    // tie (|r| = 2) toward zero: no +1/-1 limit cycle
       default: mag = 9'(a);                                   // lossless / raw
     endcase
     return r[9] ? -$signed({1'b0, mag[7:0]}) : $signed({1'b0, mag[7:0]});

@@ -1,0 +1,926 @@
+<title>QuadPix Study Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: datasheet-style study guide. Sticky index on the left (top on phones), one article per protocol / component,
+   each split into Basics / In QuadPix / Make it faster, with the spec's figures shown as white "plates". */
+:root {
+  --bg: #F3F5F8; --surface: #FFFFFF; --ink: #142030; --muted: #556373; --line: #D5DCE4;
+  --accent: #2257C4; --accent-soft: #E2EBFA; --gain: #17704C; --gain-soft: #DDF1E7; --cost: #B4561A; --cost-soft: #FBEBDD;
+  --plate: #FFFFFF; --code-bg: #EDF1F6;
+  --f-body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --f-head: "IBM Plex Sans Condensed", "IBM Plex Sans", "Arial Narrow", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F151D; --surface: #18212C; --ink: #E4EAF1; --muted: #9AA8B7; --line: #2C3846;
+  --accent: #7FA8F5; --accent-soft: #1F2E47; --gain: #63CFA0; --gain-soft: #17332A; --cost: #F0A26C; --cost-soft: #3A2718;
+  --plate: #FFFFFF; --code-bg: #212C39; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0F151D; --surface: #18212C; --ink: #E4EAF1; --muted: #9AA8B7; --line: #2C3846;
+  --accent: #7FA8F5; --accent-soft: #1F2E47; --gain: #63CFA0; --gain-soft: #17332A; --cost: #F0A26C; --cost-soft: #3A2718;
+  --plate: #FFFFFF; --code-bg: #212C39; color-scheme: dark }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px;
+  display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; align-items: start; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+
+h1, h2, h3 { font-family: var(--f-head); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 4.4vw, 3rem); letter-spacing: -0.01em; }
+h2 { font-size: 1.6rem; }
+h3 { font-size: 1.05rem; font-family: var(--f-body); font-weight: 600; }
+p { margin: 0; }
+code, .mono { font-family: var(--f-mono); font-size: 0.88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* index */
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); max-height: calc(100vh - 32px); overflow: auto; font-size: 0.86rem; padding-right: 4px; }
+nav.index details > summary { display: none; }
+nav.index .grp { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
+nav.index ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+nav.index a { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-radius: 6px; text-decoration: none; color: var(--ink); }
+nav.index a:hover { background: var(--accent-soft); }
+nav.index a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+nav.index a .id { font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); min-width: 2.6em; }
+nav.index a.done .nm::after { content: " ✓"; color: var(--gain); }
+.progress { margin-top: 4px; font-size: 0.8rem; color: var(--muted); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--gain); transition: width .3s; }
+@media (max-width: 900px) {
+  nav.index { position: static; max-height: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  nav.index details > summary { display: flex; justify-content: space-between; cursor: pointer; font-weight: 600; list-style: none; }
+  nav.index details > summary::-webkit-details-marker { display: none; }
+  nav.index details:not([open]) .list { display: none; }
+}
+
+main { display: grid; gap: 28px; min-width: 0; }
+.hero { display: grid; gap: 12px; padding-bottom: 8px; }
+.eyebrow { font-family: var(--f-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 68ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+.section-head { display: grid; gap: 6px; margin-top: 18px; padding-top: 18px; border-top: 2px solid var(--ink); }
+.section-head p { color: var(--muted); max-width: 70ch; }
+
+/* primer */
+.primer { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.idea { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 6px; align-content: start; }
+.idea .k { font-family: var(--f-mono); font-size: 0.75rem; color: var(--accent); }
+.idea p { font-size: 0.93rem; }
+
+/* tables */
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; min-width: 640px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* topic article */
+article.topic { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; display: grid; gap: 16px; scroll-margin-top: 16px; }
+@media (max-width: 600px) { article.topic { padding: 18px 16px; } }
+.t-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.t-head .chip { font-family: var(--f-mono); font-size: 0.8rem; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 6px; }
+.t-head h2 { font-size: 1.45rem; }
+.t-head .learned { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; user-select: none; }
+.t-head .learned input { width: 16px; height: 16px; accent-color: var(--gain); }
+.one { color: var(--muted); max-width: 75ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 26px; }
+.block { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.block h3 { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; letter-spacing: 0.09em; text-transform: uppercase; }
+.block h3::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+.b-basic h3 { color: var(--accent); }
+.b-proj h3 { color: var(--ink); }
+.b-fast h3 { color: var(--gain); }
+.block ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 0.93rem; }
+.levers { display: grid; gap: 10px; }
+.lever { border: 1px solid var(--line); border-left: 3px solid var(--gain); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; font-size: 0.92rem; }
+.lever b { font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.76rem; }
+.tag { padding: 1px 7px; border-radius: 4px; font-weight: 500; }
+.tag.g { background: var(--gain-soft); color: var(--gain); }
+.tag.c { background: var(--cost-soft); color: var(--cost); }
+figure { margin: 0; display: grid; gap: 6px; }
+.plate { background: var(--plate); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; text-align: center; }
+.plate img { max-width: 100%; height: auto; display: inline-block; }
+figcaption { font-size: 0.82rem; color: var(--muted); }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+details.quiz { border-top: 1px dashed var(--line); padding-top: 12px; font-size: 0.93rem; }
+details.quiz summary { cursor: pointer; font-weight: 600; }
+details.quiz summary span { color: var(--muted); font-weight: 400; }
+details.quiz p { margin-top: 8px; padding: 10px 12px; background: var(--code-bg); border-radius: 8px; }
+.note { font-size: 0.9rem; background: var(--accent-soft); border-radius: 8px; padding: 10px 14px; }
+footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+
+<div class="wrap">
+<nav class="index" aria-label="Topics">
+  <details id="navd" open>
+    <summary>Topics <span id="sumprog" class="mono"></span></summary>
+    <div class="list">
+      <div class="progress"><span id="prog">0 of 28 learned</span><div class="bar"><i id="progbar"></i></div></div>
+      <div class="grp">Start here</div>
+      <ol>
+        <li><a href="#primer"><span class="id">0</span><span class="nm">Five core ideas</span></a></li>
+        <li><a href="#speedmap"><span class="id">★</span><span class="nm">Speed-up map</span></a></li>
+      </ol>
+      <div class="grp">Protocols</div>
+      <ol>
+        <li><a href="#p1"><span class="id">P1</span><span class="nm">APB4</span></a></li>
+        <li><a href="#p2"><span class="id">P2</span><span class="nm">AXI4-Stream</span></a></li>
+        <li><a href="#p3"><span class="id">P3</span><span class="nm">Interrupt</span></a></li>
+        <li><a href="#p4"><span class="id">P4</span><span class="nm">Valid/ready pipeline</span></a></li>
+        <li><a href="#p5"><span class="id">P5</span><span class="nm">Synchronous FIFO</span></a></li>
+        <li><a href="#p6"><span class="id">P6</span><span class="nm">Synchronous ROM</span></a></li>
+        <li><a href="#p7"><span class="id">P7</span><span class="nm">Clock-domain crossing</span></a></li>
+        <li><a href="#p8"><span class="id">P8</span><span class="nm">Clock gating, throttle</span></a></li>
+        <li><a href="#p9"><span class="id">P9</span><span class="nm">Stream format</span></a></li>
+      </ol>
+      <div class="grp">Top and control</div>
+      <ol>
+        <li><a href="#c1"><span class="id">C1</span><span class="nm">quadpix_top</span></a></li>
+        <li><a href="#c2"><span class="id">C2</span><span class="nm">apb_regs</span></a></li>
+        <li><a href="#c3"><span class="id">C3</span><span class="nm">cdc</span></a></li>
+        <li><a href="#c4"><span class="id">C4</span><span class="nm">clk_ctrl</span></a></li>
+      </ol>
+      <div class="grp">Encoder</div>
+      <ol>
+        <li><a href="#c5"><span class="id">C5</span><span class="nm">enc_unpack</span></a></li>
+        <li><a href="#c6"><span class="id">C6</span><span class="nm">enc_predq</span></a></li>
+        <li><a href="#c7"><span class="id">C7</span><span class="nm">enc_rle</span></a></li>
+        <li><a href="#c8"><span class="id">C8</span><span class="nm">enc_huff</span></a></li>
+        <li><a href="#c9"><span class="id">C9</span><span class="nm">enc_pack</span></a></li>
+        <li><a href="#c10"><span class="id">C10</span><span class="nm">sync_fifo ×2</span></a></li>
+        <li><a href="#c11"><span class="id">C11</span><span class="nm">enc_ctrl</span></a></li>
+      </ol>
+      <div class="grp">Decoder</div>
+      <ol>
+        <li><a href="#c13"><span class="id">C13</span><span class="nm">dec_bitread</span></a></li>
+        <li><a href="#c14"><span class="id">C14</span><span class="nm">dec_huff</span></a></li>
+        <li><a href="#c15"><span class="id">C15</span><span class="nm">dec_runexp</span></a></li>
+        <li><a href="#c16"><span class="id">C16</span><span class="nm">dec_invpq</span></a></li>
+        <li><a href="#c17"><span class="id">C17</span><span class="nm">dec_pack</span></a></li>
+        <li><a href="#c18"><span class="id">C18</span><span class="nm">dec_ctrl</span></a></li>
+      </ol>
+      <div class="grp">Shared</div>
+      <ol>
+        <li><a href="#c19"><span class="id">C19</span><span class="nm">quadpix_pkg</span></a></li>
+        <li><a href="#c20"><span class="id">C20</span><span class="nm">Huffman ROMs</span></a></li>
+      </ol>
+    </div>
+  </details>
+</nav>
+
+<main>
+<header class="hero">
+  <p class="eyebrow">VLSI Lab · Project 11093 · QuadPix</p>
+  <h1>QuadPix Study Guide</h1>
+  <p class="lede">Every protocol and every component of the accelerator, in the order you will meet them. Each one has three parts: the basics you need before writing RTL, how QuadPix uses it, and what you could change to make it faster.</p>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--accent)"></i>The basics</span>
+    <span><i class="sw" style="background:var(--ink)"></i>In QuadPix</span>
+    <span><i class="sw" style="background:var(--gain)"></i>Make it faster</span>
+    <span><span class="tag g">gain</span> what you win</span>
+    <span><span class="tag c">cost</span> what you pay</span>
+  </div>
+  <p class="note">Numbers assume a 1920 × 1080 frame (2,073,600 pixels) at 200 MHz, as in the spec. Tick “learned” on each topic to track your progress; it is saved in this browser only.</p>
+</header>
+
+<!-- ============================================================ PRIMER -->
+<section id="primer" class="section-head">
+  <p class="eyebrow">Start here</p>
+  <h2>Five ideas you will use in every block</h2>
+  <p>Almost every “make it faster” item below is one of these five ideas applied to a specific block.</p>
+</section>
+<div class="primer">
+  <div class="idea"><p class="k">1 · THROUGHPUT VS LATENCY</p><h3>How many per clock, and how long for one</h3><p>Throughput is items per cycle (QuadPix encoder: 1 pixel/cycle). Latency is cycles from input to output (about 16). For a 2-million-pixel frame, throughput decides the frame time; latency barely matters.</p></div>
+  <div class="idea"><p class="k">2 · CRITICAL PATH AND f<sub>max</sub></p><h3>The slowest wire sets the clock</h3><p>f<sub>max</sub> = 1 / (longest register-to-register delay). Frame time = cycles ÷ f<sub>max</sub>. Pipelining (adding registers) shortens the path, except inside a <b>feedback loop</b>, where the result is needed in the next cycle.</p></div>
+  <div class="idea"><p class="k">3 · PARALLELISM</p><h3>Do more per cycle</h3><p>Process P items per cycle (wider datapath) or run k engines side by side. Throughput ×P or ×k, area roughly the same factor. It only works where items do not depend on each other.</p></div>
+  <div class="idea"><p class="k">4 · HANDSHAKE AND BACKPRESSURE</p><h3>valid &amp; ready</h3><p>Data moves only when the sender has it (valid) and the receiver can take it (ready). This lets a slow DMA stall the whole engine safely. Buffers (FIFOs, skid buffers) hide short stalls.</p></div>
+  <div class="idea"><p class="k">5 · MEMORY AND CLOCKS</p><h3>Where bits live, which clock they run on</h3><p>Flip-flops are fast and costly; SRAM/ROM/BRAM are dense and have a 1-cycle read. Signals that cross between unrelated clocks must be synchronized, or they can go metastable.</p></div>
+</div>
+
+<!-- ============================================================ SPEED MAP -->
+<section id="speedmap" class="section-head">
+  <p class="eyebrow">Overview</p>
+  <h2>Speed-up map: where the time goes and what to change</h2>
+  <p>Today the encoder takes 1 pixel per cycle (10.4 ms per frame) and the decoder 0.5 to 1 pixel per cycle (10.4–20.7 ms). The 32-bit stream ports could carry 4 pixels per cycle, so the ports are not the limit; the engines are. Ranked by gain for the effort:</p>
+</section>
+<div class="tbl"><table>
+  <thead><tr><th>#</th><th>Change</th><th>Where</th><th>Gain</th><th>Cost</th></tr></thead>
+  <tbody>
+  <tr><td>1</td><td>Decode the value and the length code word in the same cycle</td><td><a href="#c14">C14</a></td><td class="num">decoder worst case 20.7 → 10.4 ms</td><td>longer critical path or a lookup table</td></tr>
+  <tr><td>2</td><td>Emit up to 4 identical pixels per cycle inside long runs</td><td><a href="#c15">C15</a> <a href="#c16">C16</a></td><td class="num">decoder &gt; 1 px/cycle on smooth images</td><td>4-wide reconstruct and pack</td></tr>
+  <tr><td>3</td><td>Double-buffered configuration (queue the next frame while busy)</td><td><a href="#c2">C2</a> <a href="#c11">C11</a></td><td class="num">no idle gap between frames</td><td>a second copy of MODE/SIZE</td></tr>
+  <tr><td>4</td><td>Shorten the step-3 feedback loop (lookup table, or quantize pixels before DPCM)</td><td><a href="#c6">C6</a></td><td class="num">higher f<sub>max</sub></td><td>ROM, or a format change needing a ratio study</td></tr>
+  <tr><td>5</td><td>k parallel engines on horizontal strips of the image</td><td><a href="#c1">C1</a> <a href="#p9">P9</a></td><td class="num">×k throughput (k = 4: 2.6 ms)</td><td>×k area, k sub-streams in the format</td></tr>
+  <tr><td>6</td><td>Per-image (loadable) Huffman tables</td><td><a href="#c20">C20</a> <a href="#p9">P9</a></td><td class="num">ratio ×2.46 → up to ×2.78 (lossless)</td><td>tables in RAM, a histogram pass</td></tr>
+  <tr><td>7</td><td>Skid buffers on long ready paths, deeper FIFOs</td><td><a href="#p4">P4</a> <a href="#p5">P5</a></td><td class="num">higher f<sub>max</sub>, fewer stalls</td><td>a few registers, some memory</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ============================================================ PROTOCOLS -->
+<section class="section-head">
+  <p class="eyebrow">Part 1</p>
+  <h2>Protocols</h2>
+  <p>The rules two blocks agree on. Two are external AMBA buses (APB4, AXI4-Stream); the rest are conventions inside the chip.</p>
+</section>
+
+<article class="topic" id="p1">
+  <div class="t-head"><span class="chip">P1</span><h2>AMBA APB4</h2><label class="learned"><input type="checkbox" id="lp1" data-topic="p1">learned</label></div>
+  <p class="one">Arm’s simple bus for reading and writing registers. The CPU uses it to configure QuadPix and read its status.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>One master (usually an AXI-to-APB bridge), many slaves; each slave has its own <code>PSEL</code>.</li>
+      <li>Every transfer has two phases: <b>SETUP</b> (PSEL=1, PENABLE=0) for one cycle, then <b>ACCESS</b> (PENABLE=1) until the slave sets <code>PREADY</code>=1.</li>
+      <li>Address, write data and direction stay stable through the whole transfer. Not pipelined: at least 2 cycles per access.</li>
+      <li><code>PREADY</code>=0 adds wait states; <code>PSLVERR</code>=1 with PREADY reports an error.</li>
+      <li>APB4 adds <code>PSTRB</code> (which bytes to write) and <code>PPROT</code> (privilege/security) to APB3.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>12-bit address, 13 registers (0x000–0x030), all 32 bit, on <code>pclk</code>.</li>
+      <li>PREADY tied high: every access takes exactly 2 cycles.</li>
+      <li>PSLVERR for an unmapped address or a write to a read-only register.</li>
+      <li>Side-effect bits: START/SRST are write-1 pulses; IRQ_STATUS is write-1-to-clear.</li>
+      <li>MODE, SIZE and CLK_DIV writes are ignored while busy and flag CFG_IGNORED.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>APB is not on the data path.</b> A frame needs about 6 register accesses (12 cycles) against 2 million cycles of work, so a faster bus gains nothing measurable.<div class="tags"><span class="tag g">gain: ~0</span></div></div>
+      <div class="lever"><b>Double-buffered config.</b> Let software write the next frame’s MODE/SIZE while busy, into shadow registers that load at the next START. Back-to-back frames with no idle time.<div class="tags"><span class="tag g">no gap between frames</span><span class="tag c">~50 flip-flops</span></div></div>
+      <div class="lever"><b>AXI4-Lite instead of APB</b> if the SoC has no APB bridge. Same registers, different wrapper.<div class="tags"><span class="tag g">saves a bridge</span><span class="tag c">5-channel handshake</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs">
+    <figure><div class="plate"><img src="figs/apb_fsm.svg" alt="APB state diagram: IDLE, SETUP, ACCESS" loading="lazy"></div><figcaption>APB states: IDLE → SETUP (1 cycle) → ACCESS (until PREADY).</figcaption></figure>
+    <figure><div class="plate"><img src="figs/apb_write.svg" alt="APB write timing diagram" loading="lazy"></div><figcaption>A write with no wait state.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/apb_read.svg" alt="APB read timing with one wait state" loading="lazy"></div><figcaption>A read with one wait state.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/apb_err.svg" alt="APB error response timing" loading="lazy"></div><figcaption>Error response on an unmapped address.</figcaption></figure>
+  </div>
+  <details class="quiz"><summary>Check yourself <span>· Why does an APB write take at least 2 cycles, even with PREADY tied high?</span></summary><p>Because the protocol always has a SETUP cycle (PSEL=1, PENABLE=0) before the ACCESS cycle. PREADY can only end ACCESS; it cannot skip SETUP.</p></details>
+</article>
+
+<article class="topic" id="p2">
+  <div class="t-head"><span class="chip">P2</span><h2>AMBA AXI4-Stream</h2><label class="learned"><input type="checkbox" id="lp2" data-topic="p2">learned</label></div>
+  <p class="one">A one-way flow of data with no addresses. All pixels and compressed bytes enter and leave QuadPix on four of these ports.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A <b>beat</b> transfers on a rising edge where <code>TVALID</code>=1 (master has data) and <code>TREADY</code>=1 (slave takes it).</li>
+      <li>Once TVALID is high, the master keeps it high and holds TDATA/TLAST/TKEEP/TUSER stable until accepted.</li>
+      <li>The master must not wait for TREADY before raising TVALID (that could deadlock). The slave may wait for TVALID.</li>
+      <li><code>TLAST</code> marks the end of a packet; <code>TKEEP</code> marks valid bytes; <code>TUSER</code> is free side-band (here: start of frame).</li>
+      <li>Bandwidth = width × f × fraction of cycles with a beat. 32 bit at 200 MHz = 800 MB/s.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Four 32-bit ports on <code>aclk</code>: <code>s_enc_axis</code>, <code>m_enc_axis</code>, <code>s_dec_axis</code>, <code>m_dec_axis</code>.</li>
+      <li>4 pixels per beat, byte 0 in <code>tdata[7:0]</code>.</li>
+      <li>The encoder uses 1 pixel/cycle, so its input port accepts one beat every 4 cycles: 200 MB/s, 25% of the port.</li>
+      <li>The last compressed beat may be partial (TKEEP), and TUSER marks the first pixel beat.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>The port has 4× headroom.</b> Make the engine take 2–4 pixels per cycle (see <a href="#c5">C5</a>, <a href="#c7">C7</a>) before widening the port.<div class="tags"><span class="tag g">up to ×4 with no port change</span></div></div>
+      <div class="lever"><b>Widen to 64 bit</b> only if the engine reaches more than 4 pixels per cycle (e.g. several parallel engines).<div class="tags"><span class="tag g">×2 port bandwidth</span><span class="tag c">wider FIFOs and DMA</span></div></div>
+      <div class="lever"><b>Register slice / skid buffer</b> on each port so TREADY comes straight from a flip-flop. This cuts a long combinational path from deep inside the engine to the port.<div class="tags"><span class="tag g">higher f<sub>max</sub></span><span class="tag c">2 extra data registers per port</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs">
+    <figure><div class="plate"><img src="figs/axis_handshake.svg" alt="AXI4-Stream handshake timing with a stall" loading="lazy"></div><figcaption>Green cycles transfer a beat; a stall holds D2 until TREADY returns.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/axis_frame.svg" alt="One encoded frame on the output port" loading="lazy"></div><figcaption>One encoded frame: header in the first two beats, partial last beat.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/axis_packing.svg" alt="Byte lanes in a 32-bit beat" loading="lazy"></div><figcaption>Byte lanes: byte 0 in tdata[7:0].</figcaption></figure>
+  </div>
+  <details class="quiz"><summary>Check yourself <span>· The DMA lowers TREADY on m_enc_axis for 100 cycles. What stops pixels being lost?</span></summary><p>The output FIFO fills; when it is full, the packer’s ready goes low, and through the valid/ready chain every stage stalls, so s_enc_axis TREADY goes low and the DMA stops sending pixels. Nothing is dropped, the engine just waits.</p></details>
+</article>
+
+<article class="topic" id="p3">
+  <div class="t-head"><span class="chip">P3</span><h2>Interrupt</h2><label class="learned"><input type="checkbox" id="lp3" data-topic="p3">learned</label></div>
+  <p class="one">One wire that tells the CPU “something happened, read STATUS”.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li><b>Level</b> interrupts stay high until software clears the cause; <b>edge</b> interrupts are a pulse and can be missed. Level is the safe default.</li>
+      <li>Standard pattern: sticky <b>status</b> bits set by events, an <b>enable</b> mask, and <code>irq = OR(status &amp; enable)</code>.</li>
+      <li>Software clears a bit by writing 1 to it (W1C), so clearing one bit never disturbs another.</li>
+      <li>Alternative: <b>polling</b> a status register in a loop. Simpler, but wastes CPU time.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Active-high level <code>irq</code> on <code>pclk</code>.</li>
+      <li>Five sources: ENC_DONE, ENC_ERR, DEC_DONE, DEC_ERR, CFG_IGNORED (IRQ_EN at 0x024, IRQ_STATUS at 0x028).</li>
+      <li>Events come from the aclk engines through the CDC (<a href="#p7">P7</a>).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>One interrupt per 10 ms frame is cheap.</b> An interrupt handler takes microseconds, under 0.1% of the frame.<div class="tags"><span class="tag g">already fine for 1080p</span></div></div>
+      <div class="lever"><b>Interrupt coalescing</b> for many small images: interrupt every N frames instead of every frame.<div class="tags"><span class="tag g">less CPU load</span><span class="tag c">a counter, more latency</span></div></div>
+      <div class="lever"><b>Early “almost done” interrupt</b> so software can prepare the next frame while this one finishes.<div class="tags"><span class="tag g">hides software latency</span><span class="tag c">one more source</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/irq_wave.svg" alt="Interrupt timing: set by DONE, cleared by write-1" loading="lazy"></div><figcaption>Set by a DONE event, cleared by a write-1 to IRQ_STATUS.</figcaption></figure></div>
+  <details class="quiz"><summary>Check yourself <span>· Why is IRQ_STATUS write-1-to-clear instead of read-to-clear?</span></summary><p>Read-to-clear loses events that arrive between the read and the clear, and a debugger reading the register would clear it by accident. With W1C, software clears exactly the bits it handled.</p></details>
+</article>
+
+<article class="topic" id="p4">
+  <div class="t-head"><span class="chip">P4</span><h2>Valid/ready pipeline</h2><label class="learned"><input type="checkbox" id="lp4" data-topic="p4">learned</label></div>
+  <p class="one">The AXI-Stream handshake used again between the stages inside each engine.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Each stage has a data register plus a <code>valid</code> bit. It loads new data when <code>ready_in = !valid || ready_out</code>.</li>
+      <li>If the next stage is not ready, the stage <b>holds</b> its data; stalls ripple backwards.</li>
+      <li>Problem: <code>ready</code> passes combinationally through every stage, so a long pipeline has a long ready path.</li>
+      <li>A <b>skid buffer</b> (two-entry buffer) registers ready and breaks that path without losing a cycle.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Encoder stages E0–E5, decoder stages D0–D4, all valid/ready.</li>
+      <li>The closed-loop stage E1 keeps its prediction register while stalled, so the loop never sees a missing pixel.</li>
+      <li>Each stage can be unit-tested alone against the golden model’s stage trace.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Skid buffer after E2 and at the ports</b> if timing reports the ready chain as the critical path.<div class="tags"><span class="tag g">higher f<sub>max</sub></span><span class="tag c">1 extra register set per buffer</span></div></div>
+      <div class="lever"><b>Global stall instead</b> (one enable for all stages): simpler, but the enable has a large fan-out at high clock rates.<div class="tags"><span class="tag g">less logic</span><span class="tag c">fan-out timing</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/vr_pipeline.svg" alt="Pipeline stages with valid forward and ready backward" loading="lazy"></div><figcaption>Valid and data go forward, ready goes backward.</figcaption></figure></div>
+  <details class="quiz"><summary>Check yourself <span>· Can a stage with valid=1 accept new data in the same cycle it sends its old data?</span></summary><p>Yes, if ready_out=1: the old data leaves and the new data enters on the same edge. That is why the formula is <code>!valid || ready_out</code>, and why a full pipeline still moves 1 item per cycle.</p></details>
+</article>
+
+<article class="topic" id="p5">
+  <div class="t-head"><span class="chip">P5</span><h2>Synchronous FIFO</h2><label class="learned"><input type="checkbox" id="lp5" data-topic="p5">learned</label></div>
+  <p class="one">A first-in first-out buffer with one clock, used where data arrives in bursts.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A small RAM, a write pointer, a read pointer, and a count (or one extra pointer bit) to tell <b>full</b> from <b>empty</b>.</li>
+      <li>Depth is usually a power of 2 so pointers wrap for free.</li>
+      <li><b>Standard</b> FIFO: data appears one cycle after a read request. <b>First-word fall-through</b>: the head is already on the output.</li>
+      <li>Sizing rule: depth ≥ words written during the longest time the reader is stalled.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>64 × 32 bit after the encoder’s packer and before the decoder’s bit reader (2 kbit each).</li>
+      <li>Absorbs bursts: the packer emits a word only when 32 bits are ready.</li>
+      <li>Depth 64 is a parameter (<code>FIFO_DEPTH</code>), still open until simulated with random backpressure.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Deeper FIFO</b> if simulation shows the engine stalling during DMA pauses.<div class="tags"><span class="tag g">fewer stalls</span><span class="tag c">2 kbit per 64 words</span></div></div>
+      <div class="lever"><b>Map to block RAM</b> instead of flip-flops when deeper than about 32 words.<div class="tags"><span class="tag g">much less area</span><span class="tag c">1-cycle read latency</span></div></div>
+      <div class="lever"><b>First-word fall-through</b> on the decoder input so the bit reader refills without a bubble.<div class="tags"><span class="tag g">no refill bubble</span><span class="tag c">output register</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/fifo.svg" alt="FIFO structure with pointers and count" loading="lazy"></div><figcaption>Memory, pointers and an occupancy count.</figcaption></figure></div>
+  <details class="quiz"><summary>Check yourself <span>· With equal read and write pointers, is the FIFO full or empty?</span></summary><p>It could be either. That is why you keep a count, or an extra MSB on each pointer: equal pointers with equal MSBs is empty, different MSBs is full.</p></details>
+</article>
+
+<article class="topic" id="p6">
+  <div class="t-head"><span class="chip">P6</span><h2>Synchronous ROM</h2><label class="learned"><input type="checkbox" id="lp6" data-topic="p6">learned</label></div>
+  <p class="one">Read-only memory with a registered read, used for the Huffman tables.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Address registered on one clock edge, data out after it: <b>1-cycle latency</b>, full throughput.</li>
+      <li>This maps to block RAM on an FPGA and to a compiled ROM or SRAM macro on an ASIC. A combinational ROM becomes logic (LUTs).</li>
+      <li>In simulation and FPGA synthesis the contents come from a file via <code>$readmemh</code>.</li>
+      <li>Dual-port: two independent reads per cycle from one array.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Value table V and length table C, each for predictor on and off: 4 tables × 256 entries × 19 bits (4-bit length + 15-bit code) per engine.</li>
+      <li>Each line of <code>rom_*.hex</code>: 2 hex digits of length, 4 of code.</li>
+      <li>The pipeline already budgets the extra cycle (stage E3).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Share one dual-port ROM</b> between encoder and decoder.<div class="tags"><span class="tag g">−19.5 kbit</span><span class="tag c">both engines need the same tables</span></div></div>
+      <div class="lever"><b>Loadable RAM tables</b> written over APB, tuned per image type (see <a href="#c20">C20</a>).<div class="tags"><span class="tag g">better ratio</span><span class="tag c">RAM + load time</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/rom_read.svg" alt="Synchronous ROM read timing" loading="lazy"></div><figcaption>Data for address a<sub>k</sub> appears one cycle later.</figcaption></figure></div>
+  <details class="quiz"><summary>Check yourself <span>· Does a 1-cycle ROM read halve the encoder’s throughput?</span></summary><p>No. It adds 1 cycle of latency, but a new address can be applied every cycle, so the pipeline still moves 1 pair per cycle.</p></details>
+</article>
+
+<article class="topic" id="p7">
+  <div class="t-head"><span class="chip">P7</span><h2>Clock-domain crossing (CDC)</h2><label class="learned"><input type="checkbox" id="lp7" data-topic="p7">learned</label></div>
+  <p class="one">How signals pass safely between the APB clock and the engine clock.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A flip-flop sampling a signal that changes near its clock edge can go <b>metastable</b>: neither 0 nor 1 for a while.</li>
+      <li><b>2-FF synchronizer</b>: two flip-flops in a row give it a full cycle to settle. For single-bit, slowly changing levels only.</li>
+      <li><b>Pulses</b> can be missed by the other clock: flip a toggle bit, synchronize the toggle, XOR two stages to rebuild one pulse.</li>
+      <li><b>Multi-bit values</b> need a handshake, an async FIFO with Gray-coded pointers, or must be held stable (quasi-static).</li>
+      <li>MTBF = e<sup>t<sub>r</sub>/τ</sup> / (T<sub>0</sub> · f<sub>clk</sub> · f<sub>data</sub>): each extra flip-flop multiplies it enormously.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Only control crosses; no pixels do.</li>
+      <li>Toggle sync: ENC/DEC START and SRST. 2-FF sync: EN bits in, BUSY/DONE/ERR/GATED/EXPANDED out.</li>
+      <li>MODE, SIZE, CLK_DIV are quasi-static: they cannot change while busy and are sampled at START.</li>
+      <li>Results (byte count, cycle counters, error codes) are read only after DONE, when stable.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>CDC latency does not matter here:</b> 2–3 cycles per frame against 2 million.<div class="tags"><span class="tag g">already negligible</span></div></div>
+      <div class="lever"><b>One clock for everything</b> (open issue 1) removes the whole CDC block and its verification.<div class="tags"><span class="tag g">less logic, simpler checks</span><span class="tag c">APB must run at aclk</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs">
+    <figure><div class="plate"><img src="figs/cdc_2ff.svg" alt="Two flip-flop synchronizer" loading="lazy"></div><figcaption>Two-flip-flop synchronizer.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/cdc_toggle.svg" alt="Toggle synchronizer circuit" loading="lazy"></div><figcaption>Toggle synchronizer.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/cdc_toggle_wave.svg" alt="Toggle synchronizer timing" loading="lazy"></div><figcaption>One pclk pulse in, one aclk pulse out.</figcaption></figure>
+  </div>
+  <details class="quiz"><summary>Check yourself <span>· Why not pass the 32-bit ENC_SIZE through 32 separate 2-FF synchronizers?</span></summary><p>Each bit may settle in a different cycle, so for a moment the engine could see a mix of old and new bits, a size that was never written. QuadPix avoids this by never changing SIZE while busy.</p></details>
+</article>
+
+<article class="topic" id="p8">
+  <div class="t-head"><span class="chip">P8</span><h2>Clock gating and the throttle</h2><label class="learned"><input type="checkbox" id="lp8" data-topic="p8">learned</label></div>
+  <p class="one">Turning an engine off to save power, and slowing it down without a new clock.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Dynamic power P = α · C · V² · f. Stopping the clock sets α to 0 for every flip-flop behind the gate.</li>
+      <li>An <b>integrated clock gate</b> (ICG) is a latch plus an AND gate. The latch is open while the clock is low, so the enable never cuts a pulse short (no glitch).</li>
+      <li>A <b>clock enable</b> keeps the clock running but makes registers hold their value. It is the FPGA-friendly way and saves less power.</li>
+      <li>A <b>throttle</b> is a clock enable that is active on 1 cycle out of N+1.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>One ICG per engine, driven by CTRL.ENC_EN / DEC_EN; STATUS shows GATED.</li>
+      <li>CLK_DIV.N: a counter produces <code>ce = (cnt == 0)</code>; engines advance only when ce=1, ports AND their TREADY with ce.</li>
+      <li>This replaced a clock divider, which would have needed async FIFOs on all four ports.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster (and cooler)</h3><div class="levers">
+      <div class="lever"><b>Auto-gating:</b> gate an engine whenever it is idle, without software.<div class="tags"><span class="tag g">less idle power</span><span class="tag c">wake-up cycle</span></div></div>
+      <div class="lever"><b>Finer gating</b> of stages that sit idle, such as the decoder’s Huffman logic while the run expander outputs a long run.<div class="tags"><span class="tag g">less active power</span><span class="tag c">more ICGs, harder timing closure</span></div></div>
+      <div class="lever"><b>Speed:</b> the throttle only slows down. Full speed is N = 0; a faster clock needs a PLL outside QuadPix.<div class="tags"><span class="tag g">power vs speed knob</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs">
+    <figure><div class="plate"><img src="figs/icg.svg" alt="Integrated clock gate circuit" loading="lazy"></div><figcaption>Latch-based clock gate.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/icg_wave.svg" alt="Clock gating timing" loading="lazy"></div><figcaption>GCLK stops cleanly and restarts.</figcaption></figure>
+    <figure><div class="plate"><img src="figs/throttle_wave.svg" alt="Throttle timing with N equal 2" loading="lazy"></div><figcaption>Throttle with N = 2: one pixel every third cycle.</figcaption></figure>
+  </div>
+  <details class="quiz"><summary>Check yourself <span>· Why is <code>gclk = clk &amp; en</code> with no latch dangerous?</span></summary><p>If <code>en</code> changes while <code>clk</code> is high, gclk gets a shortened pulse (a glitch) that can clock some flip-flops and not others. The latch holds <code>en</code> steady during the high phase.</p></details>
+</article>
+
+<article class="topic" id="p9">
+  <div class="t-head"><span class="chip">P9</span><h2>Stream format (v2)</h2><label class="learned"><input type="checkbox" id="lp9" data-topic="p9">learned</label></div>
+  <p class="one">The byte layout of a compressed image, shared by the encoder, the decoder and the golden model.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A <b>header</b> with a magic number (to reject garbage), a version (to evolve the format) and the parameters the decoder needs.</li>
+      <li><b>Endianness</b>: big-endian puts the high byte first.</li>
+      <li><b>Bit packing</b>: variable-length codes are written MSB first and padded with zeros to a whole byte at the end.</li>
+      <li><b>Canonical Huffman</b>: codes are fully defined by their lengths; codes of the same length are consecutive numbers. A table can be sent as just 256 lengths.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>8-byte header: <code>'Q','P'</code>, version 2, width (16 bit), height (16 bit), mode byte.</li>
+      <li>Mode byte: bits [1:0] step (0 lossless, 1 step 3, 2 step 4, 3 raw), bit 2 predictor, bits [7:3] zero.</li>
+      <li>Payload: for each run, a value code word then a length code word (≤ 15 bits each). Runs continue across rows.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster (and smaller)</h3><div class="levers">
+      <div class="lever"><b>Send per-image code lengths</b> in the header: 256 × 4 bits = 128 bytes per table, tiny next to a ~840 KB stream.<div class="tags"><span class="tag g">ratio up to ×2.78 vs ×2.46</span><span class="tag c">histogram pass first</span></div></div>
+      <div class="lever"><b>Sub-streams</b>: k independent streams with their offsets in the header, so k decoders can work in parallel.<div class="tags"><span class="tag g">×k decode speed</span><span class="tag c">small ratio loss at strip edges</span></div></div>
+      <div class="lever"><b>A header CRC</b> (open issue) catches corrupted streams early.<div class="tags"><span class="tag g">robustness</span><span class="tag c">CRC logic</span></div></div>
+    </div></div>
+  </div>
+  <details class="quiz"><summary>Check yourself <span>· Why did version 1 have to change?</span></summary><p>Its mode byte stored log2(step), which works for steps 1, 2, 4, 8 but cannot express step 3. Version 2 stores a step code instead.</p></details>
+</article>
+
+<!-- ============================================================ COMPONENTS -->
+<section class="section-head">
+  <p class="eyebrow">Part 2</p>
+  <h2>Components</h2>
+  <p>The RTL blocks in the order data flows through them. Stage names E0–E5 and D0–D4 match the microarchitecture plan.</p>
+</section>
+
+<article class="topic" id="c1">
+  <div class="t-head"><span class="chip">C1</span><h2>quadpix_top</h2><label class="learned"><input type="checkbox" id="lc1" data-topic="c1">learned</label></div>
+  <p class="one">The top level: ports to the outside world, and wires between all the blocks.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A <b>structural</b> module: it instantiates and connects, with no logic of its own.</li>
+      <li>Keep port names in the AMBA style (<code>s_enc_axis_tvalid</code>…) so tools and DMA IP connect automatically.</li>
+      <li>Parameters (<code>PIXEL_W</code>, <code>FIFO_DEPTH</code>) are set here and passed down.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li><code>rtl/quadpix_top.sv</code>: all ports written, sub-blocks still to connect.</li>
+      <li>Two clocks (pclk, aclk) and two active-low resets.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Instantiate k encoder lanes</b>, each on a horizontal strip of H/k rows. The prediction resets at every row, so rows split cleanly.<div class="tags"><span class="tag g">×k throughput</span><span class="tag c">×k area, sub-stream format</span></div></div>
+    </div></div>
+  </div>
+  <details class="quiz"><summary>Check yourself <span>· Why are horizontal strips easy to split for QuadPix but hard for MED?</span></summary><p>QuadPix predicts only from the left pixel and restarts every row, so rows never need each other. MED also uses the row above, so a strip would need the last row of the previous strip.</p></details>
+</article>
+
+<article class="topic" id="c2">
+  <div class="t-head"><span class="chip">C2</span><h2>apb_regs</h2><label class="learned"><input type="checkbox" id="lc2" data-topic="c2">learned</label></div>
+  <p class="one">The APB4 slave, the 13 registers, and the interrupt output.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>An <b>address decoder</b> selects a register; a <b>read mux</b> returns it.</li>
+      <li>Register types: RW (read/write), RO (hardware drives it), W1C (write 1 to clear), W1/self-clearing pulse.</li>
+      <li>Every register has a defined reset value.</li>
+      <li>Write the register map in one package so RTL, tests and documentation agree.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Offsets and bit positions come from <code>quadpix_pkg</code> (<code>REG_*</code>, <code>CTRL_*</code>, <code>ST_*</code>).</li>
+      <li>Checks BUSY before updating MODE/SIZE/CLK_DIV; otherwise sets CFG_IGNORED.</li>
+      <li>ID register reads <code>0x5150</code> ('QP') plus the version.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Shadow (double-buffered) registers:</b> accept the next frame’s config while busy, copy it at the next START.<div class="tags"><span class="tag g">back-to-back frames</span><span class="tag c">~50 flip-flops, CDC check</span></div></div>
+      <div class="lever"><b>START with config:</b> let one write to CTRL also carry step and predictor bits, saving an APB access per frame.<div class="tags"><span class="tag g">1 fewer access</span><span class="tag c">less clean map</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/apb_regs.svg" alt="APB register file block diagram" loading="lazy"></div><figcaption>Address decode, registers, read mux and interrupt logic.</figcaption></figure></div>
+  <details class="quiz"><summary>Check yourself <span>· What should a read of an unmapped address return?</span></summary><p>PSLVERR = 1 in the ACCESS cycle, with PRDATA = 0. Returning a silent 0 hides driver bugs.</p></details>
+</article>
+
+<article class="topic" id="c3">
+  <div class="t-head"><span class="chip">C3</span><h2>cdc</h2><label class="learned"><input type="checkbox" id="lc3" data-topic="c3">learned</label></div>
+  <p class="one">One module that holds every pclk ↔ aclk synchronizer, so the crossings are all in one place.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Keep synchronizers in a dedicated module with clear names (<code>*_sync</code>) so CDC tools and timing constraints find them.</li>
+      <li>Constrain the first flop’s input with a max-delay or false-path, and keep the two flops close together.</li>
+      <li>Full theory: <a href="#p7">P7</a>.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>4 toggle synchronizers (START ×2, SRST ×2).</li>
+      <li>2-FF synchronizers: EN ×2 into aclk; BUSY, DONE, ERR, GATED, EXPANDED back into pclk.</li>
+      <li>Latency 2–3 destination cycles.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>A <code>SINGLE_CLOCK</code> parameter</b> that turns every synchronizer into a wire, for the one-clock option.<div class="tags"><span class="tag g">removes 2–3 cycles and the area</span><span class="tag c">one parameter to test</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="topic" id="c4">
+  <div class="t-head"><span class="chip">C4</span><h2>clk_ctrl</h2><label class="learned"><input type="checkbox" id="lc4" data-topic="c4">learned</label></div>
+  <p class="one">Clock gates, the throttle counter and the soft resets for both engines.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>On an ASIC, use the library’s ICG cell, not hand-written latch + AND.</li>
+      <li>On an FPGA, use a clock enable instead (a <code>`define</code> chooses).</li>
+      <li>A soft reset should be synchronous and last at least one cycle of the engine clock.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>4-bit counter vs CLK_DIV.N → <code>ce</code>; one ICG per engine from the synchronized EN.</li>
+      <li>SRST pulses become one-cycle resets of the engine only, not the register file.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Use the throttle as a timing fallback:</b> if a slow path (like step 3) misses timing, run only that mode at N = 1 instead of slowing every mode.<div class="tags"><span class="tag g">keeps lossless/step 4 at full speed</span><span class="tag c">step 3 at half speed</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/clk_ctrl.svg" alt="Clock control block diagram" loading="lazy"></div><figcaption>Gates, throttle counter, enable distribution.</figcaption></figure></div>
+</article>
+
+<article class="topic" id="c5">
+  <div class="t-head"><span class="chip">C5</span><h2>enc_unpack · E0</h2><label class="learned"><input type="checkbox" id="lc5" data-topic="c5">learned</label></div>
+  <p class="one">Turns each 32-bit beat into 4 pixels, one per cycle, and keeps track of where in the image it is.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A <b>width converter</b> (gearbox): holds a wide word and hands out narrow pieces.</li>
+      <li>Column and row counters produce <code>first_col</code> and <code>last_px</code> flags for later stages.</li>
+      <li>Protocol checks (TUSER on the first beat, TLAST position) belong at the input, where the error is detected first.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>TREADY is high once every 4 enabled cycles.</li>
+      <li>Column and row counters are 16 bit; the pixel count is 32 bit, since 65535² still fits.</li>
+      <li>Raises ENC_NO_SOF (code 2) and ENC_SIZE_MISMATCH (code 1).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Hand out 2 or 4 pixels per cycle.</b> In lossless mode the reconstructed pixel equals the original, so 4 residuals can be computed in parallel. The real cost is downstream: RLE, Huffman and the packer must also go wider.<div class="tags"><span class="tag g">up to ×4 encoder throughput</span><span class="tag c">every later stage gets wider</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="topic" id="c6">
+  <div class="t-head"><span class="chip">C6</span><h2>enc_predq · E1</h2><label class="learned"><input type="checkbox" id="lc6" data-topic="c6">learned</label></div>
+  <p class="one">The predictor and quantizer: the heart of the encoder, and critical path 1.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li><b>DPCM</b>: send the difference from a prediction instead of the pixel. Neighbouring pixels are similar, so differences are small and compress well.</li>
+      <li><b>Closed loop</b>: predict from the <i>reconstructed</i> left pixel, as the decoder will see it. Errors then cannot add up along a row.</li>
+      <li>The loop result is needed in the next cycle, so it <b>cannot be pipelined</b>: subtract → quantize → multiply back → add → clip, all in one cycle.</li>
+      <li>Dividing by 3 without a divider: round(r/3) = sign(r) · ((|r| · 171 + 256) &gt;&gt; 9), exact for |r| ≤ 255.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li><code>quantize()</code> and <code>reconstruct()</code> live in <code>quadpix_pkg</code>, shared with the decoder: verified on 12,288 cases.</li>
+      <li>Step 1 is a pass-through, step 4 is a shift, step 3 needs the multiply-shift: step 3 is the slowest mode.</li>
+      <li>Prediction is 0 at each row start or with the predictor off. Output symbol = q mod 256.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Replace the multiplier with a 511-entry lookup table</b> of round(r/3) (and q·3). A ROM read can be shorter than a 9×8 multiply.<div class="tags"><span class="tag g">shorter loop</span><span class="tag c">≈ 4 kbit table</span></div></div>
+      <div class="lever"><b>Quantize the pixels first, then DPCM losslessly</b> on the quantized values (round(x/3), rebuilt as 3x′). The error bound still holds and the loop becomes a plain subtraction, so it pipelines freely.<div class="tags"><span class="tag g">no feedback loop at all</span><span class="tag c">new format, ratio must be measured</span></div></div>
+      <div class="lever"><b>Throttle only step 3</b> (see <a href="#c4">C4</a>) if it is the only mode that misses timing.<div class="tags"><span class="tag g">simple</span><span class="tag c">step 3 at half speed</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/enc_predq.svg" alt="Predictor and quantizer datapath with feedback loop" loading="lazy"></div><figcaption>The one-cycle feedback loop through the prediction register.</figcaption></figure></div>
+  <details class="quiz"><summary>Check yourself <span>· Why does an open-loop step 3 on residuals drift, but quantizing the pixels first does not?</span></summary><p>On residuals, each pixel is rebuilt from the previous rebuilt pixel plus a rounded difference, so rounding errors add up along the row. Quantizing each pixel on its own gives every pixel its own error of at most 1, with nothing to accumulate.</p></details>
+</article>
+
+<article class="topic" id="c7">
+  <div class="t-head"><span class="chip">C7</span><h2>enc_rle · E2</h2><label class="learned"><input type="checkbox" id="lc7" data-topic="c7">learned</label></div>
+  <p class="one">Groups equal symbols in a row into (value, length) runs.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li><b>Run-length encoding</b>: “0 0 0 0 5” becomes (0, 4) (5, 1).</li>
+      <li>Hardware: one register for the current value, one counter, one comparator.</li>
+      <li>Runs need a maximum length so the length fits a fixed table (here 256).</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>run_val 8 bit, run_len 9 bit; emits on a new symbol, at 256, or at the last pixel.</li>
+      <li>At most one pair per pixel, so it never limits throughput.</li>
+      <li>After DPCM, flat areas give long runs of 0: the main source of compression on QR codes and blobs.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>4 symbols per cycle:</b> compare neighbours, find where runs break (priority logic), emit up to 4 pairs per cycle.<div class="tags"><span class="tag g">×4 with a wide front end</span><span class="tag c">4 Huffman lookups, 120-bit packer</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/enc_rle.svg" alt="Run detector flowchart" loading="lazy"></div><figcaption>What happens for each incoming symbol.</figcaption></figure></div>
+</article>
+
+<article class="topic" id="c8">
+  <div class="t-head"><span class="chip">C8</span><h2>enc_huff · E3</h2><label class="learned"><input type="checkbox" id="lc8" data-topic="c8">learned</label></div>
+  <p class="one">Looks up the code word and its length for the value and the run length.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li><b>Huffman coding</b> gives frequent symbols short codes and rare ones long codes. The average length gets close to the entropy.</li>
+      <li>Encoding is easy in hardware: a table lookup symbol → (length, code).</li>
+      <li>Limiting codes to 15 bits keeps the datapath bounded, at a tiny loss.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Two ROM reads in parallel: V[run_val] and C[run_len − 1].</li>
+      <li>The table set is chosen by PRED_EN (and the step, once step-3 tables exist).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Dual-port ROMs</b> to look up two pairs per cycle when RLE goes wider.<div class="tags"><span class="tag g">×2 pairs/cycle</span><span class="tag c">dual-port memory</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="topic" id="c9">
+  <div class="t-head"><span class="chip">C9</span><h2>enc_pack · E4–E5</h2><label class="learned"><input type="checkbox" id="lc9" data-topic="c9">learned</label></div>
+  <p class="one">Writes the header, then glues variable-length code words into 32-bit output words.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A <b>bit accumulator</b> with a fill count: new bits are shifted in at position <code>count</code>.</li>
+      <li>The shifter is a <b>barrel shifter</b>: log<sub>2</sub>(width) mux levels, often the slowest part.</li>
+      <li>When ≥ 32 bits are present, the top word goes out and the rest moves up.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>{codeV, codeC} is at most 30 bits; a 64-bit accumulator always has room.</li>
+      <li>Pads the last byte, sets TKEEP/TLAST, counts ENC_OUT_BYTES, raises ENC_EXPANDED past W×H + 8 bytes.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Split concatenate and shift</b> into two pipeline stages (already planned as E4 and E5).<div class="tags"><span class="tag g">shorter path</span><span class="tag c">+1 cycle latency</span></div></div>
+      <div class="lever"><b>128-bit accumulator</b> for 2+ pairs per cycle.<div class="tags"><span class="tag g">wider throughput</span><span class="tag c">bigger shifter</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/enc_pack.svg" alt="Header mux and bit packer" loading="lazy"></div><figcaption>Header mux, concatenation and the 64-bit accumulator.</figcaption></figure></div>
+</article>
+
+<article class="topic" id="c10">
+  <div class="t-head"><span class="chip">C10 · C12</span><h2>sync_fifo (encoder out, decoder in)</h2><label class="learned"><input type="checkbox" id="lc10" data-topic="c10">learned</label></div>
+  <p class="one">The same FIFO module used twice. Theory in <a href="#p5">P5</a>.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Write it once, parameterized by width and depth, and test it alone with random push/pop.</li>
+      <li>Typical assertions: never push when full, never pop when empty, count stays in range.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>C10: packer → m_enc_axis. C12: s_dec_axis → bit reader.</li>
+      <li>64 × 32 each by default.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Pick the depth from data:</b> run the 210 images with random TREADY and record the highest fill level; size to that plus margin.<div class="tags"><span class="tag g">no wasted area, no stalls</span><span class="tag c">a simulation sweep</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="topic" id="c11">
+  <div class="t-head"><span class="chip">C11</span><h2>enc_ctrl</h2><label class="learned"><input type="checkbox" id="lc11" data-topic="c11">learned</label></div>
+  <p class="one">The encoder’s state machine: header, stream, flush, done or error.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li><b>Moore</b> outputs depend only on the state; <b>Mealy</b> outputs also on inputs (faster reaction, longer paths).</li>
+      <li>State encoding: binary (few flops) or one-hot (one flop per state, faster decode).</li>
+      <li>Always have a default transition so an illegal state returns to IDLE.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>IDLE → HEADER → STREAM → FLUSH → DONE, with ERROR from any active state.</li>
+      <li>Samples MODE and SIZE at START; drives BUSY, DONE, ERR and the error code.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Continuous mode:</b> go from FLUSH straight to HEADER of the next frame using shadow config (<a href="#c2">C2</a>).<div class="tags"><span class="tag g">no idle cycles between frames</span><span class="tag c">open issue 4</span></div></div>
+      <div class="lever"><b>One-hot encoding</b> if the FSM appears in the critical path.<div class="tags"><span class="tag g">faster decode</span><span class="tag c">a few more flops</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/enc_fsm.svg" alt="Encoder control state machine" loading="lazy"></div><figcaption>Encoder control FSM.</figcaption></figure></div>
+</article>
+
+<article class="topic" id="c13">
+  <div class="t-head"><span class="chip">C13</span><h2>dec_bitread · D0</h2><label class="learned"><input type="checkbox" id="lc13" data-topic="c13">learned</label></div>
+  <p class="one">Keeps the next bits of the stream lined up at the top of a window and reads the header.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>The mirror image of the packer: a window register plus a count of valid bits.</li>
+      <li>Refill from the FIFO when fewer than 32 bits remain; shift left by each decoded length.</li>
+      <li>The header is parsed first and checked (magic, version, reserved bits).</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>64-bit window, so the decoder always sees at least 32 valid bits (≥ one 15-bit code).</li>
+      <li>Header errors: DEC_BAD_MAGIC (8), DEC_BAD_VERSION (9), DEC_BAD_MODE (10).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Wider window (96 bits)</b> to guarantee two complete code words (30 bits) per cycle for <a href="#c14">C14</a>’s two-at-once decoding.<div class="tags"><span class="tag g">enables 2 codes/cycle</span><span class="tag c">wider shifter</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/dec_bitread.svg" alt="Bit window and header parser" loading="lazy"></div><figcaption>Bit window, refill and header parser.</figcaption></figure></div>
+</article>
+
+<article class="topic" id="c14">
+  <div class="t-head"><span class="chip">C14</span><h2>dec_huff · D1</h2><label class="learned"><input type="checkbox" id="lc14" data-topic="c14">learned</label></div>
+  <p class="one">Finds one code word per cycle. Critical path 2, and the decoder’s throughput limit.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Decoding is harder than encoding: you do not know a code’s length until you have found it.</li>
+      <li><b>Canonical trick:</b> for each length l, the codes are a range starting at first[l]. Compare the top l bits against each range in parallel; the shortest match wins.</li>
+      <li>Symbol index = base[l] + (code − first[l]) into a sorted symbol list.</li>
+      <li>Alternative: a lookup table indexed by the top k bits that resolves all codes of length ≤ k in one read.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>15 comparators + priority encoder + symbol lookup + window shift in one cycle.</li>
+      <li>V and C codes alternate, so a run costs 2 cycles: noise (every pixel a run) decodes at 0.5 px/cycle, 20.7 ms per frame.</li>
+      <li>No match within 15 bits → DEC_BAD_CODE (11).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Decode V and C in the same cycle</b> with two decoders in a chain (the second sees the window shifted by the first length).<div class="tags"><span class="tag g">worst case 20.7 → 10.4 ms</span><span class="tag c">about 2× path length</span></div></div>
+      <div class="lever"><b>Pair lookup table:</b> a table indexed by the top ~10 bits that returns both symbols when both codes are short (the common case), falling back to two cycles otherwise.<div class="tags"><span class="tag g">most runs in 1 cycle</span><span class="tag c">table area, two paths</span></div></div>
+      <div class="lever"><b>Pipeline the length detect</b> from the symbol lookup: only the length is needed to shift for the next code.<div class="tags"><span class="tag g">shorter loop</span><span class="tag c">careful design</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/dec_huff.svg" alt="Canonical Huffman decoder" loading="lazy"></div><figcaption>Parallel range compare, priority encoder, index into the symbol list.</figcaption></figure></div>
+  <details class="quiz"><summary>Check yourself <span>· Why is the length → shift → next length path a loop that cannot be pipelined?</span></summary><p>The next code word starts where the current one ends, so you cannot begin decoding it until you know the current length. Like the encoder’s predictor, it is a one-cycle feedback loop.</p></details>
+</article>
+
+<article class="topic" id="c15">
+  <div class="t-head"><span class="chip">C15</span><h2>dec_runexp · D2</h2><label class="learned"><input type="checkbox" id="lc15" data-topic="c15">learned</label></div>
+  <p class="one">Turns each (value, length) pair back into one symbol per cycle.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Load the value and a down-counter; output the value until the counter reaches zero.</li>
+      <li>While it outputs a long run, the Huffman decoder upstream is free (it can stall or run ahead into a FIFO).</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Counts pixels against W × H: DEC_RUN_OVERFLOW (12) if runs go past the end.</li>
+      <li>Detects an early TLAST: DEC_TRUNCATED (13).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Emit up to 4 symbols per cycle</b> inside a run. A run of the same value is easy to repeat; this lets smooth images decode faster than 1 px/cycle.<div class="tags"><span class="tag g">&gt; 1 px/cycle on smooth images</span><span class="tag c">4-wide D3 and D4</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="topic" id="c16">
+  <div class="t-head"><span class="chip">C16</span><h2>dec_invpq · D3</h2><label class="learned"><input type="checkbox" id="lc16" data-topic="c16">learned</label></div>
+  <p class="one">Rebuilds pixels: x̂ = clip(p + q·s), with p the previous rebuilt pixel.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>The decoder must do <b>exactly</b> what the encoder’s loop did, bit for bit, or errors grow along the row.</li>
+      <li>Sharing one function between encoder and decoder RTL is the simplest guarantee.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Uses <code>reconstruct()</code> from <code>quadpix_pkg</code>, the same as E1.</li>
+      <li>p = 0 at each row start or with the predictor off.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>4 pixels per cycle within a run:</b> with q constant, the pixels are p + q·s, p + 2q·s, … clipped. Because the sequence moves one way, clipping the straight line gives the same result as clipping step by step, so all 4 can be computed at once.<div class="tags"><span class="tag g">×4 inside runs</span><span class="tag c">4 adders + clips</span></div></div>
+    </div></div>
+  </div>
+  <details class="quiz"><summary>Check yourself <span>· In lossless mode with the predictor on, what does a run of symbol 0 decode to?</span></summary><p>q = 0, so every pixel equals the one before it: a stretch of identical pixels. That is why flat areas compress so well.</p></details>
+</article>
+
+<article class="topic" id="c17">
+  <div class="t-head"><span class="chip">C17</span><h2>dec_pack · D4</h2><label class="learned"><input type="checkbox" id="lc17" data-topic="c17">learned</label></div>
+  <p class="one">Collects 4 pixels into each 32-bit output beat.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>The reverse gearbox of <a href="#c5">C5</a>: a 32-bit register filled one byte lane at a time.</li>
+      <li>Marks TUSER on the first beat and TLAST (plus TKEEP if partial) on the last.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Pixels packed continuously across rows, so the width need not be a multiple of 4 (open issue 9: TKEEP on pixel ports).</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Accept up to 4 pixels per cycle</b> from a widened D3, filling the output port completely.<div class="tags"><span class="tag g">port at 100%</span><span class="tag c">lane-alignment logic</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="topic" id="c18">
+  <div class="t-head"><span class="chip">C18</span><h2>dec_ctrl</h2><label class="learned"><input type="checkbox" id="lc18" data-topic="c18">learned</label></div>
+  <p class="one">The decoder’s state machine: header, decode, done or error.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Same FSM rules as <a href="#c11">C11</a>. The decoder must never hang on bad input: every wait needs an exit.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Reads size and mode from the header into DEC_SIZE / DEC_MODE: software sets nothing.</li>
+      <li>Stops on any of the 6 decoder errors and raises DEC_ERR.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Start the next stream’s header</b> as soon as the last pixel is decoded, while D3/D4 drain.<div class="tags"><span class="tag g">a few cycles per frame</span><span class="tag c">continuous mode</span></div></div>
+    </div></div>
+  </div>
+  <div class="figs"><figure><div class="plate"><img src="figs/dec_fsm.svg" alt="Decoder control state machine" loading="lazy"></div><figcaption>Decoder control FSM.</figcaption></figure></div>
+</article>
+
+<article class="topic" id="c19">
+  <div class="t-head"><span class="chip">C19</span><h2>quadpix_pkg</h2><label class="learned"><input type="checkbox" id="lc19" data-topic="c19">learned</label></div>
+  <p class="one">The shared SystemVerilog package: every number and function that more than one block needs.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>A <code>package</code> holds parameters, <code>typedef enum</code>s and <code>function automatic</code>s; modules <code>import</code> it.</li>
+      <li>One source of truth: change a register offset once, and RTL and tests follow.</li>
+      <li>Older tools (Quartus 17, some synthesis flows) handle packages poorly: <b>sv2v</b> flattens them into plain Verilog.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>PIXEL_W, AXIS_W, MAX_CODE_W, RUN_MAX, FIFO_DEPTH; header constants (<code>'Q','P'</code>, v2); REG_* offsets; step and error enums.</li>
+      <li><code>quantize()</code> and <code>reconstruct()</code>, verified against Python on 12,288 cases.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster</h3><div class="levers">
+      <div class="lever"><b>Add a <code>PIX_PER_CLK</code> parameter</b> now, even if it stays 1, so widening later is a parameter change and not a rewrite.<div class="tags"><span class="tag g">future-proof</span><span class="tag c">discipline in every block</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="topic" id="c20">
+  <div class="t-head"><span class="chip">C20</span><h2>Huffman ROMs</h2><label class="learned"><input type="checkbox" id="lc20" data-topic="c20">learned</label></div>
+  <p class="one">The fixed code tables, trained on half the test images. Access rules in <a href="#p6">P6</a>.</p>
+  <div class="cols">
+    <div class="block b-basic"><h3>The basics</h3><ul>
+      <li>Fixed tables are trained once on typical data; per-image tables fit each image but must be sent along.</li>
+      <li>Train on one half of the data and test on the other half, or the numbers are too optimistic.</li>
+    </ul></div>
+    <div class="block b-proj"><h3>In QuadPix</h3><ul>
+      <li>Trained on images 1–15 of each category; exported as <code>rom_*.hex</code>.</li>
+      <li>Lossless: ×2.46 with fixed tables vs ×2.78 with a table per image (about 12% less ratio).</li>
+      <li>Step-3 tables not trained yet.</li>
+    </ul></div>
+    <div class="block b-fast"><h3>Make it faster (and smaller)</h3><div class="levers">
+      <div class="lever"><b>A small set of tables per image type</b> (photo, medical, synthetic), chosen by software with a mode bit.<div class="tags"><span class="tag g">closer to ×2.78</span><span class="tag c">more ROM, a selector</span></div></div>
+      <div class="lever"><b>Loadable tables</b> in RAM, written before each frame.<div class="tags"><span class="tag g">best ratio</span><span class="tag c">RAM, histogram pass, header field</span></div></div>
+    </div></div>
+  </div>
+</article>
+
+<footer>QuadPix study guide · project 11093 · built from the architecture spec (QuadPix-ARCH-001 v0.2) and the microarchitecture plan. Figures are the spec’s own.</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('input[data-topic]'));
+  var KEY = 'quadpix-study-learned';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  function render() {
+    var n = 0;
+    boxes.forEach(function (b) {
+      var a = document.querySelector('nav.index a[href="#' + b.dataset.topic + '"]');
+      if (a) a.classList.toggle('done', b.checked);
+      if (b.checked) n++;
+    });
+    document.getElementById('prog').textContent = n + ' of ' + boxes.length + ' learned';
+    document.getElementById('sumprog').textContent = n + '/' + boxes.length;
+    document.getElementById('progbar').style.width = (100 * n / boxes.length) + '%';
+  }
+  boxes.forEach(function (b) {
+    b.checked = !!saved[b.dataset.topic];
+    b.addEventListener('change', function () {
+      saved[b.dataset.topic] = b.checked;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+      render();
+    });
+  });
+  render();
+
+  // highlight the topic in view
+  var links = {};
+  document.querySelectorAll('nav.index a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting && links[en.target.id]) {
+          Object.keys(links).forEach(function (k) { links[k].classList.remove('on'); });
+          links[en.target.id].classList.add('on');
+        }
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    document.querySelectorAll('article.topic, #primer, #speedmap').forEach(function (s) { io.observe(s); });
+  }
+  // on phones, close the index after choosing a topic
+  document.querySelectorAll('nav.index a').forEach(function (a) {
+    a.addEventListener('click', function () { if (window.matchMedia('(max-width: 900px)').matches) document.getElementById('navd').open = false; });
+  });
+  if (window.matchMedia('(max-width: 900px)').matches) document.getElementById('navd').open = false;
+})();
+</script>

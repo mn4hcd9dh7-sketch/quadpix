@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CDC video lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<header class="top band"><div class="in">
+  <nav id="nav" aria-label="Lessons"></nav>
+  <h1>Clock domain crossing: solutions and trade-offs</h1>
+  <p class="lede">Why metastability happens, and how two-flop synchronizers, toggle synchronizers, Gray code, handshakes and asynchronous FIFOs cross it safely, with what each one costs. Press play; switch on Voice to have it narrated.</p>
+</div></header>
+<main class="band"><div class="in">
+  <div id="player"></div>
+  <section class="below">
+    <aside class="chap"><h2>Chapters</h2><ol id="chapters"></ol></aside>
+    <article class="notes">
+      <h2>Notes to keep</h2>
+      <p>A crossing is any path launched by one clock and captured by an asynchronous (or unrelated) clock. Static timing cannot close it, so correctness has to come from structure.</p>
+      <h3>Methods compared</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Method</th><th>Use for</th><th>Latency</th><th>Throughput</th><th>Cost</th><th>Watch out</th></tr></thead>
+        <tbody>
+          <tr><td>2-flop synchronizer</td><td>1-bit level, slow-changing</td><td>2–3 dest clocks</td><td>Level must hold ≥ about 1.5 dest periods</td><td>2 flops</td><td>Never on a bus bit by bit; register the source first</td></tr>
+          <tr><td>Pulse stretch</td><td>Event, known clock ratio</td><td>2–3 dest clocks</td><td>Low</td><td>Counter or flops</td><td>Breaks if clocks change</td></tr>
+          <tr><td>Toggle synchronizer</td><td>Single-cycle events</td><td>3 dest clocks</td><td>Events spaced by a few dest clocks</td><td>4 flops + XOR</td><td>Events too close merge and are lost</td></tr>
+          <tr><td>Gray-coded counter</td><td>Counters that step by ±1 (FIFO pointers)</td><td>2–3 dest clocks</td><td>Full rate</td><td>Encode/decode</td><td>Only valid if one bit changes per step; constrain skew</td></tr>
+          <tr><td>Handshake (req/ack, MCP)</td><td>Arbitrary words, occasional</td><td>~2 dest + 2 src clocks per word</td><td>One word per round trip</td><td>Small FSMs + 2 syncs</td><td>Data must be held until ack</td></tr>
+          <tr><td>Asynchronous FIFO</td><td>Streams</td><td>A few clocks</td><td>One word per clock both sides</td><td>Dual-port RAM + Gray pointers</td><td>Depth for worst burst; pessimistic flags</td></tr>
+        </tbody></table></div>
+      <h3>Metastability</h3>
+      <p>MTBF = e<sup>t<sub>r</sub>/τ</sup> / (T<sub>0</sub> · f<sub>clk</sub> · f<sub>data</sub>). t<sub>r</sub> is the time allowed to resolve (about one destination period minus setup and clock-to-Q), τ and T<sub>0</sub> are flip-flop constants. Each extra τ of waiting multiplies MTBF by e, so one more flop stage raises it by orders of magnitude.</p>
+      <h3>Async FIFO in four rules</h3>
+      <ul>
+        <li>Pointers have one extra MSB (N+1 bits for 2<sup>N</sup> entries); keep binary for addressing, Gray for crossing.</li>
+        <li><b>Empty</b> (read domain): read Gray pointer == synchronized write Gray pointer.</li>
+        <li><b>Full</b> (write domain): write Gray pointer == synchronized read Gray pointer with its two MSBs inverted.</li>
+        <li>Flags are pessimistic (assert on time, release late), so the FIFO never overflows or underflows. Depth ≥ worst burst minus what the reader drains during it, plus a few entries for synchronizer delay.</li>
+      </ul>
+      <h3>Building blocks (SystemVerilog)</h3>
+<pre><code>// 2-flop synchronizer; keep both flops adjacent (ASYNC_REG / dont_touch)
+module sync2 (input logic clk, rst_n, d, output logic q);
+  (* ASYNC_REG = "TRUE" *) logic s1, s2;
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) {s2, s1} &lt;= '0; else {s2, s1} &lt;= {s1, d};
+  assign q = s2;
+endmodule
+
+// Reset synchronizer: assert asynchronously, release synchronously
+module rst_sync (input logic clk, arst_n, output logic rst_n);
+  (* ASYNC_REG = "TRUE" *) logic r1, r2;
+  always_ff @(posedge clk or negedge arst_n)
+    if (!arst_n) {r2, r1} &lt;= '0; else {r2, r1} &lt;= {r1, 1'b1};
+  assign rst_n = r2;
+endmodule
+
+// Toggle (pulse) synchronizer: one src pulse -&gt; one dst pulse
+module pulse_sync (input logic clk_s, clk_d, rst_n, p_s, output logic p_d);
+  logic t, q;  logic d1;
+  always_ff @(posedge clk_s or negedge rst_n) if (!rst_n) t &lt;= 0; else t &lt;= t ^ p_s;
+  sync2 u (.clk(clk_d), .rst_n, .d(t), .q);
+  always_ff @(posedge clk_d or negedge rst_n) if (!rst_n) d1 &lt;= 0; else d1 &lt;= q;
+  assign p_d = q ^ d1;
+endmodule
+
+// Gray conversion for FIFO pointers
+function automatic logic [4:0] bin2gray(input logic [4:0] b); return b ^ (b &gt;&gt; 1); endfunction
+function automatic logic [4:0] gray2bin(input logic [4:0] g);
+  for (int i = 4; i &gt;= 0; i--) gray2bin[i] = ^(g &gt;&gt; i);
+endfunction</code></pre>
+      <h3>Tell the tools</h3>
+      <ul>
+        <li>Group asynchronous clocks (<code>set_clock_groups -asynchronous</code>) or cut single-bit synchronizer inputs with false paths.</li>
+        <li>For Gray pointers and handshake data, use <code>set_max_delay -datapath_only</code> (about one destination period) so bit-to-bit skew stays bounded instead of cutting the path.</li>
+        <li>Run a structural CDC check (for example Questa CDC or Spyglass CDC) for missing synchronizers, reconvergence and glitchy sources.</li>
+      </ul>
+      <h3>For QuadPix</h3>
+      <p>If the APB clock and the stream clock are different, every control register that the datapath reads is a crossing. The usual answers: hold configuration static while a frame runs and move it across with a handshake at frame start, send start/done events through toggle synchronizers, and put an async FIFO on a stream if it must change clock.</p>
+    </article>
+  </section>
+</div></main>
+<script src="player.js"></script>
+<script>
+{
+const {T, box, arr, path, dot, qpt, on, fadeAt, wave, lerp, ease, clamp, ramp} = G;
+const zones = (yA, hA, split, op = 1, la = "clk A", lb = "clk B") =>
+  `<g opacity="${op}"><rect x="40" y="${yA}" width="${split - 50}" height="${hA}" rx="16" class="zone-co"/><rect x="${split + 10}" y="${yA}" width="${1550 - split}" height="${hA}" rx="16" class="zone-red"/></g>` +
+  T(70, yA + 40, la, {s: 24, w: 700, c: "tco", op}) + T(1530, yA + 40, lb, {s: 24, w: 700, c: "tred", a: "end", op});
+const g = (o, op) => op <= 0 ? "" : `<g opacity="${op}">${o}</g>`;
+const bits = (x, y, str, hl, sz = 30) => str.split("").map((b, i) => T(x + i * sz * .72, y, b, {s: sz, c: "mono " + (hl && hl[i] ? "tred" : ""), w: hl && hl[i] ? 700 : 400})).join("");
+const gray = n => n ^ (n >> 1), b4 = n => n.toString(2).padStart(4, "0");
+
+const scenes = [
+{title: "What a crossing is", caps: [
+  "A clock domain crossing happens whenever a signal launched by one clock is captured by a flip-flop running on another, unrelated clock.",
+  "Because the two clocks drift against each other, sooner or later the data will change right at the moment the receiving flip-flop samples it.",
+  "No timing constraint fixes that. Static timing analysis needs a fixed phase relationship between the clocks, and here there is none.",
+  "The cure is structure: synchronizers, handshakes and asynchronous FIFOs. This lesson walks through each one and what it costs."],
+ draw: s => {
+  let o = zones(60, 440, 800);
+  o += T(70, 135, "100 MHz", {s: 22, c: "mut"}) + T(1530, 135, "73 MHz", {s: 22, c: "mut", a: "end"});
+  o += box(300, 200, 200, 160, "FF", {s: 36}) + box(1100, 200, 200, 160, "FF", {s: 36});
+  o += arr(502, 280, 1096, 280, {c: "ink", w: 4}) + dot(800, 280, 12, "tok");
+  o += T(400, 400, "launch", {s: 22, a: "middle", c: "mut"}) + T(1200, 400, "capture", {s: 22, a: "middle", c: "mut"});
+  o += T(800, 455, "no fixed phase: timing analysis cannot check this path", {s: 26, a: "middle", w: 700, c: "tred", op: on(s, 2)});
+  const ph = .3 + (s.t * .06) % 1.37, per = 1.37, tr = [3.05, 7.05, 10.05];
+  const rows = [{n: "clk A", k: "clk"}, {n: "data", k: "ev", v0: 0, ev: [[3.05, 1], [7.05, 0], [10.05, 1]]}, {n: "clk B", k: "clk", per, ph}];
+  let w = wave({x: 300, y: 590, cw: 100, n: 12, rows, rh: 72, upto: s.c === 0 ? lerp(2, 12, s.cp) : 12});
+  if (s.c >= 1) for (let e = ph; e < 12; e += per) if (tr.some(t => Math.abs(t - e) < .16)) w += dot(300 + e * 100, 590 + 2 * 72 + 20, 14, "tok") + T(300 + e * 100, 590 + 3 * 72 + 22, "sampled mid-change", {s: 19, a: "middle", w: 700, c: "tred"});
+  o += g(w, 1 - on(s, 3));
+  const c = on(s, 3);
+  if (c > 0) ["synchronizers", "handshakes", "async FIFOs"].forEach((l, i) => o += box(200 + i * 420, 640, 360, 110, l, {c: "bx-co", tc: "on-co", s: 32, op: c}));
+  return o;
+}},
+{title: "Metastability", caps: [
+  "Every flip-flop needs its input stable for a short window around the clock edge: the setup time before it and the hold time after it.",
+  "If the input changes inside that window, the flip-flop can go metastable. Its output hangs between 0 and 1, like a ball balanced on top of a hill.",
+  "It will fall to one side, but how long that takes is random. The chance of still being undecided falls exponentially with the time you wait.",
+  "That gives the MTBF equation: e to the power of the resolution time over tau, divided by the window constant T zero, the clock rate and the data rate.",
+  "So every extra tau of waiting multiplies the MTBF by e. Waiting one more clock period multiplies it by a huge factor. That is the whole idea behind a synchronizer."],
+ draw: s => {
+  let o = wave({x: 180, y: 140, cw: 180, n: 3, rows: [{n: "clk", k: "clk", ph: .5}, {n: "D", k: "ev", v0: 0, ev: [[1.44, 1]]}], rh: 80, upto: 3,
+    spans: [{c0: 1.36, c1: 1.62, col: "yel", label: "setup + hold window"}]});
+  const hill = "M120,800 Q430,420 740,800";
+  o += `<path d="${hill}" class="ln" stroke-width="4"/>` + T(150, 840, "0", {s: 34, w: 700, c: "mono"}) + T(710, 840, "1", {s: 34, w: 700, c: "mono"});
+  let bt = .5; if (s.c >= 2) bt = .5 + .3 * ease(s.c > 2 ? 1 : ramp(s.cp, .1, .8));
+  const [bx, by] = qpt(120, 800, 430, 420, 740, 800, bt), wob = s.c === 1 ? 5 * Math.sin(s.t * 7) : 0;
+  o += dot(bx + wob, by - 26, 26, "tok", on(s, 1));
+  o += T(430, 540, "metastable", {s: 24, a: "middle", w: 700, c: "tred", op: fadeAt(s, 1, 2)});
+  const x0 = 880, x1 = 1500, yT = 170, yB = 470, ym = 320;
+  o += `<line x1="${x0}" y1="${yT - 20}" x2="${x0}" y2="${yB + 10}" class="ln-mut"/><line x1="${x0 + 420}" y1="${yT - 20}" x2="${x0 + 420}" y2="${yB + 10}" class="ln-mut" stroke-dasharray="8 8"/>`;
+  o += T(x0 - 14, yT + 8, "1", {s: 26, a: "end", c: "mono"}) + T(x0 - 14, yB + 8, "0", {s: 26, a: "end", c: "mono"}) + T(x0, yB + 46, "clock edge", {s: 20, a: "middle", c: "mut"}) + T(x0 + 420, yB + 46, "next edge: sample", {s: 20, a: "middle", c: "mut"});
+  if (s.c >= 2) {
+    const reach = s.c > 2 ? 1 : ease(s.cp);
+    [.4, -1, 2.5, -.7, 1.8, -4, 6, -9].forEach((off, i) => {
+      let d = ""; for (let k = 0; k <= 50; k++) { const x = x0 + k / 50 * 620 * reach; const v = clamp(ym - off * Math.exp((x - x0) / 55), yT, yB); d += (k ? " L" : "M") + x.toFixed(1) + "," + v.toFixed(1); }
+      o += `<path d="${d}" class="w ${off > 0 ? "w-co" : "w-red"}" stroke-width="2.5"/>`;
+    });
+  }
+  const f = on(s, 3);
+  if (f > 0) o += `<g opacity="${f}"><text x="880" y="676" font-size="40" class="disp" font-weight="600">MTBF =</text>
+    <text x="1215" y="648" font-size="44" text-anchor="middle" class="disp">e<tspan font-size="26" dy="-20">t</tspan><tspan font-size="18" dy="6">r</tspan><tspan font-size="26" dy="-6"> / τ</tspan></text>
+    <line x1="1040" y1="664" x2="1400" y2="664" class="ln" stroke-width="3"/>
+    <text x="1220" y="712" font-size="34" text-anchor="middle" class="disp">T<tspan font-size="22" dy="8">0</tspan><tspan dy="-8"> · f</tspan><tspan font-size="22" dy="8">clk</tspan><tspan dy="-8"> · f</tspan><tspan font-size="22" dy="8">data</tspan></text></g>`;
+  o += T(880, 800, "each extra τ of waiting: MTBF × e", {s: 26, w: 600, c: "tco", op: on(s, 4)});
+  return o;
+}},
+{title: "Two-flop synchronizer", caps: [
+  "The two-flop synchronizer. The first flip-flop may go metastable, and it gets a full clock period to settle before the second one samples it.",
+  "The second flip-flop's output is clean, with an MTBF of many years for typical clocks and flip-flops.",
+  "The price is latency, two to three destination cycles, and uncertainty: depending on how the first flop resolves, the new value arrives one cycle earlier or later.",
+  "The rules: register the signal in the source domain first, so no combinational glitch crosses. Keep the two flops next to each other with nothing in between. Use three flops for very fast clocks."],
+ draw: s => {
+  let o = zones(60, 300, 540);
+  o += box(150, 150, 180, 130, "FF", {s: 30}) + box(650, 150, 180, 130, "sync 1", {s: 28, c: "bx-pale"}) + box(920, 150, 180, 130, "sync 2", {s: 28, c: "bx-pale"}) + box(1250, 150, 220, 130, "clk B logic", {s: 26});
+  o += arr(332, 215, 646, 215, {w: 4}) + arr(832, 215, 916, 215, {w: 4}) + arr(1102, 215, 1246, 215, {w: 4});
+  o += T(490, 200, "d_in", {s: 22, a: "middle", w: 600, c: "mono"}) + T(874, 310, "adjacent, nothing between", {s: 20, a: "middle", w: 700, c: "tco", op: on(s, 3)});
+  const gh = s.c >= 2;
+  const rows = [{n: "clk B", k: "clk"}, {n: "d_in", k: "ev", v0: 0, ev: [[1.93, 1]]},
+    {n: "q1", k: "ev", v0: 0, ev: [[2.03, .5], [2.55, 1]], ghost: gh ? [[2.03, .5], [2.62, 0], [3.03, 1]] : null},
+    {n: "q2", k: "ev", v0: 0, ev: [[3.03, 1]], ghost: gh ? [[4.03, 1]] : null}];
+  const up = [lerp(0, 3.6, s.cp), lerp(3.6, 7, s.cp), 7, 7][s.c];
+  o += wave({x: 330, y: 420, cw: 150, n: 7, rows, rh: 72, upto: up, spans: s.c >= 1 && s.c < 3 ? [{c0: 2, c1: 3, col: "yel", label: "one period to settle", r0: 2, r1: 3}] : []});
+  if (up > 2.2) o += T(330 + 2.28 * 150, 586, "metastable", {s: 18, a: "middle", w: 700, c: "tred"});
+  if (gh) o += T(330 + 4.1 * 150, 742, "or one cycle later (dashed)", {s: 20, w: 700, c: "tred"});
+  const r = on(s, 3);
+  if (r > 0) ["register in source domain", "two flops, adjacent", "three flops if clocks are fast"].forEach((l, i) => o += box(100 + i * 480, 770, 440, 76, l, {c: "bx-co", tc: "on-co", s: 24, op: r}));
+  return o;
+}},
+{title: "Pulses: stretch or toggle", caps: [
+  "A two-flop synchronizer passes levels. A one-cycle pulse from a fast domain can fall between two slow clock edges and simply vanish.",
+  "Fix one: stretch the pulse so it lasts longer than a destination period plus margin. A common rule is at least one and a half destination cycles. Simple, but it depends on knowing the clock ratio.",
+  "Fix two: the toggle synchronizer. Each pulse flips a toggle flip-flop. That level crosses through a two-flop synchronizer, and an XOR of the last two samples recreates exactly one pulse per toggle.",
+  "Its limit: pulses must be spaced a few destination cycles apart, so each toggle crosses before the next one. Otherwise two toggles cancel and a pulse is lost."],
+ draw: s => {
+  const st = s.c === 1;
+  const rows = [{n: "clk A", k: "clk", per: .5}, {n: "pulse", k: "ev", v0: 0, ev: [[4.52, 1], [5.02, 0]], ghost: st ? [[4.52, 1], [6.02, 0]] : null}, {n: "clk B", k: "clk", per: 1.4, ph: .3}, {n: "sync out", k: "ev", v0: 0, ev: [], ghost: st ? [[5.93, 1], [7.33, 0]] : null}];
+  let o = wave({x: 330, y: 140, cw: 95, n: 12, rows, rh: 66, upto: s.c === 0 ? lerp(0, 12, s.cp) : 12, marks: [{c: 4.5, label: "edge just before", a: "end"}, {c: 5.9, label: "edge just after", a: "start"}]});
+  if (st) o += T(330 + 6.1 * 95, 225, "stretched (dashed) is caught", {s: 20, w: 700, c: "tred"});
+  const c = on(s, 2);
+  if (c > 0) {
+    o += zones(500, 300, 410, c);
+    o += box(120, 590, 230, 120, "toggle FF\nt ^= pulse", {s: 24, op: c}) + box(480, 590, 240, 120, "2-flop sync", {s: 26, c: "bx-pale", op: c}) + box(860, 590, 200, 120, "delay FF", {s: 26, op: c}) + box(1160, 590, 140, 120, "XOR", {s: 28, c: "bx-co", tc: "on-co", op: c});
+    o += arr(352, 650, 476, 650, {op: c, w: 4}) + arr(722, 630, 856, 630, {op: c, w: 4}) + arr(1062, 630, 1156, 630, {op: c, w: 4});
+    o += `<polyline points="790,630 790,690 1156,690" class="ln" opacity="${c}"/>` + dot(790, 630, 6, "tokc", c) + arr(1140, 690, 1156, 690, {op: c, w: 4});
+    o += arr(1302, 650, 1440, 650, {c: "co", op: c, w: 4}) + T(1450, 658, "pulse", {s: 24, w: 700, c: "tco", op: c});
+    if (s.c === 2) { const k = ease(s.cp), P = [[160, 650], [352, 650], [480, 650], [722, 630], [856, 630], [1062, 630], [1160, 630], [1440, 650]]; const f = k * (P.length - 1), i = Math.min(P.length - 2, Math.floor(f)), u = f - i; o += dot(lerp(P[i][0], P[i + 1][0], u), lerp(P[i][1], P[i + 1][1], u), 13); }
+  }
+  o += T(800, 850, "pulses closer than a few clk B cycles merge, and one is lost", {s: 26, a: "middle", w: 700, c: "tred", op: on(s, 3)});
+  return o;
+}},
+{title: "Buses: why bits disagree", caps: [
+  "Now a bus. Why not put a two-flop synchronizer on each bit?",
+  "Because each bit resolves on its own. When a counter goes from 7 to 8, all four bits change. If some bits arrive a cycle before the others, the receiver can see a value that was never sent, like 13 or 15.",
+  "If only one bit changes per step, the worst case is seeing the old value or the new value one cycle late, never garbage. That is what Gray code guarantees.",
+  "Gray code works for counters that step by one, such as FIFO pointers. For arbitrary data words we need a different method."],
+ draw: s => {
+  let o = box(100, 150, 600, 110, s.c >= 1 ? "0111 → 1000   (7 → 8)" : "0111   (7)", {s: 34, tc: "mono"});
+  const early = [1, 0, 1, 0];
+  [3, 2, 1, 0].forEach((b, i) => {
+    const y = 330 + i * 78, c = s.c >= 1 ? (early[i] ? "co" : "red") : "ink";
+    o += `<line x1="150" y1="${y}" x2="640" y2="${y}" class="ln${c === "ink" ? "" : "-" + c}"/>` + T(130, y + 8, "b" + b, {s: 22, a: "end", c: "mono", w: 600});
+    o += box(330, y - 26, 140, 52, "2FF", {s: 20, c: "bx-pale"});
+    if (s.c >= 1) o += T(650, y + 8, early[i] ? "1 cycle" : "2 cycles", {s: 19, c: early[i] ? "tco" : "tred", w: 600});
+  });
+  let rv = "0111 = 7", bad = false;
+  if (s.c === 1) { if (s.cp > .65) rv = "1000 = 8"; else if (s.cp > .3) { rv = "1101 = 13 ?!"; bad = true; } }
+  if (s.c > 1) rv = "1000 = 8";
+  o += box(100, 660, 600, 120, "receiver sees " + rv, {s: 32, tc: "mono " + (bad ? "tred" : ""), c: bad ? "bx-red" : "bx"});
+  const t = on(s, 2);
+  if (t > 0) {
+    o += T(860, 175, "n", {s: 22, c: "mut", w: 600, op: t}) + T(960, 175, "binary", {s: 22, c: "mut", w: 600, op: t}) + T(1240, 175, "Gray", {s: 22, c: "mut", w: 600, op: t});
+    for (let n = 0; n <= 8; n++) {
+      const y = 230 + n * 62, prevB = n ? b4(n - 1) : b4(0), prevG = n ? b4(gray(n - 1)) : b4(0), B = b4(n), Gs = b4(gray(n));
+      const hlB = n === 8 ? B.split("").map((c, i) => c !== prevB[i]) : null, hlG = n === 8 ? Gs.split("").map((c, i) => c !== prevG[i]) : null;
+      if (n === 8 || n === 7) o += `<rect x="845" y="${y - 40}" width="690" height="56" rx="8" class="zone-red" opacity="${t}"/>`;
+      o += g(T(860, y, String(n), {s: 28, c: "mono"}) + bits(960, y, B, hlB) + bits(1240, y, Gs, hlG), t);
+    }
+    o += T(1540, 726, "4 bits change vs 1", {s: 20, a: "end", w: 700, c: "tred", op: t});
+  }
+  o += T(860, 830, "Gray: only for counters that step by one", {s: 24, w: 600, c: "tco", op: on(s, 3)});
+  return o;
+}},
+{title: "Handshake for any word", caps: [
+  "For arbitrary data, do not synchronize the data itself. Synchronize one control signal, and keep the data still.",
+  "The source puts the word on the bus and raises a request. The data bus goes straight across, with no synchronizer.",
+  "The request crosses through a two-flop synchronizer. By the time it arrives, the data has been stable for at least two cycles, so the destination can load it safely.",
+  "The destination answers with an acknowledge, which crosses back the same way. Only then may the source change the data.",
+  "It is safe at any clock ratio, but every word costs several cycles in both domains. Good for configuration and occasional values, too slow for streams."],
+ draw: s => {
+  let o = zones(60, 760, 800, 1, "source: clk A", "destination: clk B");
+  const lit = s.c >= 1;
+  o += box(120, 170, 300, 120, "data reg", {s: 28, c: lit ? "bx-co" : "bx", tc: lit ? "on-co" : ""}) + box(1180, 170, 300, 120, "capture reg", {s: 28, c: s.c >= 3 || (s.c === 2 && s.cp > .85) ? "bx-co" : "bx", tc: s.c >= 3 || (s.c === 2 && s.cp > .85) ? "on-co" : ""});
+  o += `<line x1="422" y1="230" x2="1176" y2="230" class="${lit ? "ln-co" : "ln"}" stroke-width="10"/>` + T(800, 210, "data: not synchronized, held stable", {s: 22, a: "middle", w: 600, c: "tco"});
+  o += box(120, 410, 220, 100, "req", {s: 28}) + box(880, 410, 220, 100, "2FF sync", {s: 26, c: "bx-pale"});
+  o += arr(342, 460, 876, 460, {w: 4}) + arr(1102, 460, 1330, 460, {w: 4, nohead: 1}) + arr(1330, 460, 1330, 296, {w: 4}) + T(1345, 390, "load", {s: 22, w: 700});
+  o += box(1180, 620, 300, 100, "ack", {s: 28}) + box(500, 620, 220, 100, "2FF sync", {s: 26, c: "bx-pale"}) + box(120, 620, 220, 100, "source FSM", {s: 24});
+  o += arr(1176, 670, 724, 670, {w: 4}) + arr(498, 670, 344, 670, {w: 4}) + arr(230, 616, 230, 514, {w: 4}) + arr(1330, 470, 1330, 616, {w: 3, dash: "8 8"});
+  let tk = null;
+  if (s.c === 2) { const k = ease(s.cp); tk = k < .7 ? [lerp(342, 1100, k / .7), 460] : [1330, lerp(460, 300, (k - .7) / .3)]; }
+  if (s.c === 3) { const k = ease(s.cp); tk = k < .75 ? [lerp(1176, 344, k / .75), 670] : [230, lerp(616, 514, (k - .75) / .25)]; }
+  if (s.c === 1) tk = [230 + 6 * Math.sin(s.t * 6), 460];
+  if (tk) o += dot(tk[0], tk[1], 15);
+  o += T(800, 800, "one word per round trip", {s: 30, a: "middle", w: 700, c: "disp tred", op: on(s, 4)});
+  return o;
+}},
+{title: "Asynchronous FIFO", caps: [
+  "For streaming data, use an asynchronous FIFO. A dual-port memory is written on one clock and read on the other.",
+  "Each side keeps a binary pointer for addressing and a Gray-coded copy for crossing, with one extra bit to tell a full FIFO from an empty one.",
+  "The Gray write pointer crosses into the read domain through a synchronizer. The FIFO is empty when the read pointer equals the synchronized write pointer.",
+  "The Gray read pointer crosses the other way. The FIFO is full when the write pointer equals the synchronized read pointer with its top two bits inverted.",
+  "The synchronized pointers are a few cycles late, so full and empty are pessimistic: the FIFO may report full when a slot has just been freed. That is safe, never wrong.",
+  "The costs: memory, two pointer synchronizers and a few cycles of latency. Depth must be a power of two for simple Gray pointers, and large enough for the biggest burst."],
+ draw: s => {
+  let o = zones(60, 790, 800, 1, "write side: wclk", "read side: rclk");
+  o += `<rect x="680" y="230" width="240" height="440" rx="12" class="bx"/>` + T(800, 214, "dual-port RAM", {s: 22, a: "middle", w: 600});
+  const k = s.k, w = Math.floor(1 + k * 11), r = Math.floor(k * 9);
+  for (let i = 0; i < 8; i++) {
+    const y = 236 + i * 54, full = w - r > 0 && ((i - r % 8 + 8) % 8) < (w - r);
+    o += `<rect x="690" y="${y}" width="220" height="46" rx="6" class="${full ? "bx-co" : "bx-pale"}"/>`;
+  }
+  const yw = 236 + (w % 8) * 54 + 23, yr = 236 + (r % 8) * 54 + 23;
+  o += arr(600, yw, 684, yw, {c: "co", w: 4}) + T(590, yw + 8, "wptr", {s: 20, a: "end", w: 700, c: "tco"});
+  o += arr(1000, yr, 916, yr, {c: "red", w: 4}) + T(1010, yr + 8, "rptr", {s: 20, w: 700, c: "tred"});
+  const b = on(s, 1);
+  o += box(90, 300, 250, 90, "wptr bin → Gray", {s: 22, op: b}) + box(1260, 300, 250, 90, "rptr bin → Gray", {s: 22, op: b});
+  const c = on(s, 2), d = on(s, 3);
+  o += `<polyline points="215,300 215,150 1040,150" class="ln-co" stroke-width="4" opacity="${c}"/>` + box(1040, 110, 190, 80, "2FF ×N", {s: 22, c: "bx-pale", op: c}) + `<polyline points="1232,150 1540,150 1540,590" class="ln-co" stroke-width="4" opacity="${c}"/>` + arr(1540, 590, 1514, 590, {c: "co", op: c, w: 4});
+  o += box(1260, 540, 250, 100, "empty?", {s: 28, c: s.c === 2 ? "bx-co" : "bx", tc: s.c === 2 ? "on-co" : "", op: c});
+  o += `<polyline points="1385,390 1385,470 1180,470 1180,760 570,760" class="ln-red" stroke-width="4" opacity="${d}"/>` + box(380, 720, 190, 80, "2FF ×N", {s: 22, c: "bx-pale", op: d}) + arr(378, 760, 215, 760, {c: "red", op: d, nohead: 1}) + arr(215, 760, 215, 644, {c: "red", op: d, w: 4});
+  o += box(90, 540, 250, 100, "full?", {s: 28, c: s.c === 3 ? "bx-red" : "bx", op: d});
+  o += T(1385, 690, "rptr == wptr_sync", {s: 19, a: "middle", c: "mono", op: c}) + T(360, 580, "wptr == {~rptr_sync[N:N-1],", {s: 17, c: "mono", op: d}) + T(360, 602, "        rptr_sync[N-2:0]}", {s: 17, c: "mono", op: d});
+  o += T(800, 830, "flags assert on time and release late: never overflow, never underflow", {s: 24, a: "middle", w: 700, c: "tco", op: fadeAt(s, 4, 5)});
+  o += T(800, 830, "cost: RAM + 2 pointer syncs + a few cycles; depth = power of 2, sized for the worst burst", {s: 23, a: "middle", w: 700, op: on(s, 5)});
+  return o;
+}},
+{title: "Sizing the FIFO", caps: [
+  "How deep must it be? Size it for the worst burst. Say the writer sends 120 words back to back at 100 megahertz, and the reader takes one word per cycle at 80 megahertz.",
+  "The burst lasts 1.2 microseconds. In that time the reader removes 96 words, so 24 words pile up in the FIFO.",
+  "Add a few entries for the pointer synchronizer delay and round up to a power of two: 32 entries. If the reader is not always ready, size for its idle cycles too."],
+ draw: s => {
+  const X = t => 220 + t / 1.6 * 1180, Y = w => 760 - w / 130 * 560, rev = s.c === 0 ? ease(s.cp) : 1;
+  let o = `<line x1="220" y1="760" x2="1420" y2="760" class="ln"/><line x1="220" y1="760" x2="220" y2="180" class="ln"/>`;
+  [0, .4, .8, 1.2, 1.6].forEach(t => o += T(X(t), 800, t + " µs", {s: 20, a: "middle", c: "mut"}));
+  [0, 40, 80, 120].forEach(w => o += T(205, Y(w) + 7, String(w), {s: 20, a: "end", c: "mut"}) + `<line x1="220" y1="${Y(w)}" x2="1420" y2="${Y(w)}" class="grid"/>`);
+  o += T(232, 172, "words", {s: 20, c: "mut"});
+  const tm = 1.6 * rev, wr = t => Math.min(120, t * 100), rd = t => Math.min(120, t * 80);
+  let dw = "", dr = "";
+  for (let i = 0; i <= 60; i++) { const t = tm * i / 60; dw += (i ? " L" : "M") + X(t) + "," + Y(wr(t)); dr += (i ? " L" : "M") + X(t) + "," + Y(rd(t)); }
+  o += `<path d="${dw}" class="w w-co" stroke-width="5"/><path d="${dr}" class="w w-red" stroke-width="5"/>`;
+  if (rev > .9) o += T(X(.62), Y(wr(.62)) - 16, "written, 100 words/µs", {s: 22, w: 700, c: "tco", a: "end"}) + T(X(.9) + 14, Y(rd(.9)) + 34, "read, 80 words/µs", {s: 22, w: 700, c: "tred"});
+  const b = on(s, 1);
+  if (b > 0) o += `<rect x="${X(1.2) - 3}" y="${Y(120)}" width="6" height="${Y(96) - Y(120)}" class="bx-co" opacity="${b}"/>` + T(X(1.2) + 18, Y(108) + 8, "24 words waiting", {s: 26, w: 700, op: b});
+  o += box(1120, 520, 300, 140, "depth 32", {c: "bx-co", tc: "on-co", s: 44, op: on(s, 2)});
+  return o;
+}},
+{title: "Resets, reconvergence, tools", caps: [
+  "Reset crosses domains too. A reset synchronizer asserts asynchronously, so reset works even without a clock, but releases synchronously through two flops, so every flip-flop leaves reset on the same edge.",
+  "Watch for reconvergence. Two signals synchronized separately can arrive a cycle apart, and logic that combines them sees a state that never existed. Combine first and cross one signal, or use a handshake.",
+  "Never put combinational logic right before a synchronizer: a glitch there can be captured as if it were a real pulse.",
+  "Finally, tell the tools. Constrain the crossings, using max delay for Gray pointers and handshake data, and run a structural CDC checker such as Questa CDC or Spyglass."],
+ draw: s => {
+  let o = T(80, 120, "Reset synchronizer", {s: 32, w: 600, c: "disp"}) + T(860, 120, "Reconvergence", {s: 32, w: 600, c: "disp", op: on(s, 1)});
+  o += box(160, 180, 160, 130, "FF1", {s: 28}) + box(420, 180, 160, 130, "FF2", {s: 28});
+  o += arr(90, 220, 156, 220, {w: 3}) + T(80, 228, "1", {s: 26, a: "end", c: "mono", w: 700}) + arr(322, 245, 416, 245, {w: 3}) + arr(582, 245, 730, 245, {c: "co", w: 4}) + T(740, 236, "rst_n", {s: 20, c: "mono tco", w: 700}) + T(740, 260, "(sync)", {s: 18, c: "mut"});
+  o += `<polyline points="90,370 500,370 500,312" class="ln-red" stroke-width="3"/><polyline points="240,370 240,312" class="ln-red" stroke-width="3"/>` + T(90, 400, "arst_n into both CLR pins", {s: 20, c: "tred", w: 600});
+  o += wave({x: 220, y: 470, cw: 68, n: 8, rows: [{n: "clk", k: "clk"}, {n: "arst_n", k: "ev", v0: 1, ev: [[1.45, 0], [4.6, 1]], red: 1}, {n: "rst_n", k: "ev", v0: 1, ev: [[1.47, 0], [6.03, 1]]}], rh: 66, fs: 20, upto: s.c === 0 ? lerp(0, 8, s.cp) : 8,
+    marks: [{c: 1.47, label: "async assert", col: "red", a: "start"}, {c: 6, label: "sync release", col: "co", a: "end"}]});
+  const r = on(s, 1);
+  if (r > 0) {
+    o += box(940, 170, 140, 70, "2FF", {s: 22, c: "bx-pale", op: r}) + box(940, 270, 140, 70, "2FF", {s: 22, c: "bx-pale", op: r}) + box(1200, 210, 120, 100, "AND", {s: 24, op: r});
+    o += arr(870, 205, 936, 205, {op: r}) + arr(870, 305, 936, 305, {op: r}) + arr(1082, 205, 1196, 240, {op: r}) + arr(1082, 305, 1196, 280, {op: r}) + arr(1322, 260, 1430, 260, {op: r, c: "red"});
+    o += T(860, 213, "a", {s: 22, a: "end", c: "mono", op: r}) + T(860, 313, "b", {s: 22, a: "end", c: "mono", op: r}) + T(1440, 268, "a & b", {s: 22, c: "mono tred", w: 700, op: r});
+    o += g(wave({x: 1000, y: 470, cw: 66, n: 8, rows: [{n: "a_sync", k: "ev", v0: 1, ev: [[3.03, 0]]}, {n: "b_sync", k: "ev", v0: 0, ev: [[2.03, 1]]}, {n: "a & b", k: "ev", v0: 0, ev: [[2.05, 1], [3.05, 0]], red: 1}], rh: 66, fs: 20, upto: s.c === 1 ? lerp(0, 8, s.cp) : 8,
+      spans: [{c0: 2, c1: 3, col: "red", label: "never existed"}]}), r);
+  }
+  o += box(80, 790, 700, 70, "no logic in front of a synchronizer", {c: "bx-red", s: 24, op: on(s, 2)});
+  o += box(820, 790, 700, 70, "constrain + run a CDC checker", {c: "bx-co", tc: "on-co", s: 24, op: on(s, 3)});
+  return o;
+}},
+{title: "Choosing a method", caps: [
+  "Putting it together: each method trades throughput against cost.",
+  "For a single slow level, two flops. For events, a toggle synchronizer. For counters, Gray code.",
+  "For occasional multi-bit words, a handshake. For streams, an asynchronous FIFO.",
+  "And the cheapest crossing of all is the one you avoid: put blocks that talk a lot on the same clock whenever you can."],
+ draw: s => {
+  const X = v => 240 + v * 1160, Y = v => 760 - v * 560;
+  let o = `<line x1="240" y1="760" x2="1420" y2="760" class="ln"/><line x1="240" y1="760" x2="240" y2="180" class="ln"/>`;
+  o += T(1420, 805, "throughput →", {s: 24, a: "end", w: 600, c: "mut"}) + T(225, 190, "cost", {s: 24, a: "end", w: 600, c: "mut"}) + T(225, 222, "and latency", {s: 18, a: "end", c: "mut"});
+  const P = [[.1, .08, "2-flop sync", "1-bit level", 1], [.2, .25, "toggle sync", "events", 1], [.82, .2, "Gray counter", "pointers, counts", 1], [.16, .58, "handshake", "any word, rarely", 2], [.86, .82, "async FIFO", "streams", 2]];
+  P.forEach(([x, y, n, u, c0]) => {
+    const op = on(s, c0); if (op <= 0) return;
+    const left = x > .7;
+    o += dot(X(x), Y(y), 16, c0 === 1 ? "tokc" : "tok", op);
+    o += T(X(x) + (left ? -28 : 28), Y(y) - 2, n, {s: 30, w: 600, c: "disp", a: left ? "end" : "start", op}) + T(X(x) + (left ? -28 : 28), Y(y) + 28, u, {s: 22, c: "mut", a: left ? "end" : "start", op});
+  });
+  o += box(900, 560, 440, 100, "one clock: no crossing", {c: "bx-co", tc: "on-co", s: 28, op: on(s, 3)});
+  return o;
+}},
+{title: "Summary", caps: [
+  "To sum up clock domain crossing.",
+  "Metastability cannot be prevented, only given time to resolve. Two flops for levels, toggles for pulses, Gray code for counters.",
+  "Handshakes for occasional words, asynchronous FIFOs for streams, reset synchronizers for resets, and constraints plus a CDC checker to prove it."],
+ pad: 3,
+ draw: s => {
+  const L = ["Metastability: give it time; MTBF grows exponentially", "Level → 2-flop sync; register the source first", "Pulse → stretch or toggle synchronizer", "Counter → Gray code (one bit per step)", "Any word → req/ack handshake, data held stable", "Stream → async FIFO with Gray pointers", "Reset → async assert, sync release"];
+  let o = T(120, 130, "CDC in seven lines", {s: 54, w: 600, c: "disp"});
+  L.forEach((l, i) => { const op = ease(ramp(s.t, 2 + i * 1.3, 2.6 + i * 1.3)); o += `<rect x="120" y="${195 + i * 92}" width="22" height="22" rx="4" class="${i ? "bx-co" : "bx-red"}" opacity="${op}"/>` + T(170, 215 + i * 92, l, {s: 33, op}); });
+  return o;
+}}
+];
+Lesson({id: "cdc", title: "CDC", scenes});
+}
+</script>
+</body>
+</html>
