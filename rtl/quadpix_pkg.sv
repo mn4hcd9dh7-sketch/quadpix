@@ -11,7 +11,8 @@ package quadpix_pkg;
   parameter int PIX_PER_BT = AXIS_W / PIXEL_W;
   parameter int MAX_CODE_W = 15;     // longest Huffman code word
   parameter int RUN_MAX    = 256;    // longest run
-  parameter int FIFO_DEPTH = 64;     // OPEN: confirm by simulation
+  parameter int FIFO_DEPTH = 64;     // one FIFO per stream port (spec v0.3, decision 6)
+  parameter bit ASYNC_AXI  = 1'b0;   // 1 = asynchronous stream FIFOs, separate core clock (spec §8.7.4)
 
   // ---------------- stream header ----------------
   parameter logic [7:0] HDR_MAGIC0  = 8'h51;  // 'Q'
@@ -42,7 +43,7 @@ package quadpix_pkg;
   parameter logic [11:0] REG_ENC_CYCLES    = 12'h02C;
   parameter logic [11:0] REG_DEC_CYCLES    = 12'h030;
 
-  parameter logic [31:0] ID_VALUE = {16'h5150, 8'd0, 8'd1};   // 'QP', v0.1
+  parameter logic [31:0] ID_VALUE = {16'h5150, 8'd0, 8'd3};   // 'QP', v0.3
 
   // CTRL bits
   parameter int CTRL_ENC_EN    = 0;

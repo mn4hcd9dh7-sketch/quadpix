@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>QuadPix Architecture Specification v0.2</title>
+<title>QuadPix Architecture Specification v0.3</title>
 <style>
 @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
 :root { --ink:#16202B; --muted:#55626F; --line:#C9D2DA; --blue:#2560C9; --blue-soft:#E3ECFA; --orange:#C25A1C; --orange-soft:#FBEEDD; --green:#1D7A55; --green-soft:#DDF2E8; }
@@ -55,8 +55,8 @@ dl.comp dd { margin: 0; }
   <div>
     <table class="meta" style="width:auto;border:0">
       <tr><td style="border:0"><b>Document</b></td><td style="border:0">QuadPix-ARCH-001</td></tr>
-      <tr><td style="border:0"><b>Version</b></td><td style="border:0">0.2 (draft for supervisor review)</td></tr>
-      <tr><td style="border:0"><b>Date</b></td><td style="border:0">3 December 2026</td></tr>
+      <tr><td style="border:0"><b>Version</b></td><td style="border:0">0.3 (draft for supervisor review)</td></tr>
+      <tr><td style="border:0"><b>Date</b></td><td style="border:0">5 December 2026</td></tr>
       <tr><td style="border:0"><b>Authors</b></td><td style="border:0">Huseen-Mohammad Agbaria, Faleh Falah</td></tr>
       <tr><td style="border:0"><b>Supervisor</b></td><td style="border:0">Mohammad Boshnak</td></tr>
     </table>
@@ -83,18 +83,19 @@ dl.comp dd { margin: 0; }
 <h3>Revision history</h3>
 <table><tr><th style="width:12%">Version</th><th style="width:18%">Date</th><th>Change</th></tr>
 <tr><td>0.1</td><td>2026-12-02</td><td>First draft, built from the decision form and the 210-image codec study.</td></tr>
-<tr><td>0.2</td><td>2026-12-03</td><td>Added component and protocol lists with their matrix; new chapters on features (with flowcharts), protocols (APB4, AXI4-Stream and internal protocols, with timing diagrams, FSMs and circuits) and components (block diagrams, datapaths, FSMs). Clocking and operation sections folded into these chapters.</td></tr></table>
+<tr><td>0.2</td><td>2026-12-03</td><td>Added component and protocol lists with their matrix; new chapters on features (with flowcharts), protocols (APB4, AXI4-Stream and internal protocols, with timing diagrams, FSMs and circuits) and components (block diagrams, datapaths, FSMs). Clocking and operation sections folded into these chapters.</td></tr>
+<tr><td>0.3</td><td>2026-12-05</td><td>Decisions of 5 Dec 2026 applied (Table 1: 27 agreed, 4 proposed, 1 open). Golden model moved to the closed-loop quantizer, stream v2 and raw mode; Huffman ROMs retrained for steps 1/3/4 and Table 6 re-measured. Step-4 quantizer rounds ties toward zero (§5). TKEEP on all four stream ports. FIFOs at the four stream ports with ASYNC_AXI for a later three-clock version (§8.7.4). Open issues reduced (§13).</td></tr></table>
 
 <h2 class="pb">1. Introduction and scope</h2>
 <p>QuadPix is a hardware accelerator that compresses and decompresses 8-bit grayscale images. It is the outcome of a study of RLE, Huffman, JPEG and their combinations on 210 test images in seven categories (textured, natural, medical, high-frequency, gradients/noise, QR/barcodes and synthetic blobs). The chosen codec chains a quantizer, a left-neighbour predictor (DPCM), run-length coding and Huffman coding. It runs in one pass over the image with no frame buffer.</p>
 <h3>1.1 Features</h3>
 <ul>
   <li>Separate encoder and decoder engines that can run at the same time <span class="st A">AGREED</span>.</li>
-  <li>Three compression modes: lossless, step 3 (max error 1 gray level), step 4 (max error 2) <span class="st A">AGREED</span>, plus a raw (stored) mode for images that would expand <span class="st P">PROPOSED</span>.</li>
-  <li>APB4 slave for control and status; AXI4-Stream, 32 bits (4 pixels per beat), for pixels and compressed data <span class="st P">PROPOSED</span>.</li>
-  <li>Interrupt line plus status register <span class="st A">AGREED</span>; on/off by clock gating plus soft reset, with the gating visible in STATUS <span class="st P">PROPOSED</span>.</li>
-  <li>Speed change from APB while idle, as a clock-enable throttle <span class="st P">PROPOSED</span> (§7.6, §8.8).</li>
-  <li>8-bit pixels; RTL parameterized by <span class="mono">PIXEL_W</span> <span class="st P">PROPOSED</span>. Grayscale only <span class="st A">AGREED</span>.</li>
+  <li>Three compression modes: lossless, step 3 (max error 1 gray level), step 4 (max error 2), plus a raw (stored) mode for images that would expand <span class="st A">AGREED</span>.</li>
+  <li>APB4 slave for control and status; AXI4-Stream, 32 bits (4 pixels per beat), for pixels and compressed data <span class="st A">AGREED</span>.</li>
+  <li>Interrupt line plus status register <span class="st A">AGREED</span>; on/off by clock gating plus soft reset, with the gating visible in STATUS <span class="st A">AGREED</span>.</li>
+  <li>Speed change from APB while idle, as a clock-enable throttle <span class="st A">AGREED</span> (§7.6, §8.8).</li>
+  <li>8-bit pixels; RTL parameterized by <span class="mono">PIXEL_W</span> <span class="st A">AGREED</span>. Grayscale only <span class="st A">AGREED</span>.</li>
 </ul>
 <h3>1.2 Not in scope</h3>
 <ul><li>Color images, pixel depths above 8 bits in this version, AI restoration (stays a software study), power gating, DMA inside the accelerator.</li></ul>
@@ -102,36 +103,39 @@ dl.comp dd { margin: 0; }
 <h2>2. Decision status</h2>
 <table>
 <tr><th style="width:4%">#</th><th style="width:30%">Question</th><th>Current answer</th><th style="width:12%">Status</th></tr>
-<tr><td>1</td><td>Pixel depth</td><td>8-bit now, RTL parameterized by PIXEL_W</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>1</td><td>Pixel depth</td><td>8-bit now, RTL parameterized by PIXEL_W</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>2</td><td>Grayscale or color</td><td>Grayscale only</td><td><span class="st A">AGREED</span></td></tr>
-<tr><td>3</td><td>Data path</td><td>AXI4-Stream in and out, external DMA</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>4</td><td>AXI width</td><td>32 bit (4 pixels per beat)</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>5</td><td>Frame marking</td><td>TUSER = start of frame, TLAST = end of frame</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>6</td><td>Output FIFO depth</td><td>64 entries (to confirm by simulation)</td><td><span class="st O">OPEN</span></td></tr>
-<tr><td>7</td><td>Stream header</td><td>Written by the accelerator, every encoded frame</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>8</td><td>APB version</td><td>APB4</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>3</td><td>Data path</td><td>AXI4-Stream in and out, external DMA</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>4</td><td>AXI width</td><td>32 bit (4 pixels per beat)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>5</td><td>Frame marking</td><td>TUSER = start of frame, TLAST = end of frame; TKEEP on the last beat of all four ports</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>6</td><td>Stream FIFO depth</td><td>64 × 32 bit at each stream port, parameter FIFO_DEPTH (checked in simulation)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>7</td><td>Stream header</td><td>Written by the encoder, every encoded frame (format v2)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>8</td><td>APB version</td><td>APB4</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>9</td><td>Register map</td><td>Proposed map (§6)</td><td><span class="st P">PROPOSED</span></td></tr>
 <tr><td>10</td><td>Mode changes</td><td>Only while idle; writes while busy ignored and flagged</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>11</td><td>Completion signalling</td><td>Interrupt line plus status register</td><td><span class="st A">AGREED</span></td></tr>
-<tr><td>12</td><td>Cycle counters</td><td>Yes (low priority)</td><td><span class="st O">OPEN</span></td></tr>
-<tr><td>13</td><td>Clock domains</td><td>APB on its own clock; AXI and core share one (“challenging”)</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>14</td><td>Turning off</td><td>Clock gating plus soft reset, gating state readable</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>15</td><td>Frequency change</td><td>Internal divider set from APB while idle, implemented as a clock-enable throttle</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>16</td><td>Target clock</td><td>200 MHz</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>12</td><td>Cycle counters</td><td>Yes</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>13</td><td>Clock domains</td><td>Two now: pclk (APB) and aclk (AXI and core). Later three: APB, AXI, QuadPix core, through asynchronous FIFOs (§8.7.4)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>14</td><td>Turning off</td><td>Clock gating plus soft reset, gating state readable</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>15</td><td>Frequency change</td><td>Internal divider set from APB while idle, implemented as a clock-enable throttle</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>16</td><td>Target clock</td><td>200 MHz</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>17</td><td>Engines</td><td>Separate encoder and decoder, can run together</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>18</td><td>Compression modes</td><td>Lossless + step 3 + step 4</td><td><span class="st A">AGREED</span></td></tr>
-<tr><td>19</td><td>Expanding images</td><td>Raw (stored) fallback</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>20</td><td>Corrupted stream</td><td>Stop, error code in STATUS, IRQ; same for the encoder</td><td><span class="st P">PROPOSED</span></td></tr>
-<tr><td>21</td><td>Frames per start</td><td>To check later</td><td><span class="st O">OPEN</span></td></tr>
-<tr><td>22</td><td>Maximum image size</td><td>Up to 65535 × 65535 (header limit)</td><td><span class="st O">OPEN</span></td></tr>
-<tr><td>23</td><td>Huffman tables</td><td>To check (fixed ROM assumed in this draft)</td><td><span class="st O">OPEN</span></td></tr>
-<tr><td>24</td><td>Implementation target</td><td>FPGA prototype plus ASIC synthesis numbers (to check)</td><td><span class="st O">OPEN</span></td></tr>
-<tr><td>25</td><td>Area budget</td><td>No fixed budget; report usage</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>19</td><td>Expanding images</td><td>STATUS.ENC_EXPANDED; software re-encodes in raw mode</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>20</td><td>Corrupted stream</td><td>Stop, error code in STATUS, IRQ; same for the encoder</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>21</td><td>Frames per start</td><td>One image per START</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>22</td><td>Maximum image size</td><td>Up to 65535 × 65535 (header limit)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>23</td><td>Huffman tables</td><td>Fixed ROM; loadable tables evaluated and rejected (huffman_tables.md)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>24</td><td>Implementation target</td><td>ASIC or FPGA not decided; RTL kept technology-neutral</td><td><span class="st O">OPEN</span></td></tr>
+<tr><td>25</td><td>Area budget</td><td>No fixed budget; report usage</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>26</td><td>HDL</td><td>SystemVerilog</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>27</td><td>Testbench</td><td>Depends on available time (§12)</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>28</td><td>Protocol checks</td><td>Assertions for AXI-Stream and APB, random backpressure</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>29</td><td>Step-4 rounding</td><td>Ties (|r| = 2) round toward zero; avoids a ±1 limit cycle (§5)</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>30</td><td>Stream CRC</td><td>Optional CRC-32 trailer, mode bit 3, error code 14 (Integration Guide §7.4)</td><td><span class="st P">PROPOSED</span></td></tr>
+<tr><td>31</td><td>Decoder after an error</td><td>Drain s_dec_axis to TLAST so the DMA channel completes</td><td><span class="st P">PROPOSED</span></td></tr>
 </table>
-<p class="cap"><b>Table 1.</b> Architecture decisions and their status (decision form, 2 Dec 2026): 8 agreed, 12 proposed, 8 open.</p>
+<p class="cap"><b>Table 1.</b> Architecture decisions and their status (decision form 2 Dec 2026, decisions of 5 Dec 2026; details in decisions_2026-12-05.md): 27 agreed, 4 proposed (9, 29–31), 1 open (24).</p>
 
 <h2 class="pb">3. System context</h2>
 <p>QuadPix sits next to a processor and a DMA engine (Figure 1). Software configures it over APB, a DMA streams pixels or compressed bytes through the AXI4-Stream ports, and an interrupt reports completion or errors.</p>
@@ -201,13 +205,13 @@ dl.comp dd { margin: 0; }
 <h3>4.1 Ports</h3>
 <table>
 <tr><th style="width:26%">Port group</th><th style="width:40%">Signals</th><th style="width:10%">Clock</th><th>Notes</th></tr>
-<tr><td>Clocks and resets</td><td class="mono">pclk, presetn, aclk, aresetn</td><td>—</td><td>Active-low resets, synchronous release.</td></tr>
+<tr><td>Clocks and resets</td><td class="mono">pclk, presetn, aclk, aresetn</td><td>—</td><td>Active-low resets, synchronous release. A third clock (cclk, core) is added when ASYNC_AXI = 1 (§8.7.4).</td></tr>
 <tr><td>APB4 slave</td><td class="mono">paddr[11:0], psel, penable, pwrite, pwdata[31:0], pstrb[3:0], pprot[2:0], prdata[31:0], pready, pslverr</td><td>pclk</td><td>§8.1</td></tr>
 <tr><td>Interrupt</td><td class="mono">irq</td><td>pclk</td><td>§8.3</td></tr>
-<tr><td>Encoder input (s_enc_axis)</td><td class="mono">tdata[31:0], tvalid, tready, tlast, tuser[0]</td><td>aclk</td><td>Pixels, §8.2</td></tr>
+<tr><td>Encoder input (s_enc_axis)</td><td class="mono">tdata[31:0], tkeep[3:0], tvalid, tready, tlast, tuser[0]</td><td>aclk</td><td>Pixels, §8.2</td></tr>
 <tr><td>Encoder output (m_enc_axis)</td><td class="mono">tdata[31:0], tkeep[3:0], tvalid, tready, tlast</td><td>aclk</td><td>Compressed bytes, §8.2</td></tr>
 <tr><td>Decoder input (s_dec_axis)</td><td class="mono">tdata[31:0], tkeep[3:0], tvalid, tready, tlast</td><td>aclk</td><td>Compressed bytes</td></tr>
-<tr><td>Decoder output (m_dec_axis)</td><td class="mono">tdata[31:0], tvalid, tready, tlast, tuser[0]</td><td>aclk</td><td>Pixels</td></tr>
+<tr><td>Decoder output (m_dec_axis)</td><td class="mono">tdata[31:0], tkeep[3:0], tvalid, tready, tlast, tuser[0]</td><td>aclk</td><td>Pixels</td></tr>
 </table>
 <p class="cap"><b>Table 2.</b> Top-level ports (PIXEL_W = 8, 32-bit stream).</p>
 
@@ -269,24 +273,24 @@ dl.comp dd { margin: 0; }
 <tr><td class="mono">dec_pack</td><td></td><td class="c">● out</td><td></td><td class="c">●</td><td></td><td></td><td></td><td class="c">●</td><td></td></tr>
 <tr><td class="mono">dec_ctrl</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="c">●</td><td class="c">●</td><td class="c">●</td></tr>
 </table>
-<p class="cap"><b>Table 5.</b> Which component uses which protocol. With a single clock (decision 13), P7 and <span class="mono">quadpix_cdc</span> disappear.</p>
+<p class="cap"><b>Table 5.</b> Which component uses which protocol. Two clocks are used (decision 13), so P7 and <span class="mono">quadpix_cdc</span> are needed; the three-clock extension adds asynchronous FIFOs at the stream ports (§8.7.4).</p>
 
 <h2 class="pb">5. Compression algorithm and modes</h2>
 <p>Each pixel <i>x</i> goes through four stages. With step <i>s</i> &gt; 1 the quantizer works <b>inside the predictor loop</b> (closed loop, as in JPEG-LS near-lossless), so the decoder rebuilds exactly the same values and every pixel error stays within ⌊<i>s</i>/2⌋:</p>
 <ol>
   <li><b>Predict:</b> <i>p</i> = reconstructed left pixel (0 at the start of each row); with the predictor off, <i>p</i> = 0.</li>
-  <li><b>Quantize the residual:</b> <i>q</i> = round((<i>x</i> − <i>p</i>) / <i>s</i>); reconstruction <i>x̂</i> = clip(<i>p</i> + <i>q</i>·<i>s</i>, 0, 255) becomes the next prediction.</li>
+  <li><b>Quantize the residual:</b> <i>q</i> = round((<i>x</i> − <i>p</i>) / <i>s</i>); reconstruction <i>x̂</i> = clip(<i>p</i> + <i>q</i>·<i>s</i>, 0, 255) becomes the next prediction. For step 4 a tie (|<i>r</i>| = 2) rounds toward zero <span class="st P">PROPOSED</span>: rounding it away from zero makes a flat area alternate +1, −1, … forever and destroys the runs (blobs ×26 instead of ×133). Step 3 has no ties. In lossless mode the decoder rebuilds with 8-bit wrap-around, <i>x̂</i> = (<i>p</i> + symbol) mod 256.</li>
   <li><b>Run-length code:</b> equal consecutive symbols (<i>q</i> mod 256, raster order) form runs of 1 to 256.</li>
   <li><b>Huffman code:</b> each run is sent as a value code word (table V) followed by a length code word (table C, symbol = length − 1).</li>
 </ol>
 <table>
 <tr><th>Mode</th><th>Step</th><th class="num">Max error</th><th class="num">Ratio, table per image</th><th class="num">Ratio, fixed ROM</th><th class="num">MSE</th><th class="num">PSNR</th><th class="num">Worst detail kept</th></tr>
-<tr><td>Lossless</td><td>1</td><td class="num">0</td><td class="num">×2.78</td><td class="num">×2.46</td><td class="num">0</td><td class="num">∞</td><td class="num">100%</td></tr>
-<tr><td>Near-lossless 1</td><td>3</td><td class="num">1</td><td class="num">×3.66</td><td class="num">TBD</td><td class="num">0.44</td><td class="num">54.4 dB</td><td class="num">33%</td></tr>
-<tr><td>Near-lossless 2</td><td>4</td><td class="num">2</td><td class="num">×4.01</td><td class="num">×3.56</td><td class="num">1.00</td><td class="num">50.7 dB</td><td class="num">27%</td></tr>
+<tr><td>Lossless</td><td>1</td><td class="num">0</td><td class="num">×2.89</td><td class="num">×2.56</td><td class="num">0</td><td class="num">∞</td><td class="num">100%</td></tr>
+<tr><td>Near-lossless 1</td><td>3</td><td class="num">1</td><td class="num">×3.86</td><td class="num">×3.31</td><td class="num">0.43</td><td class="num">51.8 dB</td><td class="num">33%</td></tr>
+<tr><td>Near-lossless 2</td><td>4</td><td class="num">2</td><td class="num">×4.35</td><td class="num">×3.71</td><td class="num">1.00</td><td class="num">48.1 dB</td><td class="num">27%</td></tr>
 <tr><td>Raw (stored)</td><td>—</td><td class="num">0</td><td class="num">×1.00</td><td class="num">×1.00</td><td class="num">0</td><td class="num">∞</td><td class="num">100%</td></tr>
 </table>
-<p class="cap"><b>Table 6.</b> Compression modes on all 210 test images (total original bytes ÷ total compressed bytes). Fixed-ROM numbers come from the bit-exact MATLAB golden model with the predictor chosen per image; step-3 tables are not trained yet.</p>
+<p class="cap"><b>Table 6.</b> Compression modes on all 210 test images (total original bytes ÷ total compressed bytes). Closed-loop quantizer (v0.3). Both ratio columns choose the predictor per image and fall back to raw when an image expands; “table per image” adds 256 bytes per image to send its table. Fixed-ROM numbers come from the bit-exact MATLAB golden model. PSNR is computed from the overall MSE. “Worst detail kept” is from the v0.2 study and is still to be re-measured. On 10,000 unseen Unsplash photos the fixed ROM gives ×1.79 / ×2.61 / ×3.16 (docs/huffman_tables.md).</p>
 <div class="box info"><b>Choosing the mode per image (software).</b> Near-lossless modes erase detail fainter than their error (worst case 27% kept: soft blob edges; 42%: smooth gradients; 56%: faint brain MRIs). Software selects <b>lossless</b> when an image’s fine detail varies by less than 2 gray levels and step 3 otherwise: the worst image then keeps 96% of its detail, at ×3.58 overall.</div>
 <figure><img src="figs/ratio_per_mode.svg" alt="Compression ratio per image category and mode" style="width:170mm"></figure>
 <p class="cap"><b>Figure 3.</b> Compression ratio per category and mode (table per image, log scale).</p>
@@ -295,7 +299,7 @@ dl.comp dd { margin: 0; }
 <p>All registers are 32 bits, APB4, word-aligned (base offset 0x000). RW* registers can be written only while the engine concerned is idle; a write while busy is ignored and sets STATUS.CFG_IGNORED <span class="st A">AGREED</span>.</p>
 <table>
 <tr><th style="width:8%">Offset</th><th style="width:15%">Name</th><th style="width:8%">Access</th><th>Fields</th></tr>
-<tr><td class="mono">0x000</td><td>ID</td><td>RO</td><td class="mono">[31:16] 0x5150 ('QP') · [15:8] major = 0 · [7:0] minor = 2</td></tr>
+<tr><td class="mono">0x000</td><td>ID</td><td>RO</td><td class="mono">[31:16] 0x5150 ('QP') · [15:8] major = 0 · [7:0] minor = 3</td></tr>
 <tr><td class="mono">0x004</td><td>CTRL</td><td>RW</td><td class="mono">[0] ENC_EN (clock on) · [1] DEC_EN · [2] ENC_START (W1, self-clear) · [3] DEC_START (W1, self-clear) · [4] ENC_SRST (W1) · [5] DEC_SRST (W1)</td></tr>
 <tr><td class="mono">0x008</td><td>ENC_MODE</td><td>RW*</td><td class="mono">[1:0] STEP (0 lossless, 1 step 3, 2 step 4, 3 raw) · [2] PRED_EN (reset 1)</td></tr>
 <tr><td class="mono">0x00C</td><td>ENC_SIZE</td><td>RW*</td><td class="mono">[15:0] WIDTH · [31:16] HEIGHT (pixels, 1–65535)</td></tr>
@@ -306,8 +310,8 @@ dl.comp dd { margin: 0; }
 <tr><td class="mono">0x020</td><td>DEC_MODE</td><td>RO</td><td class="mono">[7:0] mode byte read from the last header</td></tr>
 <tr><td class="mono">0x024</td><td>IRQ_EN</td><td>RW</td><td class="mono">[0] ENC_DONE · [1] ENC_ERR · [2] DEC_DONE · [3] DEC_ERR · [4] CFG_IGNORED</td></tr>
 <tr><td class="mono">0x028</td><td>IRQ_STATUS</td><td>RW1C</td><td class="mono">same bits as IRQ_EN; write 1 to clear</td></tr>
-<tr><td class="mono">0x02C</td><td>ENC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last encode <span class="st O">OPEN</span></td></tr>
-<tr><td class="mono">0x030</td><td>DEC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last decode <span class="st O">OPEN</span></td></tr>
+<tr><td class="mono">0x02C</td><td>ENC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last encode</td></tr>
+<tr><td class="mono">0x030</td><td>DEC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last decode</td></tr>
 </table>
 <p class="cap"><b>Table 7.</b> Register map. Unmapped offsets return PSLVERR.</p>
 
@@ -336,18 +340,18 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 7.</b> From an event to a cleared interrupt.</p>
 
 <h3>7.5 Turning an engine on and off</h3>
-<p><b>What it does:</b> stops an engine’s clock to save dynamic power while keeping its registers <span class="st P">PROPOSED</span>. CTRL.ENC_EN / DEC_EN drive a clock gate per engine (§8.8); STATUS.ENC_GATED / DEC_GATED report the state, as requested in the form. Software turns an engine off only when it is idle. Soft reset (ENC_SRST / DEC_SRST) clears an engine without touching the register file.</p>
+<p><b>What it does:</b> stops an engine’s clock to save dynamic power while keeping its registers <span class="st A">AGREED</span>. CTRL.ENC_EN / DEC_EN drive a clock gate per engine (§8.8); STATUS.ENC_GATED / DEC_GATED report the state, as requested in the form. Software turns an engine off only when it is idle. Soft reset (ENC_SRST / DEC_SRST) clears an engine without touching the register file.</p>
 <figure><img src="figs/feat_onoff.svg" alt="On/off flowchart" style="width:135mm"></figure>
 <p class="cap"><b>Figure 8.</b> Turning an engine off.</p>
 
 <h3>7.6 Speed (frequency) change</h3>
-<p><b>What it does:</b> slows both engines to f<sub>aclk</sub>/(N+1) with CLK_DIV.N <span class="st P">PROPOSED</span>.</p>
+<p><b>What it does:</b> slows both engines to f<sub>aclk</sub>/(N+1) with CLK_DIV.N <span class="st A">AGREED</span>.</p>
 <div class="box"><b>Why a throttle and not a divided clock.</b> The form chose both “AXI and core share one clock” and “internal clock divider”. A divided core clock would no longer match aclk, adding a second crossing with asynchronous FIFOs on all four stream ports. The throttle keeps one clock: engines advance only on enabled cycles and the stream ports hold TREADY low otherwise (§8.8.2). A true frequency change, if ever needed, is left to an external PLL.</div>
 <figure><img src="figs/feat_freq.svg" alt="Speed change flowchart" style="width:135mm"></figure>
 <p class="cap"><b>Figure 9.</b> Changing the speed.</p>
 
 <h3>7.7 Error handling</h3>
-<p><b>What it does:</b> both engines detect bad input, stop cleanly and report a code; they never hang <span class="st P">PROPOSED</span>.</p>
+<p><b>What it does:</b> both engines detect bad input, stop cleanly and report a code; they never hang <span class="st A">AGREED</span>.</p>
 <figure><img src="figs/feat_error.svg" alt="Error handling flowchart" style="width:140mm"></figure>
 <p class="cap"><b>Figure 10.</b> Error detection and recovery.</p>
 <table>
@@ -366,12 +370,12 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Table 8.</b> Error codes (STATUS.ENC_ERR_CODE, STATUS.DEC_ERR_CODE).</p>
 
 <h3>7.8 Images that expand</h3>
-<p><b>What it does:</b> on noise, every pixel becomes its own run and the stream grows past the image size. A one-pass encoder cannot know this in advance, so it raises STATUS.ENC_EXPANDED when ENC_OUT_BYTES exceeds W × H + 8, and software re-encodes the image in raw mode <span class="st P">PROPOSED</span>. Parity or a CRC, raised in the form, would detect corrupted streams but would not prevent expansion; a header CRC is an open issue.</p>
+<p><b>What it does:</b> on noise, every pixel becomes its own run and the stream grows past the image size. A one-pass encoder cannot know this in advance, so it raises STATUS.ENC_EXPANDED when ENC_OUT_BYTES exceeds W × H + 8, and software re-encodes the image in raw mode <span class="st A">AGREED</span>. Raw mode stores the pixels unchanged after the header, so no stream is ever longer than W × H + 8 bytes. Parity or a CRC would detect corrupted streams but would not prevent expansion; the optional stream CRC-32 is proposed in decision 30.</p>
 <figure><img src="figs/feat_expand.svg" alt="Expanded image flowchart" style="width:140mm"></figure>
 <p class="cap"><b>Figure 11.</b> Falling back to raw mode.</p>
 
 <h3>7.9 Cycle counters</h3>
-<p><b>What it does:</b> ENC_CYCLES and DEC_CYCLES count enabled aclk cycles from START to DONE, giving real encode and decode times for the report <span class="st O">OPEN</span> (low priority). They are read after DONE, when they are stable, so no synchronizer is needed.</p>
+<p><b>What it does:</b> ENC_CYCLES and DEC_CYCLES count enabled aclk cycles from START to DONE, giving real encode and decode times for the report <span class="st A">AGREED</span>. They are read after DONE, when they are stable, so no synchronizer is needed.</p>
 
 <!-- ======================================================= PROTOCOLS -->
 <h2 class="pb">8. Protocols</h2>
@@ -447,7 +451,7 @@ dl.comp dd { margin: 0; }
 <tr><td class="mono">s_dec_axis</td><td>slave</td><td>Header + compressed bytes</td><td>—</td><td>end of stream</td><td>last beat</td></tr>
 <tr><td class="mono">m_dec_axis</td><td>master</td><td>Image pixels</td><td>first beat</td><td>last beat</td><td>last beat</td></tr>
 </table>
-<p class="cap"><b>Table 11.</b> Stream ports. Pixels are packed continuously across rows, so the image width need not be a multiple of 4; only the last beat of a frame can hold fewer than 4 bytes, marked by TKEEP. (Table 2 lists TKEEP only on the byte ports; it is added to the pixel ports as well for this case.)</p>
+<p class="cap"><b>Table 11.</b> Stream ports. Pixels are packed continuously across rows, so the image width need not be a multiple of 4; only the last beat of a frame can hold fewer than 4 bytes, marked by TKEEP. TKEEP is present on all four ports <span class="st A">AGREED</span>.</p>
 
 <h3>8.3 Interrupt</h3>
 <p>One level-sensitive, active-high line in the pclk domain: <span class="mono">irq = OR(IRQ_STATUS &amp; IRQ_EN)</span>. Events set IRQ_STATUS bits (sticky); software clears a bit by writing 1 to it, which drops <span class="mono">irq</span> if no other enabled bit is set.</p>
@@ -501,6 +505,14 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 26.</b> Toggle synchronizer timing: one toggle in, one aclk pulse out, 3 cycles later.</p>
 <h4>8.7.3 Quasi-static configuration</h4>
 <p>MODE, SIZE and CLK_DIV are multi-bit but cannot change while an engine is busy (§7.3). The engine samples them in its own clock when the synchronized START arrives, by which time they have been stable for many cycles. Results going the other way (OUT_BYTES, cycle counters, error codes, DEC_SIZE) are stable once DONE is set, and software reads them only after DONE.</p>
+<h4>8.7.4 Extension to three clock domains (APB, AXI, QuadPix core)</h4>
+<p>The first RTL has two clocks <span class="st A">AGREED</span>. A later version separates the stream interfaces (AXI clock) from the engines (core clock). Control crossings stay as in §8.7.1–8.7.3; the new crossings are the four stream channels, which then carry data between clocks.</p>
+<table><tr><th>Crossing</th><th>Two clocks (now)</th><th>Three clocks</th></tr>
+<tr><td>APB ↔ core: START, SRST, EN, status</td><td>toggle / 2-FF synchronizers</td><td>unchanged</td></tr>
+<tr><td>APB ↔ core: MODE, SIZE, CLK_DIV, results</td><td>quasi-static</td><td>unchanged</td></tr>
+<tr><td>AXI ↔ core: s_enc_axis, m_enc_axis, s_dec_axis, m_dec_axis</td><td>same clock</td><td>asynchronous FIFOs: Gray-code pointers through 2-FF synchronizers</td></tr></table>
+<p class="cap"><b>Table 11a.</b> Crossings with two and with three clock domains.</p>
+<p>To make the extension a parameter change, the first RTL already places a 64 × 32 FIFO at each of the four stream ports, with the parameter <span class="mono">ASYNC_AXI</span> (0 = synchronous FIFO, 1 = asynchronous FIFO with the same ports). With 4 pixels per beat the AXI clock may run as slow as a quarter of the core clock without slowing the engines.</p>
 
 <h3 class="pb">8.8 Clock gating and throttle</h3>
 <h4>8.8.1 Clock gating (on/off)</h4>
@@ -535,7 +547,7 @@ dl.comp dd { margin: 0; }
 </figure>
 <p class="cap"><b>Figure 30.</b> Stream layout: 8-byte header, then the Huffman payload.</p>
 <ul>
-  <li><b>Code words:</b> canonical Huffman, at most 15 bits, from fixed ROM tables <span class="st O">OPEN</span>; one value table and one length table per predictor setting, 256 entries each.</li>
+  <li><b>Code words:</b> canonical Huffman, at most 15 bits, from fixed ROM tables <span class="st A">AGREED</span>; one value table and one length table per predictor setting, 256 entries each.</li>
   <li><b>Runs:</b> 1 to 256 pixels, continuing across row ends; the prediction resets at each row start.</li>
   <li><b>Raw mode:</b> the payload is the pixels themselves, 1 byte each, after the same header.</li>
   <li><b>Bit and byte order:</b> bits MSB first inside a byte; byte k of the stream in byte lane k mod 4 (Figure 18).</li>
@@ -575,8 +587,8 @@ dl.comp dd { margin: 0; }
 <dt>Latency</dt><dd>1 cycle.</dd></dl>
 <h4>9.2.2 enc_predq (stage E1)</h4>
 <dl class="comp"><dt>Role</dt><dd>Closed-loop predictor and quantizer (§5).</dd>
-<dt>Behaviour</dt><dd>r = x − p; q = quantize(r) with step 1 (pass), 4 (sign(r)·((|r|+2)&gt;&gt;2)) or 3 (sign(r)·((|r|·171+256)&gt;&gt;9), exact for all 511 inputs); x̂ = clip(p + q·s) becomes the next p; p = 0 at the first column or with the predictor off. Output symbol = q mod 256.</dd>
-<dt>Verified</dt><dd>The shared functions in <span class="mono">quadpix_pkg</span> match the Python reference on 12,288 cases; error bounds 0 / 1 / 2 hold.</dd>
+<dt>Behaviour</dt><dd>r = x − p; q = quantize(r) with step 1 (pass), 4 (sign(r)·((|r|+1)&gt;&gt;2), tie toward zero) or 3 (sign(r)·((|r|·171+256)&gt;&gt;9), exact for all 511 inputs); x̂ = clip(p + q·s) becomes the next p; p = 0 at the first column or with the predictor off. Output symbol = q mod 256.</dd>
+<dt>Verified</dt><dd>The shared functions in <span class="mono">quadpix_pkg</span> match the golden model on 12,288 cases (iverilog, tb_pkg_arith.sv, re-run after the step-4 change); error bounds 0 / 1 / 2 hold.</dd>
 <dt>Latency</dt><dd>1 cycle; this loop is critical path 1.</dd></dl>
 <figure><img src="figs/enc_predq.svg" alt="Predictor and quantizer datapath" style="width:150mm"></figure>
 <p class="cap"><b>Figure 33.</b> enc_predq datapath with its one-cycle feedback loop.</p>
@@ -588,7 +600,7 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 34.</b> Run detector, per incoming symbol.</p>
 <h4>9.2.4 enc_huff (stage E3)</h4>
 <dl class="comp"><dt>Role</dt><dd>Looks up the code words of a pair.</dd>
-<dt>Behaviour</dt><dd>Two synchronous ROMs read in parallel (P6): V[run_val] → (lenV, codeV) and C[run_len − 1] → (lenC, codeC). The table set is selected by PRED_EN (and by step, if step-3 tables differ).</dd>
+<dt>Behaviour</dt><dd>Two synchronous ROMs read in parallel (P6): V[run_val] → (lenV, codeV) and C[run_len − 1] → (lenC, codeC). The table set is selected by PRED_EN; the same tables serve steps 1, 3 and 4.</dd>
 <dt>Latency</dt><dd>1 cycle.</dd></dl>
 <h4>9.2.5 enc_pack (stages E4–E5)</h4>
 <dl class="comp"><dt>Role</dt><dd>Builds the output words: header first, then the code bits.</dd>
@@ -597,7 +609,7 @@ dl.comp dd { margin: 0; }
 <figure><img src="figs/enc_pack.svg" alt="Bit packer block diagram" style="width:150mm"></figure>
 <p class="cap"><b>Figure 35.</b> Header mux and bit packer.</p>
 <h4>9.2.6 sync_fifo (encoder output)</h4>
-<p>64 × 32 FIFO of §8.5 between enc_pack and m_enc_axis; depth set by the FIFO_DEPTH parameter <span class="st O">OPEN</span>.</p>
+<p>64 × 32 FIFO of §8.5 between enc_pack and m_enc_axis; depth set by the FIFO_DEPTH parameter <span class="st A">AGREED</span>. The same FIFO sits at the other three stream ports; ASYNC_AXI selects the asynchronous version (§8.7.4).</p>
 <h4>9.2.7 enc_ctrl</h4>
 <dl class="comp"><dt>Role</dt><dd>Sequences a frame and handles errors (§7.1, §7.7).</dd>
 <dt>Behaviour</dt><dd>Samples the configuration at START; drives BUSY, DONE, ERR and the error code; enables the datapath; requests the header and the final flush.</dd></dl>
@@ -614,7 +626,7 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 37.</b> Bit window and header parser.</p>
 <h4>9.3.3 dec_huff (stage D1)</h4>
 <dl class="comp"><dt>Role</dt><dd>Decodes one canonical Huffman code word per cycle.</dd>
-<dt>Behaviour</dt><dd>For every length l = 1…15 the top l bits are compared against that length’s code range; a priority encoder picks the shortest match; index = base[l] + (code − first[l]) selects the symbol from a 256-entry sorted list. Value (V) and length (C) tables alternate. No match within 15 bits → DEC_BAD_CODE.</dd>
+<dt>Behaviour</dt><dd>For every length l = 1…15 the top l bits are compared against that length’s code range; a priority encoder picks the shortest match; index = base[l] + (code − first[l]) selects the symbol from a 256-entry sorted list. Value (V) and length (C) tables alternate. No match within 15 bits → DEC_BAD_CODE. The trained tables are complete (Kraft sum = 1), so with them every pattern matches and DEC_BAD_CODE cannot occur; corruption shows up as DEC_RUN_OVERFLOW, DEC_TRUNCATED, or not at all (hence decision 30).</dd>
 <dt>Latency</dt><dd>1 cycle per code word; critical path 2.</dd></dl>
 <figure><img src="figs/dec_huff.svg" alt="Canonical Huffman decoder" style="width:155mm"></figure>
 <p class="cap"><b>Figure 38.</b> Canonical Huffman decoder.</p>
@@ -623,7 +635,7 @@ dl.comp dd { margin: 0; }
 <dt>Behaviour</dt><dd>Loads the value and a down-counter; outputs the value while the counter is non-zero. Counts pixels against W × H (DEC_RUN_OVERFLOW) and detects an early TLAST (DEC_TRUNCATED).</dd></dl>
 <h4>9.3.5 dec_invpq (stage D3)</h4>
 <dl class="comp"><dt>Role</dt><dd>Rebuilds pixels: x̂ = clip(p + q·s), with p the previous x̂ (0 at a row start or with the predictor off).</dd>
-<dt>Behaviour</dt><dd>Uses the same <span class="mono">reconstruct()</span> function as enc_predq, so encoder and decoder agree bit for bit.</dd></dl>
+<dt>Behaviour</dt><dd>Uses the same <span class="mono">reconstruct()</span> function as enc_predq, so encoder and decoder agree bit for bit. In lossless mode it adds with 8-bit wrap-around instead of clipping, because the 9-bit q of the encoder is not recoverable from the 8-bit symbol.</dd></dl>
 <h4>9.3.6 dec_pack (stage D4)</h4>
 <p>Collects 4 pixels per 32-bit beat on m_dec_axis; TUSER on the first beat, TLAST (and TKEEP for a partial beat) on the last.</p>
 <h4>9.3.7 dec_ctrl</h4>
@@ -635,7 +647,7 @@ dl.comp dd { margin: 0; }
 <h4>9.4.1 quadpix_pkg</h4>
 <p>Parameters (PIXEL_W, AXIS_W, FIFO_DEPTH, MAX_CODE_W, RUN_MAX), header constants, register offsets and bit positions, the step and error-code enumerations, and the shared <span class="mono">quantize()</span> and <span class="mono">reconstruct()</span> functions. Written and tested (<span class="mono">rtl/quadpix_pkg.sv</span>).</p>
 <h4>9.4.2 Huffman ROMs</h4>
-<p>Four 256-entry tables per engine: value and length codes, each for predictor on and off; 19 bits per entry (4-bit length + 15-bit code). Trained on images 1–15 of every category; exported as <span class="mono">rom_*.hex</span>. Step-3 tables still to train <span class="st O">OPEN</span>.</p>
+<p>Four 256-entry tables per engine: value and length codes, each for predictor on and off; 19 bits per entry (4-bit length + 15-bit code). Trained on images 1–15 of every category, steps 1, 3 and 4 pooled (per-step tables were tested and overfit), lengths limited to 15 bits (longest used: V 15, C 12); exported as <span class="mono">rom_*.hex</span> <span class="st A">AGREED</span>. Unit test <span class="mono">matlab/tests/test_rom_tables.m</span>: canonical, prefix-free, complete, every code word decodes, 20,000-symbol round trip. Study: docs/huffman_tables.md.</p>
 
 <h2 class="pb">10. Performance</h2>
 <table>
@@ -648,7 +660,7 @@ dl.comp dd { margin: 0; }
 <tr><td>Time at CLK_DIV = N</td><td class="num">× (N + 1)</td><td>Throttle (§8.8.2)</td></tr>
 <tr><td>APB access</td><td class="num">2 pclk cycles</td><td>Zero wait states</td></tr>
 </table>
-<p class="cap"><b>Table 12.</b> Performance from the cycle model; to be replaced by RTL simulation and synthesis. Target clock <span class="st O">OPEN</span>.</p>
+<p class="cap"><b>Table 12.</b> Performance from the cycle model; to be replaced by RTL simulation and synthesis. Target clock 200 MHz <span class="st A">AGREED</span>.</p>
 
 <h2>11. Hardware resource estimate</h2>
 <table>
@@ -656,7 +668,7 @@ dl.comp dd { margin: 0; }
 <tr><td>Huffman ROMs, encoder</td><td class="num">4 × 256 × 19 bit ≈ 19.5 kbit</td><td>§9.4.2</td></tr>
 <tr><td>Huffman tables, decoder</td><td class="num">≈ 19.5 kbit</td><td>Own copy, or one dual-port ROM shared by both engines</td></tr>
 <tr><td>÷3 quantizer</td><td class="num">none</td><td>Multiply-shift replaces a 4-kbit table</td></tr>
-<tr><td>FIFOs</td><td class="num">2 × 64 × 32 bit = 4 kbit</td><td>Depth <span class="st O">OPEN</span></td></tr>
+<tr><td>FIFOs</td><td class="num">4 × 64 × 32 bit = 8 kbit</td><td>One per stream port (§8.7.4)</td></tr>
 <tr><td>Bit packer / bit reader</td><td class="num">2 × 64-bit buffers</td><td>≤ 30 bits enter per run</td></tr>
 <tr><td>Register file</td><td class="num">13 × 32 bit</td><td>Table 7</td></tr>
 <tr><td>Line buffer</td><td class="num">none</td><td>DPCM needs only the previous pixel</td></tr>
@@ -665,8 +677,8 @@ dl.comp dd { margin: 0; }
 
 <h2>12. Verification strategy</h2>
 <ul>
-  <li><b>Golden model:</b> the bit-exact MATLAB encoder/decoder, to be updated to stream version 2, closed-loop step 3 and raw mode before RTL comparison.</li>
-  <li><b>Test set:</b> 210 images plus size tests from 1 × 1 to 4K including odd sizes (480 of 480 pass on the model).</li>
+  <li><b>Golden model:</b> the bit-exact MATLAB encoder/decoder: stream version 2, closed-loop steps 1/3/4, raw mode, hardware error codes (done in v0.3). 56 test-vector cases exported to <span class="mono">rtl/tb/vectors/</span> (pixels, expected stream, expected decoded image).</li>
+  <li><b>Test set:</b> 210 images plus size tests from 1 × 1 to 4K including odd sizes (480 of 480 pass on the model, every mode including raw); Huffman ROM unit test (4 ROMs × 7 checks pass).</li>
   <li><b>Protocol checks</b> <span class="st A">AGREED</span>: SystemVerilog assertions for the rules of §8.1 and §8.2 (TVALID held until accepted, data stable while stalled, APB phase order), random TREADY/TVALID backpressure on all four ports.</li>
   <li><b>Testbench</b> <span class="st A">AGREED</span> “depending on time”: SystemVerilog testbench reading golden vectors (pixels, expected stream, per-stage traces); cocotb if time allows.</li>
   <li><b>Unit tests:</b> each component against its stage trace; the shared arithmetic is already verified (12,288 cases).</li>
@@ -675,15 +687,12 @@ dl.comp dd { margin: 0; }
 <h2 class="pb">13. Open issues</h2>
 <table>
 <tr><th style="width:5%">#</th><th style="width:30%">Issue</th><th>What is needed</th></tr>
-<tr><td>1</td><td>Clock domains</td><td>Two clocks, or one clock for the first RTL (removes P7 and quadpix_cdc).</td></tr>
-<tr><td>2</td><td>Speed change</td><td>Accept the clock-enable throttle instead of a divided clock.</td></tr>
-<tr><td>3</td><td>Huffman tables</td><td>Fixed ROM or loadable; train step-3 tables.</td></tr>
-<tr><td>4</td><td>Frames per START</td><td>Single frame or continuous streaming.</td></tr>
-<tr><td>5</td><td>Expanding images</td><td>Confirm ENC_EXPANDED + raw re-encode; decide on a header CRC.</td></tr>
-<tr><td>6</td><td>Target, clock, budget</td><td>FPGA board and/or ASIC library; 200 MHz; area limit.</td></tr>
-<tr><td>7</td><td>FIFO depth, max size, counters</td><td>Confirm 64 entries, 65535², counters kept.</td></tr>
-<tr><td>8</td><td>Golden model update</td><td>Stream version 2, closed-loop step 3, raw mode, test-vector export.</td></tr>
-<tr><td>9</td><td>TKEEP on pixel ports</td><td>Confirm adding TKEEP to s_enc_axis / m_dec_axis for widths that are not a multiple of 4 (or require W·H to be a multiple of 4).</td></tr>
+<tr><td>1</td><td>Implementation target</td><td>ASIC library or FPGA board; decides the clock-gate cell, ROM/RAM macros and the synthesis flow.</td></tr>
+<tr><td>2</td><td>Stream CRC</td><td>Accept or reject the optional CRC-32 trailer (decision 30).</td></tr>
+<tr><td>3</td><td>Decoder after an error</td><td>Accept draining s_dec_axis to TLAST (decision 31).</td></tr>
+<tr><td>4</td><td>Step-4 rounding</td><td>Confirm ties toward zero (decision 29).</td></tr>
+<tr><td>5</td><td>Register map</td><td>Confirm the map of §6 (decision 9).</td></tr>
+<tr><td>6</td><td>Detail-kept metric</td><td>Re-measure “worst detail kept” and the per-image mode rule with the closed-loop quantizer.</td></tr>
 </table>
 <p class="cap"><b>Table 14.</b> Open issues for the next review.</p>
 </body>

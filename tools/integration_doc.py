@@ -292,7 +292,7 @@ def build():
     init_flow = sequence(["Driver (CPU)", "Registers", "Engines"], [
         ("sec", "Power-on"),
         ("m", "Registers", "Engines", "presetn / aresetn released (synchronous release)", "int"),
-        ("m", "Driver (CPU)", "Registers", "R ID → 0x5150_0002   ('QP', v0.2)", "apb"),
+        ("m", "Driver (CPU)", "Registers", "R ID → 0x5150_0003   ('QP', v0.3)", "apb"),
         ("m", "Driver (CPU)", "Registers", "W IRQ_STATUS = 0x0000_001F   (clear stale bits)", "apb"),
         ("m", "Driver (CPU)", "Registers", "W CLK_DIV = 0   (full speed)", "apb"),
         ("m", "Driver (CPU)", "Registers", "W CTRL = 0x0000_0003   (both engines on)", "apb"),
@@ -363,7 +363,7 @@ def build():
 <p>In the flows below a message is written as <code>W REG = value</code> or <code>R REG → value</code>.</p>
 <h3>3.2 Register map</h3>
 <table><tr><th>Offset</th><th>Register</th><th>Access</th><th>Use</th></tr>
-<tr><td class=mono>0x000</td><td>ID</td><td>RO</td><td>0x5150_0002: 'QP', version 0.2</td></tr>
+<tr><td class=mono>0x000</td><td>ID</td><td>RO</td><td>0x5150_0003: 'QP', version 0.3</td></tr>
 <tr><td class=mono>0x004</td><td>CTRL</td><td>RW</td><td>engine on/off, START and soft-reset pulses</td></tr>
 <tr><td class=mono>0x008</td><td>ENC_MODE</td><td>RW*</td><td>compression step and predictor</td></tr>
 <tr><td class=mono>0x00C</td><td>ENC_SIZE</td><td>RW*</td><td>image width and height</td></tr>
@@ -488,7 +488,7 @@ def build():
 <tr><td>3</td><td>Stream CRC</td><td>Add CRC-32 trailer, mode bit 3, error code 14 (§7.4)</td></tr>
 <tr><td>4</td><td>Decoder after an error</td><td>Drain in_dec to TLAST so the DMA channel completes (§5.4)</td></tr>
 <tr><td>5</td><td>TKEEP on pixel channels</td><td>Add it, so W·H need not be a multiple of 4</td></tr></table>
-<div class="box info"><b>Inconsistencies found while writing this guide.</b> (1) <code>quadpix_pkg.sv</code> sets ID_VALUE to 0x5150_0001; the specification says 0x5150_0002. (2) The MATLAB golden model <code>quadpix_encode.m</code> still writes header version 1 (mode byte = pred + 2·log2(step)); the RTL and this guide use version 2 (open issue 8).</div>
+<div class="box info"><b>Fixed since v0.1 of this guide.</b> ID_VALUE in <code>quadpix_pkg.sv</code> now matches the specification (0x5150_0003, spec v0.3), and the MATLAB golden model writes header version 2. Decisions 2, 5 and 8 of the specification v0.3 are now agreed; see <code>docs/decisions_2026-12-05.md</code>.</div>
 </body></html>"""
     import re
     doc = re.sub(r'</figure>\s*(<p class="cap">.*?</p>)', r"\1</figure>", doc, flags=re.S)
