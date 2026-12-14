@@ -1,12 +1,12 @@
 // ============================================================================
 // quadpix_pkg.sv - shared parameters, register map, codes and arithmetic
 // QuadPix image compression accelerator (project 11093)
-// Source of truth: docs/arch_spec.html (QuadPix-ARCH-001 v0.1)
+// Source of truth: docs/arch_spec.html (QuadPix-ARCH-001 v0.3); see rtl/README.md
 // ============================================================================
 package quadpix_pkg;
 
   // ---------------- datapath parameters ----------------
-  parameter int PIXEL_W    = 8;      // pixel depth (only 8 supported in v0.1)
+  parameter int PIXEL_W    = 8;      // pixel depth (only 8 supported)
   parameter int AXIS_W     = 32;     // AXI4-Stream data width
   parameter int PIX_PER_BT = AXIS_W / PIXEL_W;
   parameter int MAX_CODE_W = 15;     // longest Huffman code word

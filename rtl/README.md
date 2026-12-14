@@ -1,0 +1,93 @@
+# QuadPix RTL
+
+SystemVerilog for the QuadPix encoder/decoder accelerator (project 11093).
+Source of truth: `docs/arch_spec.pdf` (QuadPix-ARCH-001 v0.3), `docs/uarch_plan.pdf`,
+`docs/decisions_2026-12-05.md`. Golden model: `matlab/accel/quadpix_encode.m`, `quadpix_decode.m`.
+
+```
+make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g2012)
+```
+
+## Layout and status
+
+| File | Block | Status |
+|---|---|---|
+| `quadpix_pkg.sv` | parameters, register map, error codes, `quantize()` / `reconstruct()` | done, tested (`tb_pkg_arith`) |
+| `quadpix_top.sv` | ports, resets, register file, CDC, clock control, 4 stream FIFOs, engines | wired |
+| `common/sync_2ff.sv` | 2-FF synchronizer (levels) | done |
+| `common/toggle_sync.sv` | pulse synchronizer | done |
+| `common/reset_sync.sv` | async assert / sync release reset | done |
+| `common/clock_gate.sv` | latch + AND clock gate, replaceable cell | done |
+| `common/stream_fifo.sv` | valid/ready FIFO, `ASYNC = 0/1` (Gray pointers) | done, tested (`tb_stream_fifo`) |
+| `mem/huff_rom.sv` | one Huffman table, synchronous read, `$readmemh` | done, tested (via `tb_enc_front`) |
+| `ctrl/quadpix_apb_regs.sv` | APB4 slave, 13 registers, IRQ | written, partly tested (`tb_top_smoke`) |
+| `ctrl/quadpix_cdc.sv` | all pclk ↔ core crossings | written, partly tested (`tb_top_smoke`) |
+| `ctrl/quadpix_clk_ctrl.sv` | throttle, on/off, soft resets | written, untested |
+| `enc/enc_unpack.sv` | E0 beats → pixels, position, input checks | **skeleton: to write** |
+| `enc/enc_predq.sv` | E1 closed-loop predict + quantize | done, tested (`tb_enc_front`) |
+| `enc/enc_rle.sv` | E2 runs 1–256 | done, tested (`tb_enc_front`) |
+| `enc/enc_huff.sv` | E3 code lookup (4 ROMs), raw literal | done, tested (`tb_enc_front`) |
+| `enc/enc_pack.sv` | E4/E5 header, bit packer, flush, TKEEP | **skeleton: to write** |
+| `enc/enc_ctrl.sv` | encoder FSM, config latch, errors, cycles | **skeleton: to write** |
+| `enc/quadpix_enc.sv` | encoder wrapper | wired |
+| `dec/dec_bitread.sv` | D0 header parser + bit window | **skeleton: to write** |
+| `dec/dec_huff.sv` | D1 canonical Huffman decoder | **skeleton: to write** |
+| `dec/dec_runexp.sv` | D2 run expander | done, tested (`tb_dec_back`) |
+| `dec/dec_invpq.sv` | D3 inverse predict + de-quantize | done, tested (`tb_dec_back`) |
+| `dec/dec_pack.sv` | D4 pixels → beats, TUSER/TLAST/TKEEP | **skeleton: to write** |
+| `dec/dec_ctrl.sv` | decoder FSM, header results, errors, cycles | **skeleton: to write** |
+| `dec/quadpix_dec.sv` | decoder wrapper | wired |
+
+Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST** block in its header.
+
+## Tests
+
+| Target | What it checks |
+|---|---|
+| `make lint` | whole design compiles (`-Wall`) |
+| `make test_fifo` | `stream_fifo` sync + async at 3 clock ratios, 4 × 4000 words, order and no loss |
+| `make test_front` | E1→E2→E3 on all 56 vector cases: reconstructed pixels, run count and **payload bytes byte-exact** vs the golden model; random throttle and back-pressure |
+| `make test_back` | E1→E2→D2→D3 loopback on all 56 cases: decoded pixels, first/last flags |
+| `make test_smoke` | `quadpix_top` over APB: ID, reset values, PSTRB, PSLVERR, CDC of EN/GATED |
+| `make test_arith` | dumps the `quantize()`/`reconstruct()` table (compared with Python) |
+
+Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `index.txt`
+(`name W H step pred stream_bytes runs`, step 0 = raw), exported by `matlab/tests/export_test_vectors.m`.
+
+## Order of work (milestones M2–M4)
+
+1. **`enc_pack`**: test it with the code words of the already-tested E1–E3 chain against `<case>_enc.hex` (the expected header is already checked in `tb_enc_front`).
+2. **`enc_unpack`** and **`enc_ctrl`**, then `tb_quadpix_enc.sv`: full encoder, beats in, stream out, every case. **= M2**
+3. Export the canonical decoder tables from MATLAB (`dec_*.hex`, see `dec_huff.sv`), then **`dec_bitread`**, **`dec_huff`**, **`dec_pack`**, **`dec_ctrl`**, `tb_quadpix_dec.sv`. **= M3**
+4. `tb_quadpix_top.sv`: driver-style test (configure over APB, stream through, IRQ, status), corrupted streams, soft reset, throttle. **= M4**
+5. Protocol assertions (AXI-Stream: data stable while `valid & !ready`; APB phase order), random back-pressure on all four ports.
+6. The 210-image regression (needs a vector export of the full images).
+
+## Design rules
+
+1. **A FIFO at every stream port** (in `quadpix_top`), parameter `ASYNC_AXI`. No logic between a port and its FIFO; protocol checks live after it, in the engine.
+2. **The core never sees `aclk` by name**: it runs on `cclk` (`assign cclk = aclk` today). Going to three clocks = make `cclk` a port + `ASYNC_AXI = 1`.
+3. **The throttle (`ce`) acts on the core side only**; port TREADY comes from the FIFOs.
+4. **One `reset_sync` per clock**, even while clocks are shared.
+5. **Every pclk ↔ core signal goes through `quadpix_cdc`**, except quasi-static configuration (stable while busy) and `res_*` results (read only after DONE/ERR).
+6. **Valid/ready everywhere**: `in_ready = ce && (!out_valid || out_ready)` for a plain register stage; data held while stalled.
+7. **Encoder and decoder share the arithmetic** (`quadpix_pkg`). Exception: lossless decode uses `x = (p + sym) mod 256` (see `dec_invpq.sv`).
+8. **Technology-specific cells in one wrapper each** (`clock_gate`, `huff_rom`, FIFO memory): decision 4 (ASIC or FPGA) is still open.
+
+## Conventions
+
+- Files: one module per file, file name = module name. Active-low resets `*_rst_n`, async assert.
+- `always_ff` for flops, continuous `assign` for datapath logic. **Avoid `always_comb` that writes and reads the same variable**: Icarus can re-trigger it forever at zero delay (this hung `dec_invpq`).
+- Testbenches drive and sample on the **falling** clock edge (the DUT only changes on rising edges), print exactly one `PASS ...` or `FAIL ...` line, and read files relative to `rtl/`.
+- Icarus limits met so far: no joining of string parameters at elaboration (join at run time, see `huff_rom`), no whole-array literal assignment, `$fgets` needs a `reg`, `$urandom(seed)` needs a variable.
+- Defines: `QPX_GATE_CLOCKS` (real ICG per engine; default is clock enables), `QPX_FPGA`, `QPX_ASIC_ICG` (see `clock_gate.sv`).
+
+## Decisions to confirm (found while writing)
+
+| # | Question | Current choice in RTL |
+|---|---|---|
+| 1 | Reset value of CTRL.ENC_EN / DEC_EN | 0: engines off (gated) until software enables them |
+| 2 | When is STATUS.CFG_IGNORED cleared? | at the next ENC_START write (and IRQ_STATUS bit by W1C) |
+| 3 | START while EN = 0 | pulse is lost; could be flagged as CFG_IGNORED |
+| 4 | After an input error, drain the input stream to TLAST? | open (decisions 2026-12-05) - proposal: yes |
+| 5 | Clock gating on by default? | no: clock enables (simulation-safe, FPGA-friendly); `QPX_GATE_CLOCKS` for ASIC |

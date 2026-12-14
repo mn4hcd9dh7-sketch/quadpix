@@ -1,0 +1,66 @@
+# QuadPix RTL - build and test with Icarus Verilog (iverilog -g2012)
+# Run from rtl/ (paths to tb/vectors and ../matlab/accel ROMs are relative):
+#   make            lint + every test
+#   make lint       compile the whole design (top level) with warnings
+#   make test_fifo  stream_fifo, sync and async, random push/pop
+#   make test_front encoder E1-E3 vs golden vectors (pixels, runs, payload bytes)
+#   make test_back  E1-E2 -> decoder D2-D3 loopback vs golden vectors
+#   make test_smoke quadpix_top APB register access
+#   make clean
+# Add a test: write tb/tb_<name>.sv that prints "PASS ..." or "FAIL ...",
+# then add a test_<name> target below and list it in TESTS.
+
+IVERILOG ?= iverilog -g2012
+VVP      ?= vvp -n
+BUILD    := build
+# messages Icarus prints for constructs it accepts but does not optimize
+QUIET    := grep -v -e "sorry: Case unique" -e "constant selects" -e "timescale" || true
+
+PKG    := quadpix_pkg.sv
+COMMON := common/sync_2ff.sv common/toggle_sync.sv common/reset_sync.sv common/clock_gate.sv common/stream_fifo.sv
+MEM    := mem/huff_rom.sv
+CTRL   := ctrl/quadpix_apb_regs.sv ctrl/quadpix_cdc.sv ctrl/quadpix_clk_ctrl.sv
+ENC    := enc/enc_unpack.sv enc/enc_predq.sv enc/enc_rle.sv enc/enc_huff.sv enc/enc_pack.sv enc/enc_ctrl.sv enc/quadpix_enc.sv
+DEC    := dec/dec_bitread.sv dec/dec_huff.sv dec/dec_runexp.sv dec/dec_invpq.sv dec/dec_pack.sv dec/dec_ctrl.sv dec/quadpix_dec.sv
+RTL    := $(PKG) $(COMMON) $(MEM) $(CTRL) $(ENC) $(DEC) quadpix_top.sv
+
+TESTS  := test_fifo test_front test_back test_smoke
+
+.PHONY: all lint test $(TESTS) test_arith clean
+all: lint test
+test: $(TESTS)
+
+$(BUILD):
+	@mkdir -p $(BUILD)
+
+lint: | $(BUILD)
+	@$(IVERILOG) -Wall -s quadpix_top -o $(BUILD)/top.vvp $(RTL) 2>&1 | $(QUIET)
+	@test -f $(BUILD)/top.vvp && echo "PASS lint: quadpix_top compiles"
+
+# $(call run,<name>,<files>)
+define run
+	@rm -f $(BUILD)/$(1).vvp
+	@$(IVERILOG) -o $(BUILD)/$(1).vvp $(2) 2>&1 | $(QUIET)
+	@$(VVP) $(BUILD)/$(1).vvp > $(BUILD)/$(1).log 2>&1; grep -v "sorry" $(BUILD)/$(1).log | grep -E "^(PASS|FAIL)|FAIL " | head -20
+	@grep -q "^PASS" $(BUILD)/$(1).log
+endef
+
+test_fifo: | $(BUILD)
+	$(call run,tb_stream_fifo,common/sync_2ff.sv common/stream_fifo.sv tb/tb_stream_fifo.sv)
+
+test_front: | $(BUILD)
+	$(call run,tb_enc_front,$(PKG) $(MEM) enc/enc_predq.sv enc/enc_rle.sv enc/enc_huff.sv tb/tb_enc_front.sv)
+
+test_back: | $(BUILD)
+	$(call run,tb_dec_back,$(PKG) enc/enc_predq.sv enc/enc_rle.sv dec/dec_runexp.sv dec/dec_invpq.sv tb/tb_dec_back.sv)
+
+test_smoke: | $(BUILD)
+	$(call run,tb_top_smoke,$(RTL) tb/tb_top_smoke.sv)
+
+# quantize()/reconstruct() table, compared with Python earlier (prints all 12,288 cases)
+test_arith: | $(BUILD)
+	@$(IVERILOG) -o $(BUILD)/arith.vvp $(PKG) tb/tb_pkg_arith.sv 2>&1 | $(QUIET)
+	@$(VVP) $(BUILD)/arith.vvp > $(BUILD)/arith.log 2>&1; echo "wrote $(BUILD)/arith.log"
+
+clean:
+	rm -rf $(BUILD)
