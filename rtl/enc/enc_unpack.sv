@@ -1,30 +1,22 @@
 // ============================================================================
-// enc_unpack.sv - stage E0: 32-bit beats -> one pixel per cycle, position, checks
-// Spec: arch_spec §8.2.3-8.2.4 (TKEEP, TUSER, TLAST), §9.2.1; uarch Table 1 (E0);
-//       errors §7.7 codes 1 and 2; decision 13 (TKEEP on all ports)
-//                                                       status: SKELETON - to write
-// ---------------------------------------------------------------------------
-// WHAT TO WRITE HERE
-//  1. Beat register: accept a beat (in_ready) only when the previous one is
-//     used up; keep tdata, tkeep, tlast, tuser.
-//  2. Lane counter 0..3: output pixel = tdata[8*lane +: 8] (byte 0 first,
-//     uarch decision 8). Skip lanes with tkeep = 0 (only the last beat of a
-//     frame may be partial). One pixel per enabled cycle (out_valid/out_ready).
-//  3. Position: col (16 b), row (16 b), cnt (32 b). out_first_col = (col == 0),
-//     out_last = (cnt == W*H - 1). Wrap col at W-1. Clear all at 'start'.
-//  4. Checks (report to enc_ctrl as 1-cycle pulses, then stop accepting):
-//     - err_no_sof:  first beat of the frame has tuser = 0          (code 2)
-//     - err_size:    tlast on a beat that does not hold pixel W*H-1,
-//                    or pixel W*H-1 reached on a beat without tlast (code 1)
-//     Decide: what happens to the rest of a bad frame? (proposal: drain the
-//     input to tlast so the DMA is not stuck - see Integration Guide §5.4)
-//  5. Throughput: 1 pixel per cycle means TREADY high 1 cycle in 4. To keep
-//     the pipeline full, accept the next beat in the same cycle the last lane
-//     of the current one leaves (same trick as dec_runexp).
-// HOW TO TEST (tb_enc_unpack.sv, to write)
-//  - widths 1, 3, 4, 5, 33 (partial last beat, TKEEP 0001/0011/0111)
-//  - random TVALID gaps and random out_ready; compare against <case>_pix.hex
-//  - missing TUSER, TLAST one beat early / late -> correct error pulse
+// enc_unpack.sv - stage E0: 32-bit beats -> one pixel per clock, position, checks
+// Spec: arch_spec §8.2.3-8.2.4 (TKEEP, TUSER, TLAST), §9.2.1; errors §7.7 codes 1, 2;
+//       decision 13 (TKEEP on all ports); uarch_spec §3.1
+//                                                       status: DONE, tested (tb_quadpix_enc)
+// Registers : beat (b_valid, b_data, b_keep, b_last), lane, col, cnt,
+//             active (frame open), first (no beat taken yet), stop (after an error)
+// Pixel out : out_px = b_data[8*lane +: 8] (byte 0 first), out_valid = b_valid && !stop,
+//             out_first_col = (col == 0), out_last = (cnt == npix - 1)
+// Beat in   : in_ready = ce && active && !stop && !took_last
+//                        && (!b_valid || (take && lane_last))   -> no bubble between beats
+//             lane_last = (lane == 3) || !b_keep[lane + 1]     (only the last beat is partial)
+// Checks    : err_no_sof - the first beat of the frame has tuser = 0 (code 2); it is not used
+//             err_size   - a pixel leaves with (b_last && lane_last) != out_last (code 1):
+//                          TLAST too early, too late, or extra bytes after the last pixel
+//             Both are 1-clock pulses to enc_ctrl; E0 then stops (stop = 1) until the
+//             next frame_start. Pixels never enter before frame_start (active = 0), so
+//             early beats simply wait in the input FIFO.
+// 'start' (frame_start) is taken on any clock, ce or not.
 // ============================================================================
 module enc_unpack (
   input  logic        clk,
@@ -50,13 +42,47 @@ module enc_unpack (
   output logic        err_no_sof,
   output logic        err_size
 );
-  // TODO: implement (see the notes above). Safe idle values for now.
-  assign in_ready      = 1'b0;
-  assign out_valid     = 1'b0;
-  assign out_px        = '0;
-  assign out_first_col = 1'b0;
-  assign out_last      = 1'b0;
-  assign err_no_sof    = 1'b0;
-  assign err_size      = 1'b0;
-  wire unused_ok = &{1'b0, clk, rst_n, ce, start, width, npix, in_valid, in_data, in_keep, in_last, in_user, out_ready};
+  logic        b_valid, b_last, active, first, stop, took_last;
+  logic [31:0] b_data;
+  logic [3:0]  b_keep;
+  logic [1:0]  lane;
+  logic [15:0] col;
+  logic [31:0] cnt;
+
+  assign out_valid     = b_valid && !stop;
+  assign out_px        = b_data[8*lane +: 8];
+  assign out_first_col = (col == 16'd0);
+  assign out_last      = (cnt == npix - 32'd1);
+
+  wire lane_last = (lane == 2'd3) || !b_keep[lane + 2'd1];
+  wire take      = out_valid && out_ready;                  // out_ready already contains ce
+  assign in_ready = ce && active && !stop && !took_last && (!b_valid || (take && lane_last));
+  wire load      = in_valid && in_ready;
+  wire bad_sof   = load && first && !in_user;
+  wire bad_size  = take && ((b_last && lane_last) != out_last);
+
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) begin
+      b_valid <= 1'b0; b_last <= 1'b0; b_data <= '0; b_keep <= '0; lane <= '0;
+      col <= '0; cnt <= '0; active <= 1'b0; first <= 1'b0; stop <= 1'b0; took_last <= 1'b0;
+      err_no_sof <= 1'b0; err_size <= 1'b0;
+    end else if (start) begin
+      b_valid <= 1'b0; lane <= '0; col <= '0; cnt <= '0;
+      active <= 1'b1; first <= 1'b1; stop <= 1'b0; took_last <= 1'b0;
+      err_no_sof <= 1'b0; err_size <= 1'b0;
+    end else begin
+      err_no_sof <= bad_sof;
+      err_size   <= bad_size;
+      if (bad_sof || bad_size) stop <= 1'b1;
+      if (take) begin
+        cnt  <= cnt + 32'd1;
+        col  <= (col == width - 16'd1) ? 16'd0 : col + 16'd1;
+        lane <= lane + 2'd1;
+        if (lane_last) begin b_valid <= 1'b0; lane <= 2'd0; end
+      end
+      if (load && !bad_sof) begin
+        b_valid <= 1'b1; b_data <= in_data; b_keep <= in_keep; b_last <= in_last;
+        first <= 1'b0; took_last <= in_last;
+      end
+    end
 endmodule

@@ -5,8 +5,10 @@
 #   make test_fifo  stream_fifo, sync and async, random push/pop
 #   make test_front encoder E1-E3 vs golden vectors (pixels, runs, payload bytes)
 #   make test_pack  encoder E1-E5 vs golden streams, word by word (TKEEP, TLAST, counts)
+#   make test_enc   whole encoder engine: every case, speed, error codes 1-3
 #   make test_back  E1-E2 -> decoder D2-D3 loopback vs golden vectors
 #   make test_smoke quadpix_top APB register access
+#   make test_top_enc  images through quadpix_top: APB, DMA streams, irq, registers
 #   make test_ctrl  control path: START/SRST rules, interrupts, FIFO reset,
 #                   throttle, on/off - 3 builds (sync/async FIFO, gated clocks)
 #   make clean
@@ -27,7 +29,7 @@ ENC    := enc/enc_unpack.sv enc/enc_predq.sv enc/enc_rle.sv enc/enc_huff.sv enc/
 DEC    := dec/dec_bitread.sv dec/dec_huff.sv dec/dec_runexp.sv dec/dec_invpq.sv dec/dec_pack.sv dec/dec_ctrl.sv dec/quadpix_dec.sv
 RTL    := $(PKG) $(COMMON) $(MEM) $(CTRL) $(ENC) $(DEC) quadpix_top.sv
 
-TESTS  := test_fifo test_front test_pack test_back test_smoke test_ctrl
+TESTS  := test_fifo test_front test_pack test_enc test_back test_smoke test_ctrl test_top_enc
 
 .PHONY: all lint test $(TESTS) test_arith clean
 all: lint test
@@ -57,6 +59,9 @@ test_front: | $(BUILD)
 test_pack: | $(BUILD)
 	$(call run,tb_enc_pack,$(PKG) $(MEM) enc/enc_predq.sv enc/enc_rle.sv enc/enc_huff.sv enc/enc_pack.sv tb/tb_enc_pack.sv)
 
+test_enc: | $(BUILD)
+	$(call run,tb_quadpix_enc,$(PKG) $(MEM) $(ENC) tb/tb_quadpix_enc.sv)
+
 test_back: | $(BUILD)
 	$(call run,tb_dec_back,$(PKG) enc/enc_predq.sv enc/enc_rle.sv dec/dec_runexp.sv dec/dec_invpq.sv tb/tb_dec_back.sv)
 
@@ -67,6 +72,9 @@ test_ctrl: | $(BUILD)
 	$(call run,tb_ctrl_sync,-Ptb_ctrl.PHALF=7.0 -Ptb_ctrl.ASYNC=0 $(RTL) tb/tb_ctrl.sv)
 	$(call run,tb_ctrl_async,-Ptb_ctrl.PHALF=50.0 -Ptb_ctrl.ASYNC=1 $(RTL) tb/tb_ctrl.sv)
 	$(call run,tb_ctrl_gated,-DQPX_GATE_CLOCKS -Ptb_ctrl.PHALF=3.0 -Ptb_ctrl.ASYNC=0 $(RTL) tb/tb_ctrl.sv)
+
+test_top_enc: | $(BUILD)
+	$(call run,tb_top_enc,$(RTL) tb/tb_top_enc.sv)
 
 # quantize()/reconstruct() table, compared with Python earlier (prints all 12,288 cases)
 test_arith: | $(BUILD)

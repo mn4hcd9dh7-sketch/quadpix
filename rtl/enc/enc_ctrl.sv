@@ -1,33 +1,22 @@
 // ============================================================================
 // enc_ctrl.sv - encoder control FSM, configuration latch, errors, cycle counter
-// Spec: arch_spec §7.1, §7.7, §7.9, §9.2.7 (Figure: enc_fsm); decisions #5
-//       (one image per START), #9 (cycle counters)      status: SKELETON - to write
-// ---------------------------------------------------------------------------
-// WHAT TO WRITE HERE
-//  States: IDLE -> HEADER -> STREAM -> FLUSH -> DONE, and ERROR from any
-//  active state. (HEADER/FLUSH may be handled inside enc_pack; then the FSM
-//  only waits for enc_pack's 'done'.)
-//  1. IDLE: on 'start' (aclk pulse from quadpix_cdc) latch step, pred, width,
-//     height into *_q (the APB values are quasi-static: safe to sample now).
-//     Check config: width == 0, height == 0 -> ERROR with ERR_ENC_BAD_CONFIG.
-//     Otherwise pulse 'frame_start' to the datapath (clears counters, makes
-//     enc_pack write the header) and go busy.
-//  2. STREAM: wait for enc_pack 'done' -> DONE. On err_no_sof / err_size from
-//     enc_unpack -> ERROR with code 2 / 1.
-//  3. DONE: busy = 0, done = 1; the next 'start' begins a new frame.
-//     ERROR: err = 1, err_code held; left ONLY by the engine reset (soft
-//     reset), never by 'start' (spec Figure 36): the pipeline still holds part
-//     of the bad frame and would mix it into the next one (uarch R9). The
-//     register file already rejects START while ERR is set.
-//     'start' is a single pulse that ignores ce: store it in start_pend.
-//  4. cycles: count enabled cycles (ce = 1) from start to done; hold after.
-//  5. npix = width_q * height_q (32-bit), computed once at start (one
-//     multiplier, or a few cycles of shift/add - it is off the critical path).
-//  6. Soft reset is handled by the engine reset (quadpix_clk_ctrl), not here.
-// Full state table: docs/uarch_spec.pdf §3.6 (states IDLE, SETUP, RUN, DONE, ERROR).
-// HOW TO TEST
-//  - inside tb_quadpix_enc.sv: start/done sequence, bad config, missing SOF,
-//    early/late TLAST, a second frame after DONE and after ERROR.
+// Spec: arch_spec §7.1, §7.7, §7.9, §9.2.7 (Figure 36); decisions #5 (one image
+//       per START), #9 (cycle counters); uarch_spec §3.6
+//                                                       status: DONE, tested (tb_quadpix_enc)
+// States
+//   IDLE  : busy = done = err = 0.                      start -> SETUP
+//   SETUP : busy = 1; config latched; npix = W * H.     W or H = 0 -> ERROR (code 3)
+//                                                       else frame_start -> RUN
+//   RUN   : busy = 1.                                   enc_pack done -> DONE
+//                                                       err_no_sof -> ERROR (2), err_size -> ERROR (1)
+//   DONE  : done = 1, results held.                     start -> SETUP
+//   ERROR : err = 1, code held.                         only the engine reset leaves it
+// The spec's HEADER, STREAM and FLUSH states are inside RUN (enc_pack's hdr_cnt and
+// last_seen tell them apart). ERROR ignores START because the pipeline still holds
+// part of the bad frame (uarch R9); the register file already rejects such a START.
+// The FSM runs on every clock, not only when ce = 1, so the single-clock 'start'
+// pulse is never missed (this plays the role of start_pend in uarch §3.6).
+// cycles counts the enabled clocks (ce = 1) from START to DONE / ERROR.
 // ============================================================================
 module enc_ctrl
   import quadpix_pkg::*;
@@ -52,25 +41,47 @@ module enc_ctrl
   input  logic        err_no_sof,
   input  logic        err_size,
   input  logic        pack_done,
-  // status (levels, aclk)
+  // status (levels, core clock)
   output logic        busy,
   output logic        done,
   output logic        err,
   output err_e        err_code,
   output logic [31:0] cycles
 );
-  // TODO: implement the FSM (see the notes above). Safe idle values for now.
-  assign step_q      = STEP_LOSSLESS;
-  assign pred_q      = 1'b0;
-  assign width_q     = '0;
-  assign height_q    = '0;
-  assign npix_q      = '0;
-  assign frame_start = 1'b0;
-  assign busy        = 1'b0;
-  assign done        = 1'b0;
-  assign err         = 1'b0;
-  assign err_code    = ERR_NONE;
-  assign cycles      = '0;
-  wire unused_ok = &{1'b0, clk, rst_n, ce, start, cfg_step, cfg_pred, cfg_width, cfg_height,
-                     err_no_sof, err_size, pack_done};
+  typedef enum logic [2:0] {S_IDLE, S_SETUP, S_RUN, S_DONE, S_ERROR} state_e;
+  state_e st;
+
+  assign busy = (st == S_SETUP) || (st == S_RUN);
+  assign done = (st == S_DONE);
+  assign err  = (st == S_ERROR);
+
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) begin
+      st <= S_IDLE; step_q <= STEP_LOSSLESS; pred_q <= 1'b0; width_q <= '0; height_q <= '0;
+      npix_q <= '0; frame_start <= 1'b0; err_code <= ERR_NONE; cycles <= '0;
+    end else begin
+      frame_start <= 1'b0;
+      if (busy && ce) cycles <= cycles + 32'd1;
+      unique case (st)
+        S_IDLE, S_DONE:
+          if (start) begin
+            step_q <= cfg_step; pred_q <= cfg_pred; width_q <= cfg_width; height_q <= cfg_height;
+            err_code <= ERR_NONE; cycles <= '0;
+            st <= S_SETUP;
+          end
+        S_SETUP: begin
+          npix_q <= width_q * height_q;
+          if (width_q == 16'd0 || height_q == 16'd0) begin
+            err_code <= ERR_ENC_BAD_CONFIG; st <= S_ERROR;
+          end else begin
+            frame_start <= 1'b1; st <= S_RUN;
+          end
+        end
+        S_RUN:
+          if (err_no_sof)     begin err_code <= ERR_ENC_NO_SOF;        st <= S_ERROR; end
+          else if (err_size)  begin err_code <= ERR_ENC_SIZE_MISMATCH; st <= S_ERROR; end
+          else if (pack_done) st <= S_DONE;
+        default: ;                                   // S_ERROR: only the reset leaves it
+      endcase
+    end
 endmodule
