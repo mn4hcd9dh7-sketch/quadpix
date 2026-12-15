@@ -4,6 +4,7 @@
 #   make lint       compile the whole design (top level) with warnings
 #   make test_fifo  stream_fifo, sync and async, random push/pop
 #   make test_front encoder E1-E3 vs golden vectors (pixels, runs, payload bytes)
+#   make test_pack  encoder E1-E5 vs golden streams, word by word (TKEEP, TLAST, counts)
 #   make test_back  E1-E2 -> decoder D2-D3 loopback vs golden vectors
 #   make test_smoke quadpix_top APB register access
 #   make test_ctrl  control path: START/SRST rules, interrupts, FIFO reset,
@@ -26,7 +27,7 @@ ENC    := enc/enc_unpack.sv enc/enc_predq.sv enc/enc_rle.sv enc/enc_huff.sv enc/
 DEC    := dec/dec_bitread.sv dec/dec_huff.sv dec/dec_runexp.sv dec/dec_invpq.sv dec/dec_pack.sv dec/dec_ctrl.sv dec/quadpix_dec.sv
 RTL    := $(PKG) $(COMMON) $(MEM) $(CTRL) $(ENC) $(DEC) quadpix_top.sv
 
-TESTS  := test_fifo test_front test_back test_smoke test_ctrl
+TESTS  := test_fifo test_front test_pack test_back test_smoke test_ctrl
 
 .PHONY: all lint test $(TESTS) test_arith clean
 all: lint test
@@ -52,6 +53,9 @@ test_fifo: | $(BUILD)
 
 test_front: | $(BUILD)
 	$(call run,tb_enc_front,$(PKG) $(MEM) enc/enc_predq.sv enc/enc_rle.sv enc/enc_huff.sv tb/tb_enc_front.sv)
+
+test_pack: | $(BUILD)
+	$(call run,tb_enc_pack,$(PKG) $(MEM) enc/enc_predq.sv enc/enc_rle.sv enc/enc_huff.sv enc/enc_pack.sv tb/tb_enc_pack.sv)
 
 test_back: | $(BUILD)
 	$(call run,tb_dec_back,$(PKG) enc/enc_predq.sv enc/enc_rle.sv dec/dec_runexp.sv dec/dec_invpq.sv tb/tb_dec_back.sv)

@@ -54,7 +54,7 @@ td:first-child { white-space: nowrap; } table.wrap td:first-child { white-space:
 <tr><td>enc_predq</td><td>E1</td><td>enc/enc_predq.sv</td><td class="ok">done</td><td>tb_enc_front, 56 vectors</td></tr>
 <tr><td>enc_rle</td><td>E2</td><td>enc/enc_rle.sv</td><td class="ok">done</td><td>tb_enc_front</td></tr>
 <tr><td>enc_huff + huff_rom</td><td>E3</td><td>enc/enc_huff.sv, mem/huff_rom.sv</td><td class="ok">done</td><td>tb_enc_front</td></tr>
-<tr><td>enc_pack</td><td>E4, E5</td><td>enc/enc_pack.sv</td><td class="todo">to write</td><td>model only</td></tr>
+<tr><td>enc_pack</td><td>E4, E5</td><td>enc/enc_pack.sv</td><td class="ok">done</td><td>tb_enc_pack, 56 vectors, every byte</td></tr>
 <tr><td>enc_ctrl</td><td>–</td><td>enc/enc_ctrl.sv</td><td class="todo">to write</td><td>–</td></tr>
 <tr><td>dec_bitread</td><td>D0</td><td>dec/dec_bitread.sv</td><td class="todo">to write</td><td>model only</td></tr>
 <tr><td>dec_huff</td><td>D1</td><td>dec/dec_huff.sv</td><td class="todo">to write</td><td>model only</td></tr>
@@ -327,10 +327,10 @@ START hand-over : start_out = (start | hold) && rst_n ; hold = (start | hold) &&
 <tr><td>§7.5</td><td>On/off, soft reset</td><td>§5.3</td><td>quadpix_clk_ctrl</td><td>tb_ctrl T5–T7, T9</td><td class="ok">match (S2, S3)</td></tr>
 <tr><td>§7.6, §8.8.2</td><td>Throttle 1 of N+1</td><td>§2.1, §5.3</td><td>quadpix_clk_ctrl</td><td>tb_ctrl T8; random ce in tb_enc_front, tb_dec_back</td><td class="ok">match (S1)</td></tr>
 <tr><td>§7.7</td><td>Codes 1–3, 8–13, never hang</td><td>§3.1, §4.1, §4.2</td><td>to write</td><td>model: codes 1, 2, 8–10, 12, 13; 3,000 damaged streams</td><td class="part">model only</td></tr>
-<tr><td>§7.8</td><td>ENC_EXPANDED, raw mode</td><td>§3.5</td><td>to write</td><td>raw path: tb_enc_front</td><td class="part">model only</td></tr>
+<tr><td>§7.8</td><td>ENC_EXPANDED, raw mode</td><td>§3.5</td><td>enc_pack</td><td>tb_enc_pack (EXPANDED, raw streams)</td><td class="ok">match</td></tr>
 <tr><td>§8.5, §8.7.4</td><td>FIFO, sync and async</td><td>§5.4</td><td>stream_fifo</td><td>tb_stream_fifo, tb_ctrl T7</td><td class="ok">match</td></tr>
 <tr><td>§8.7</td><td>Toggle and 2-FF synchronizers</td><td>§5.2</td><td>quadpix_cdc</td><td>tb_ctrl at pclk 10, 71, 167 MHz</td><td class="ok">match (S7)</td></tr>
-<tr><td>§8.9</td><td>Header v2, MSB first, padding</td><td>§3.5, §4.1</td><td>to write</td><td>model, 448 runs</td><td class="part">model only</td></tr>
+<tr><td>§8.9</td><td>Header v2, MSB first, padding</td><td>§3.5, §4.1</td><td>enc_pack (encoder side)</td><td>tb_enc_pack, byte-exact</td><td class="ok">match (encoder)</td></tr>
 <tr><td>§9.3.3</td><td>Canonical decode, 1 code per clock</td><td>§4.2</td><td>to write (ports fixed)</td><td>model, 224 runs</td><td class="part">model only</td></tr>
 <tr><td>§9.3.4–5</td><td>Run expansion, inverse predictor</td><td>§4.3–4.4</td><td>dec_runexp, dec_invpq</td><td>tb_dec_back, pixel-exact</td><td class="ok">match (S11)</td></tr>
 <tr><td>§10</td><td>1 pixel per clock in the encoder</td><td>§3.7</td><td>to write</td><td>model: W·H + 6 to 8 clocks</td><td class="ok">confirmed by model</td></tr>

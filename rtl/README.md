@@ -27,7 +27,7 @@ make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g201
 | `enc/enc_predq.sv` | E1 closed-loop predict + quantize | done, tested (`tb_enc_front`) |
 | `enc/enc_rle.sv` | E2 runs 1–256 | done, tested (`tb_enc_front`) |
 | `enc/enc_huff.sv` | E3 code lookup (4 ROMs), raw literal | done, tested (`tb_enc_front`) |
-| `enc/enc_pack.sv` | E4/E5 header, bit packer, flush, TKEEP | **skeleton: to write** |
+| `enc/enc_pack.sv` | E4/E5 header, bit packer, flush, TKEEP | done, tested (`tb_enc_pack`) |
 | `enc/enc_ctrl.sv` | encoder FSM, config latch, errors, cycles | **skeleton: to write** |
 | `enc/quadpix_enc.sv` | encoder wrapper | wired |
 | `dec/dec_bitread.sv` | D0 header parser + bit window | **skeleton: to write** |
@@ -47,6 +47,7 @@ Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST*
 | `make lint` | whole design compiles (`-Wall`) |
 | `make test_fifo` | `stream_fifo` sync + async at 3 clock ratios, 4 × 4000 words, order and no loss |
 | `make test_front` | E1→E2→E3 on all 56 vector cases: reconstructed pixels, run count and **payload bytes byte-exact** vs the golden model; random throttle and back-pressure |
+| `make test_pack` | E1→E5 on all 56 cases: **every stream byte** (header and payload), TKEEP, TLAST, byte count, EXPANDED, one DONE pulse; random throttle and back-pressure |
 | `make test_back` | E1→E2→D2→D3 loopback on all 56 cases: decoded pixels, first/last flags |
 | `make test_smoke` | `quadpix_top` over APB: ID, reset values, PSTRB, PSLVERR, CDC of EN/GATED |
 | `make test_ctrl` | `quadpix_top` control path, 3 builds (71 MHz pclk + sync FIFOs, 10 MHz pclk + async FIFOs, gated clocks): START rejected when off / busy / in ERROR, BUSY at once, tiny frames still interrupt, START right after SRST, SRST empties the FIFOs, throttled FIFO writes, FIFOs drain with the engine off. Uses a stand-in for `enc_ctrl`. Against commit 5186a13 it fails 14 checks |
@@ -57,7 +58,7 @@ Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `ind
 
 ## Order of work (milestones M2–M4)
 
-1. **`enc_pack`**: test it with the code words of the already-tested E1–E3 chain against `<case>_enc.hex` (the expected header is already checked in `tb_enc_front`).
+1. ~~`enc_pack`~~ done (15 Dec).
 2. **`enc_unpack`** and **`enc_ctrl`**, then `tb_quadpix_enc.sv`: full encoder, beats in, stream out, every case. **= M2**
 3. Export the canonical decoder tables from MATLAB (`dec_*.hex`, see `dec_huff.sv`), then **`dec_bitread`**, **`dec_huff`**, **`dec_pack`**, **`dec_ctrl`**, `tb_quadpix_dec.sv`. **= M3**
 4. `tb_quadpix_top.sv`: driver-style test (configure over APB, stream through, IRQ, status), corrupted streams, soft reset, throttle. **= M4**
