@@ -84,13 +84,18 @@ module quadpix_enc
     .out_valid(h_valid), .out_ready(h_ready), .out_lenV(h_lenV), .out_codeV(h_codeV),
     .out_lenC(h_lenC), .out_codeC(h_codeC), .out_last(h_last));
 
+  // The FIFO takes a word on every clock it sees valid & ready, so the write is
+  // gated with ce here; inside the engine ce is already in every in_ready (uarch R1).
+  wire pk_valid;
+  assign m_valid = pk_valid & ce;
+
   enc_pack u_pack (
     .clk, .rst_n, .ce, .start(frame_start), .step_code(step_q), .pred(pred_q),
-    .width(width_q), .height(height_q),
+    .width(width_q), .height(height_q), .npix(npix_q),
     .in_valid(h_valid), .in_ready(h_ready), .in_lenV(h_lenV), .in_codeV(h_codeV),
     .in_lenC(h_lenC), .in_codeC(h_codeC), .in_last(h_last),
-    .out_valid(m_valid), .out_ready(m_ready), .out_data(m_data), .out_keep(m_keep), .out_last(m_last),
+    .out_valid(pk_valid), .out_ready(m_ready), .out_data(m_data), .out_keep(m_keep), .out_last(m_last),
     .out_bytes, .expanded, .done(pack_done));
 
-  wire unused_ok = &{1'b0, q_xhat, height_q};   // q_xhat: debug / trace only
+  wire unused_ok = &{1'b0, q_xhat};             // q_xhat: debug / trace only
 endmodule

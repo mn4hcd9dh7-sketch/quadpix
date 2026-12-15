@@ -1,7 +1,7 @@
 // ============================================================================
 // quadpix_apb_regs.sv - APB4 slave, register file and interrupt  (pclk domain)
 // Spec: arch_spec §6 (Table 7 register map), §7.3-7.4, §8.1, §8.3, §9.1.2
-//                                                       status: WRITTEN, untested
+//                                                       status: WRITTEN, tested (tb_top_smoke, tb_ctrl)
 // Behaviour
 //  - Zero wait states (PREADY = 1). The write happens in the ACCESS cycle.
 //  - PSLVERR = 1 for: unmapped offset, PADDR[1:0] != 0, write to a RO register.
@@ -10,19 +10,26 @@
 //  - ENC_MODE, ENC_SIZE (encoder) and CLK_DIV (both engines) are RW*: a write
 //    while the engine is busy - or while a START is still crossing to aclk -
 //    is ignored and sets STATUS.CFG_IGNORED and IRQ_STATUS.CFG_IGNORED.
-//  - IRQ_STATUS bits are set by rising edges of DONE / ERR (already
-//    synchronized to pclk by quadpix_cdc) and cleared by writing 1 (W1C).
+//  - START is accepted only if, after this write, the engine is enabled
+//    (CTRL.EN), not busy, not in ERROR, and SRST is not in the same write.
+//    Otherwise it is dropped and flagged like a write while busy
+//    (CFG_IGNORED). Accepted START: STATUS shows BUSY at once and DONE is
+//    hidden until the frame has really begun (pending START, uarch R4).
+//  - A pending START ends when the engine shows BUSY, or with a DONE / ERR
+//    event; an SRST write also ends it.
+//  - IRQ_STATUS bits are set by the DONE / ERR EVENTS that quadpix_cdc carries
+//    as pulses (not by edges of the 2-FF levels, which a tiny frame can hide,
+//    uarch R7) and cleared by writing 1 (W1C).
 //  - irq = |(IRQ_STATUS & IRQ_EN), registered.
+//  - After an SRST, software waits until STATUS shows neither BUSY nor ERR
+//    before the next START (a START during that time is rejected and flagged).
 //
 // Inputs named res_* come from aclk WITHOUT synchronizers: they are only
 // stable (and only read by software) while DONE or ERR is set (spec §8.7.3).
 //
-// TODO (open points, see rtl/README.md "Decisions to confirm"):
-//  - reset value of ENC_EN / DEC_EN (0 here: engines off until enabled)
-//  - CFG_IGNORED cleared by the next ENC_START (chosen here) or only by W1C?
-//  - START while EN = 0: today the pulse is lost; flag it as CFG_IGNORED?
-// Verification to write: tb_apb_regs.sv - every register read/write, PSTRB,
-// PSLVERR cases, write-while-busy, W1C, irq; plus APB protocol assertions.
+// Open points (rtl/README.md "Decisions to confirm"): reset value of ENC_EN /
+// DEC_EN (0 here); CFG_IGNORED cleared by an accepted ENC_START or by W1C.
+// Still to add: APB protocol assertions.
 // ============================================================================
 module quadpix_apb_regs
   import quadpix_pkg::*;
@@ -57,6 +64,8 @@ module quadpix_apb_regs
   // status <- quadpix_cdc (synchronized to pclk)
   input  logic        st_enc_busy, st_enc_done, st_enc_err, st_enc_gated, st_enc_expanded,
   input  logic        st_dec_busy, st_dec_done, st_dec_err, st_dec_gated,
+  // events <- quadpix_cdc (one pclk pulse when done / err rises in the engine)
+  input  logic        ev_enc_done, ev_enc_err, ev_dec_done, ev_dec_err,
   // results <- engines (aclk, quasi-static: valid while DONE / ERR)
   input  err_e        res_enc_err_code,
   input  err_e        res_dec_err_code,
@@ -94,15 +103,11 @@ module quadpix_apb_regs
   endfunction
 
   // ---------------------------------------------------------- start pending
-  // START takes ~3 pclk to show up as BUSY; block config writes meanwhile.
+  // START takes a few clocks to show up as BUSY; block config writes meanwhile.
   logic enc_start_pend, dec_start_pend;
-  logic enc_done_q, enc_err_q, dec_done_q, dec_err_q;     // for edge detection
-  wire  enc_done_rise = st_enc_done & ~enc_done_q;
-  wire  enc_err_rise  = st_enc_err  & ~enc_err_q;
-  wire  dec_done_rise = st_dec_done & ~dec_done_q;
-  wire  dec_err_rise  = st_dec_err  & ~dec_err_q;
-  wire  enc_lock = st_enc_busy | enc_start_pend;
-  wire  any_lock = enc_lock | st_dec_busy | dec_start_pend;
+  wire  enc_lock = st_enc_busy | enc_start_pend;            // = STATUS.ENC_BUSY
+  wire  dec_lock = st_dec_busy | dec_start_pend;
+  wire  any_lock = enc_lock | dec_lock;
 
   // ---------------------------------------------------------- registers
   logic [31:0] ctrl_q, mode_q, size_q, clkdiv_q, irq_en_q, irq_st_q;
@@ -116,7 +121,13 @@ module quadpix_apb_regs
   wire w_irq_st = wr_ok & (paddr == REG_IRQ_STATUS);
 
   wire [31:0] ctrl_w = strb(32'h0, pwdata, pstrb);
-  wire ignore_cfg = ((w_mode | w_size) & enc_lock) | (w_clkdiv & any_lock);
+  // START accepted? (EN as it will be after this write)
+  wire en_enc_nx = pstrb[0] ? pwdata[CTRL_ENC_EN] : ctrl_q[CTRL_ENC_EN];
+  wire en_dec_nx = pstrb[0] ? pwdata[CTRL_DEC_EN] : ctrl_q[CTRL_DEC_EN];
+  wire enc_go  = w_ctrl & ctrl_w[CTRL_ENC_START] & en_enc_nx & ~enc_lock & ~st_enc_err & ~ctrl_w[CTRL_ENC_SRST];
+  wire dec_go  = w_ctrl & ctrl_w[CTRL_DEC_START] & en_dec_nx & ~dec_lock & ~st_dec_err & ~ctrl_w[CTRL_DEC_SRST];
+  wire bad_start = w_ctrl & ((ctrl_w[CTRL_ENC_START] & ~enc_go) | (ctrl_w[CTRL_DEC_START] & ~dec_go));
+  wire ignore_cfg = ((w_mode | w_size) & enc_lock) | (w_clkdiv & any_lock) | bad_start;
 
   always_ff @(posedge pclk or negedge presetn)
     if (!presetn) begin
@@ -129,24 +140,26 @@ module quadpix_apb_regs
       cfg_ignored <= 1'b0;
       {ctl_enc_start, ctl_dec_start, ctl_enc_srst, ctl_dec_srst} <= '0;
       {enc_start_pend, dec_start_pend} <= '0;
-      {enc_done_q, enc_err_q, dec_done_q, dec_err_q} <= '0;
     end else begin
       // pulses last one pclk cycle
       {ctl_enc_start, ctl_dec_start, ctl_enc_srst, ctl_dec_srst} <= '0;
-      {enc_done_q, enc_err_q, dec_done_q, dec_err_q} <= {st_enc_done, st_enc_err, st_dec_done, st_dec_err};
+
+      // a START is no longer pending once the engine shows BUSY, or a DONE /
+      // ERR event arrives (a frame so short that BUSY was never seen), or SRST
+      if (st_enc_busy | ev_enc_done | ev_enc_err) enc_start_pend <= 1'b0;
+      if (st_dec_busy | ev_dec_done | ev_dec_err) dec_start_pend <= 1'b0;
 
       if (w_ctrl) begin
         if (pstrb[0]) ctrl_q[1:0] <= pwdata[1:0];
-        ctl_enc_start <= ctrl_w[CTRL_ENC_START];
-        ctl_dec_start <= ctrl_w[CTRL_DEC_START];
+        ctl_enc_start <= enc_go;
+        ctl_dec_start <= dec_go;
         ctl_enc_srst  <= ctrl_w[CTRL_ENC_SRST];
         ctl_dec_srst  <= ctrl_w[CTRL_DEC_SRST];
-        if (ctrl_w[CTRL_ENC_START]) begin enc_start_pend <= 1'b1; cfg_ignored <= 1'b0; end
-        if (ctrl_w[CTRL_DEC_START]) dec_start_pend <= 1'b1;
+        if (enc_go) begin enc_start_pend <= 1'b1; cfg_ignored <= 1'b0; end
+        if (dec_go) dec_start_pend <= 1'b1;
+        if (ctrl_w[CTRL_ENC_SRST]) enc_start_pend <= 1'b0;
+        if (ctrl_w[CTRL_DEC_SRST]) dec_start_pend <= 1'b0;
       end
-      // a START is no longer pending once the engine shows BUSY, DONE or ERR
-      if (st_enc_busy | enc_done_rise | enc_err_rise) enc_start_pend <= 1'b0;
-      if (st_dec_busy | dec_done_rise | dec_err_rise) dec_start_pend <= 1'b0;
 
       if (ignore_cfg) cfg_ignored <= 1'b1;
       else begin
@@ -158,10 +171,10 @@ module quadpix_apb_regs
 
       // IRQ_STATUS: events set, W1C clears (a set in the same cycle wins)
       if (w_irq_st) irq_st_q <= irq_st_q & ~(strb(32'h0, pwdata, pstrb) & 32'h0000_001F);
-      if (enc_done_rise) irq_st_q[IRQ_ENC_DONE]    <= 1'b1;
-      if (enc_err_rise)  irq_st_q[IRQ_ENC_ERR]     <= 1'b1;
-      if (dec_done_rise) irq_st_q[IRQ_DEC_DONE]    <= 1'b1;
-      if (dec_err_rise)  irq_st_q[IRQ_DEC_ERR]     <= 1'b1;
+      if (ev_enc_done)   irq_st_q[IRQ_ENC_DONE]    <= 1'b1;
+      if (ev_enc_err)    irq_st_q[IRQ_ENC_ERR]     <= 1'b1;
+      if (ev_dec_done)   irq_st_q[IRQ_DEC_DONE]    <= 1'b1;
+      if (ev_dec_err)    irq_st_q[IRQ_DEC_ERR]     <= 1'b1;
       if (ignore_cfg)    irq_st_q[IRQ_CFG_IGNORED] <= 1'b1;
     end
 
@@ -182,12 +195,12 @@ module quadpix_apb_regs
   logic [31:0] status;
   always_comb begin
     status = '0;
-    status[ST_ENC_BUSY]     = st_enc_busy;
-    status[ST_ENC_DONE]     = st_enc_done;
+    status[ST_ENC_BUSY]     = enc_lock;                     // busy from the accepted START on
+    status[ST_ENC_DONE]     = st_enc_done & ~enc_lock;      // never the previous frame's DONE
     status[ST_ENC_ERR]      = st_enc_err;
     status[ST_ENC_GATED]    = st_enc_gated;
-    status[ST_DEC_BUSY]     = st_dec_busy;
-    status[ST_DEC_DONE]     = st_dec_done;
+    status[ST_DEC_BUSY]     = dec_lock;
+    status[ST_DEC_DONE]     = st_dec_done & ~dec_lock;
     status[ST_DEC_ERR]      = st_dec_err;
     status[ST_DEC_GATED]    = st_dec_gated;
     status[ST_ENC_EXPANDED] = st_enc_expanded;

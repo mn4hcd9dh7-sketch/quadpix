@@ -16,7 +16,10 @@
 //     -> ERROR, keep the FIRST error code.
 //     OPEN (decisions 2026-12-05, "still open"): after an error, drain the
 //     input to TLAST so the DMA is not left hanging? Proposal: yes.
-//  5. busy/done/err levels and cycles exactly as in enc_ctrl.
+//  5. busy/done/err levels and cycles exactly as in enc_ctrl. ERROR is left
+//     only by the engine reset, never by 'start' (spec Figure 39, uarch R9).
+//  6. go = 1 in DECODE only (dec_huff decodes nothing before the header is in).
+//  Full description: docs/uarch_spec.pdf §4.6.
 // HOW TO TEST
 //  - inside tb_quadpix_dec.sv: every vector case end to end, then corrupted
 //    streams: bad magic, bad version, reserved mode bits, a flipped payload
@@ -40,6 +43,7 @@ module dec_ctrl
   output logic        pred_q,
   output logic [15:0] width_q,
   output logic [31:0] npix_q,
+  output logic        go,             // DECODE state: dec_huff may run
   // events
   input  logic        err_bitread,  input err_e err_bitread_code,
   input  logic        err_huff,     input err_e err_huff_code,
@@ -61,6 +65,7 @@ module dec_ctrl
   assign pred_q      = 1'b0;
   assign width_q     = '0;
   assign npix_q      = '0;
+  assign go          = 1'b0;
   assign busy        = 1'b0;
   assign done        = 1'b0;
   assign err         = 1'b0;

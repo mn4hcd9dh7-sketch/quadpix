@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#16202B"/></marker><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA6B2" stroke-width="2"/></pattern></defs>
+<rect x="0" y="0" width="900" height="300" fill="#FFFFFF"/>
+<path d="M155.0,86.4 Q205.0,76.0 255.0,86.4" fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)"/>
+<rect x="170.0" y="73.2" width="70.0" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="205.0" y="84.9" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">start_pend</text>
+<path d="M385.0,87.0 Q440.0,76.0 495.0,87.0" fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)"/>
+<rect x="401.9" y="73.5" width="76.2" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="440.0" y="85.2" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">frame_start</text>
+<path d="M625.0,87.8 Q687.5,76.0 750.0,87.8" fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)"/>
+<rect x="621.5" y="73.9" width="132.0" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="687.5" y="85.6" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">TLAST word into FIFO</text>
+<path d="M560.0,122.0 Q560.0,175.0 560.0,228.0" fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)"/>
+<rect x="528.1" y="167.0" width="63.8" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="560.0" y="178.7" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">code 1, 2</text>
+<path d="M355.2,122.0 Q440.0,175.0 524.8,228.0" fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)"/>
+<rect x="396.5" y="154.7" width="70.0" height="30" fill="#FFFFFF" opacity="0.92"/>
+<text x="431.5" y="166.9" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">W or H = 0</text><text x="431.5" y="179.9" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">(code 3)</text>
+<path d="M771.1,78.0 Q567.5,-24.0 363.9,78.0" fill="none" stroke="#16202B" stroke-width="1.3" marker-end="url(#ar)"/>
+<rect x="532.5" y="19.0" width="70.0" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="567.5" y="30.7" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">start_pend</text>
+<rect x="25.0" y="78.0" width="130" height="44" rx="22.0" fill="#EEF2F5" stroke="#16202B" stroke-width="1.6"/>
+<text x="90.0" y="104.2" text-anchor="middle" font-size="12" font-weight="700" fill="#16202B">IDLE</text>
+<rect x="255.0" y="78.0" width="130" height="44" rx="22.0" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.6"/>
+<text x="320.0" y="96.7" text-anchor="middle" font-size="12" font-weight="700" fill="#16202B">SETUP</text><text x="320.0" y="111.7" text-anchor="middle" font-size="12" font-weight="400" fill="#16202B">npix, check W, H</text>
+<rect x="495.0" y="78.0" width="130" height="44" rx="22.0" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.6"/>
+<text x="560.0" y="96.7" text-anchor="middle" font-size="12" font-weight="700" fill="#16202B">RUN</text><text x="560.0" y="111.7" text-anchor="middle" font-size="12" font-weight="400" fill="#16202B">busy = 1</text>
+<rect x="750.0" y="78.0" width="130" height="44" rx="22.0" fill="#DDF2E8" stroke="#1D7A55" stroke-width="1.6"/>
+<text x="815.0" y="96.7" text-anchor="middle" font-size="12" font-weight="700" fill="#16202B">DONE</text><text x="815.0" y="111.7" text-anchor="middle" font-size="12" font-weight="400" fill="#16202B">done = 1</text>
+<rect x="495.0" y="228.0" width="130" height="44" rx="22.0" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.6"/>
+<text x="560.0" y="246.7" text-anchor="middle" font-size="12" font-weight="700" fill="#16202B">ERROR</text><text x="560.0" y="261.7" text-anchor="middle" font-size="12" font-weight="400" fill="#16202B">err = 1, code</text>
+</svg>

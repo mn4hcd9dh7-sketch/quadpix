@@ -8,6 +8,9 @@
 //             synchronizers (Cummings, SNUG 2002). Flags are pessimistic:
 //             'full' and 'empty' can stay set ~3 cycles too long, never too short.
 // Both: first-word fall-through (rd_data valid whenever rd_valid = 1).
+// Both: wr_ready = 0 while the write side is in reset and until its first
+// clock after reset, so a beat offered during a (soft) reset is never taken
+// and then lost. Reset BOTH sides together (rtl/README.md rule 9).
 // DEPTH must be a power of 2, >= 4 (>= 8 recommended for ASYNC = 1, so the
 // pointer round trip does not cause bubbles).
 //
@@ -47,7 +50,8 @@ module stream_fifo #(
     // ---------------------------------------------------------- one clock
     logic [AW-1:0] wa, ra;
     logic [AW:0]   count;
-    assign wr_ready = (count != DEPTH);
+    logic          live;                           // 0 in reset: refuse writes
+    assign wr_ready = live && (count != DEPTH);
     assign rd_valid = (count != 0);
     assign rd_data  = mem[ra];
 
@@ -55,8 +59,9 @@ module stream_fifo #(
 
     always_ff @(posedge wclk or negedge wrst_n)
       if (!wrst_n) begin
-        wa <= '0; ra <= '0; count <= '0;
+        wa <= '0; ra <= '0; count <= '0; live <= 1'b0;
       end else begin
+        live <= 1'b1;
         if (push) wa <= wa + 1'b1;
         if (pop)  ra <= ra + 1'b1;
         count <= count + (push ? 1'b1 : 1'b0) - (pop ? 1'b1 : 1'b0);
@@ -81,7 +86,7 @@ module stream_fifo #(
     always_ff @(posedge wclk) if (push) mem[wbin[AW-1:0]] <= wr_data;
     always_ff @(posedge wclk or negedge wrst_n)
       if (!wrst_n) begin
-        wbin <= '0; wgray <= '0; full_r <= 1'b0;
+        wbin <= '0; wgray <= '0; full_r <= 1'b1;     // 'full' in reset: refuse writes
       end else begin
         wbin  <= wbin_n;
         wgray <= wgray_n;

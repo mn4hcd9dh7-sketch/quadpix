@@ -21,9 +21,13 @@
 //        tdata = {acc[39:32], acc[47:40], acc[55:48], acc[63:56]}.
 //  5. Flush after the pair with in_last: pad to a whole byte with zeros, emit
 //     the remaining 1-4 bytes with TKEEP = 0001 / 0011 / 0111 / 1111 and TLAST.
-//  6. out_bytes = 8 + payload bytes; expanded = (out_bytes > W*H + 8);
+//  6. out_bytes = 8 + payload bytes; expanded |= (out_bytes > npix + 8),
+//     STICKY: on the largest images out_bytes can wrap past 2^32 (uarch §3.5).
 //     done = 1-cycle pulse when the TLAST word is accepted (to enc_ctrl).
-//  7. All registers advance only when ce = 1; m_valid/m_ready as in §8.4.
+//  7. All registers advance only when ce = 1. A word leaves when
+//     out_valid && out_ready && ce; quadpix_enc already gates the FIFO write
+//     with ce (m_valid = out_valid & ce), so out_valid itself needs no ce.
+//  Full equations: docs/uarch_spec.pdf §3.5; cycle trace §3.7.
 // HOW TO TEST
 //  - tb_enc_pack.sv: feed the (lenV, codeV, lenC, codeC) pairs that the
 //    already-tested enc_huff produces (reuse tb_enc_front's chain) and compare
@@ -39,6 +43,7 @@ module enc_pack (
   input  logic        pred,
   input  logic [15:0] width,
   input  logic [15:0] height,
+  input  logic [31:0] npix,           // width * height, from enc_ctrl (for ENC_EXPANDED)
   // code words from enc_huff
   input  logic        in_valid,
   output logic        in_ready,
@@ -67,6 +72,6 @@ module enc_pack (
   assign out_bytes = '0;
   assign expanded  = 1'b0;
   assign done      = 1'b0;
-  wire unused_ok = &{1'b0, clk, rst_n, ce, start, step_code, pred, width, height, in_valid,
+  wire unused_ok = &{1'b0, clk, rst_n, ce, start, step_code, pred, width, height, npix, in_valid,
                      in_lenV, in_codeV, in_lenC, in_codeC, in_last, out_ready};
 endmodule

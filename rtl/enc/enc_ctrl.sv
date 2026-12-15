@@ -14,12 +14,17 @@
 //     enc_pack write the header) and go busy.
 //  2. STREAM: wait for enc_pack 'done' -> DONE. On err_no_sof / err_size from
 //     enc_unpack -> ERROR with code 2 / 1.
-//  3. DONE / ERROR: busy = 0, done or err = 1 (levels, read through the CDC),
-//     hold err_code. Both clear at the next 'start'.
+//  3. DONE: busy = 0, done = 1; the next 'start' begins a new frame.
+//     ERROR: err = 1, err_code held; left ONLY by the engine reset (soft
+//     reset), never by 'start' (spec Figure 36): the pipeline still holds part
+//     of the bad frame and would mix it into the next one (uarch R9). The
+//     register file already rejects START while ERR is set.
+//     'start' is a single pulse that ignores ce: store it in start_pend.
 //  4. cycles: count enabled cycles (ce = 1) from start to done; hold after.
 //  5. npix = width_q * height_q (32-bit), computed once at start (one
 //     multiplier, or a few cycles of shift/add - it is off the critical path).
 //  6. Soft reset is handled by the engine reset (quadpix_clk_ctrl), not here.
+// Full state table: docs/uarch_spec.pdf §3.6 (states IDLE, SETUP, RUN, DONE, ERROR).
 // HOW TO TEST
 //  - inside tb_quadpix_enc.sv: start/done sequence, bad config, missing SOF,
 //    early/late TLAST, a second frame after DONE and after ERROR.

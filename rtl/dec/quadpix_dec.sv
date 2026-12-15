@@ -35,7 +35,7 @@ module quadpix_dec
   output logic [7:0]  res_mode,
   output logic [31:0] cycles
 );
-  logic        frame_start, hdr_valid, pred_q;
+  logic        frame_start, hdr_valid, pred_q, go;
   logic [15:0] hdr_width, hdr_height, width_q;
   logic [7:0]  hdr_mode;
   logic [31:0] npix_q;
@@ -56,7 +56,7 @@ module quadpix_dec
   logic        p_valid, p_ready; logic [7:0] p_val; logic [8:0] p_len;
   logic        err_hf; err_e err_hf_code;
   dec_huff u_huff (
-    .clk, .rst_n, .ce, .start(frame_start), .pred(pred_q), .raw,
+    .clk, .rst_n, .ce, .start(frame_start), .go, .npix(npix_q), .pred(pred_q), .raw,
     .peek, .peek_bits, .stream_end, .consume, .consume_n,
     .out_valid(p_valid), .out_ready(p_ready), .out_val(p_val), .out_len(p_len),
     .err_valid(err_hf), .err_code(err_hf_code));
@@ -77,17 +77,19 @@ module quadpix_dec
     .in_first_col(x_first_col), .in_last(x_last),
     .out_valid(d_valid), .out_ready(d_ready), .out_px(d_px), .out_first(d_first), .out_last(d_last));
 
-  // D4
+  // D4. The FIFO write is gated with ce (uarch R1), as in quadpix_enc.
+  wire pk_valid;
+  assign m_valid = pk_valid & ce;
   dec_pack u_pack (
     .clk, .rst_n, .ce,
     .in_valid(d_valid), .in_ready(d_ready), .in_px(d_px), .in_first(d_first), .in_last(d_last),
-    .out_valid(m_valid), .out_ready(m_ready), .out_data(m_data), .out_keep(m_keep),
+    .out_valid(pk_valid), .out_ready(m_ready), .out_data(m_data), .out_keep(m_keep),
     .out_last(m_last), .out_user(m_user));
 
   dec_ctrl u_ctrl (
     .clk, .rst_n, .ce, .start, .frame_start,
     .hdr_valid, .hdr_width, .hdr_height, .hdr_mode,
-    .step_q, .pred_q, .width_q, .npix_q,
+    .step_q, .pred_q, .width_q, .npix_q, .go,
     .err_bitread(err_br), .err_bitread_code(err_br_code),
     .err_huff(err_hf), .err_huff_code(err_hf_code), .err_overflow(err_ovf),
     .last_out(m_valid & m_ready & m_last),

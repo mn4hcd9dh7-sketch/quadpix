@@ -21,7 +21,14 @@
 //  3. Alternate: V word (run value), then C word (run length = symbol + 1);
 //     output the pair (val, len) to dec_runexp. consume_n = l each time.
 //     Raw mode: no Huffman - take 8 bits as the value, len = 1.
-//  4. Throughput: 2 cycles per run today. Speed-up options: study guide C14.
+//  4. STOP after the last pixel: keep rem = npix - pixels already decoded;
+//     decode only while go && rem != 0. The zero padding at the end of the
+//     stream decodes as valid code words: without this stop 48 of the 56 good
+//     test vectors end in an error (uarch R5, model 'nostop').
+//     len > rem -> ERR_DEC_RUN_OVERFLOW (code 12).
+//  5. More bits needed but stream_end -> ERR_DEC_TRUNCATED, in Huffman AND raw.
+//  6. Throughput: 2 cycles per run today. Speed-up options: study guide C14.
+//  Full equations: docs/uarch_spec.pdf §4.2; cycle trace §4.7.
 // HOW TO TEST
 //  - tb_dec_huff.sv: drive the bit window from <case>_enc.hex payload (or from
 //    tb_enc_front's code words) and compare the pairs with the encoder's.
@@ -35,6 +42,8 @@ module dec_huff
   input  logic        rst_n,
   input  logic        ce,
   input  logic        start,
+  input  logic        go,             // from dec_ctrl: header parsed, settings latched
+  input  logic [31:0] npix,           // width * height: decoding stops when it is covered
   input  logic        pred,           // table set (from the header)
   input  logic        raw,
   // bit window from dec_bitread
@@ -60,5 +69,5 @@ module dec_huff
   assign out_len   = '0;
   assign err_valid = 1'b0;
   assign err_code  = ERR_NONE;
-  wire unused_ok = &{1'b0, clk, rst_n, ce, start, pred, raw, peek, peek_bits, stream_end, out_ready};
+  wire unused_ok = &{1'b0, clk, rst_n, ce, start, go, npix, pred, raw, peek, peek_bits, stream_end, out_ready};
 endmodule

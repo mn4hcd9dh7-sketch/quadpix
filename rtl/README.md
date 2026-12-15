@@ -20,9 +20,9 @@ make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g201
 | `common/clock_gate.sv` | latch + AND clock gate, replaceable cell | done |
 | `common/stream_fifo.sv` | valid/ready FIFO, `ASYNC = 0/1` (Gray pointers) | done, tested (`tb_stream_fifo`) |
 | `mem/huff_rom.sv` | one Huffman table, synchronous read, `$readmemh` | done, tested (via `tb_enc_front`) |
-| `ctrl/quadpix_apb_regs.sv` | APB4 slave, 13 registers, IRQ | written, partly tested (`tb_top_smoke`) |
-| `ctrl/quadpix_cdc.sv` | all pclk ↔ core crossings | written, partly tested (`tb_top_smoke`) |
-| `ctrl/quadpix_clk_ctrl.sv` | throttle, on/off, soft resets | written, untested |
+| `ctrl/quadpix_apb_regs.sv` | APB4 slave, 13 registers, IRQ, START rules | done, tested (`tb_top_smoke`, `tb_ctrl`) |
+| `ctrl/quadpix_cdc.sv` | all pclk ↔ core crossings, DONE/ERR events | done, tested (`tb_ctrl`) |
+| `ctrl/quadpix_clk_ctrl.sv` | throttle, on/off, soft resets, START hand-over | done, tested (`tb_ctrl`, 3 builds) |
 | `enc/enc_unpack.sv` | E0 beats → pixels, position, input checks | **skeleton: to write** |
 | `enc/enc_predq.sv` | E1 closed-loop predict + quantize | done, tested (`tb_enc_front`) |
 | `enc/enc_rle.sv` | E2 runs 1–256 | done, tested (`tb_enc_front`) |
@@ -38,7 +38,7 @@ make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g201
 | `dec/dec_ctrl.sv` | decoder FSM, header results, errors, cycles | **skeleton: to write** |
 | `dec/quadpix_dec.sv` | decoder wrapper | wired |
 
-Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST** block in its header.
+Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST** block in its header. Register-level equations and cycle traces for all of them: `docs/uarch_spec.pdf` (QuadPix-UARCH-001 v0.2); runnable model: `tools/uarch_model.py`.
 
 ## Tests
 
@@ -49,6 +49,7 @@ Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST*
 | `make test_front` | E1→E2→E3 on all 56 vector cases: reconstructed pixels, run count and **payload bytes byte-exact** vs the golden model; random throttle and back-pressure |
 | `make test_back` | E1→E2→D2→D3 loopback on all 56 cases: decoded pixels, first/last flags |
 | `make test_smoke` | `quadpix_top` over APB: ID, reset values, PSTRB, PSLVERR, CDC of EN/GATED |
+| `make test_ctrl` | `quadpix_top` control path, 3 builds (71 MHz pclk + sync FIFOs, 10 MHz pclk + async FIFOs, gated clocks): START rejected when off / busy / in ERROR, BUSY at once, tiny frames still interrupt, START right after SRST, SRST empties the FIFOs, throttled FIFO writes, FIFOs drain with the engine off. Uses a stand-in for `enc_ctrl`. Against commit 5186a13 it fails 14 checks |
 | `make test_arith` | dumps the `quantize()`/`reconstruct()` table (compared with Python) |
 
 Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `index.txt`
@@ -73,6 +74,10 @@ Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `ind
 6. **Valid/ready everywhere**: `in_ready = ce && (!out_valid || out_ready)` for a plain register stage; data held while stalled.
 7. **Encoder and decoder share the arithmetic** (`quadpix_pkg`). Exception: lossless decode uses `x = (p + sym) mod 256` (see `dec_invpq.sv`).
 8. **Technology-specific cells in one wrapper each** (`clock_gate`, `huff_rom`, FIFO memory): decision 4 (ASIC or FPGA) is still open.
+9. **The engine reset clears both FIFOs of that engine, on both sides** (each side through its own `reset_sync`). A FIFO refuses writes while in reset. Resetting one side of an async FIFO alone corrupts it.
+10. **Gate the write into a FIFO with `ce`** (`m_valid = out_valid & ce` in the engine wrappers): the FIFO takes a word on every clock, a throttled stage holds its word for several.
+11. **FIFOs run on the ungated core clock** and move data only when the engine's `ce = 1` (`ce = throttle & EN` in every build), so switching an engine off never traps data.
+12. **Events cross as pulses, states as levels**: DONE/ERR reach the register file both as 2-FF levels (STATUS) and as toggle-synchronized events (IRQ_STATUS, end of a pending START).
 
 ## Conventions
 
@@ -87,7 +92,9 @@ Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `ind
 | # | Question | Current choice in RTL |
 |---|---|---|
 | 1 | Reset value of CTRL.ENC_EN / DEC_EN | 0: engines off (gated) until software enables them |
-| 2 | When is STATUS.CFG_IGNORED cleared? | at the next ENC_START write (and IRQ_STATUS bit by W1C) |
-| 3 | START while EN = 0 | pulse is lost; could be flagged as CFG_IGNORED |
+| 2 | When is STATUS.CFG_IGNORED cleared? | by an accepted ENC_START (and the IRQ_STATUS bit by W1C) |
+| 3 | START while the engine is off, busy or in ERROR, or with SRST in the same write | rejected, flagged as CFG_IGNORED (+ IRQ) |
+| 3a | START after a soft reset | software waits until STATUS shows neither BUSY nor ERR; a START during the reset itself is held and delivered after it |
+| 3b | Soft reset while the DMA still streams | the engine's FIFOs are emptied and refuse data during the reset: stop the DMA first |
 | 4 | After an input error, drain the input stream to TLAST? | open (decisions 2026-12-05) - proposal: yes |
 | 5 | Clock gating on by default? | no: clock enables (simulation-safe, FPGA-friendly); `QPX_GATE_CLOCKS` for ASIC |

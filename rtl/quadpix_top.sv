@@ -7,13 +7,17 @@
 // Clock domains (now):  pclk  - APB, register file, IRQ
 //                       aclk  - AXI4-Stream ports AND the core (cclk = aclk)
 // Three-domain plan:    add an input port cclk, delete the 'assign cclk = aclk'
-//                       line, set ASYNC_AXI = 1: the four stream FIFOs become
+//                       line, set ASYNC = 1: the four stream FIFOs become
 //                       asynchronous; nothing else changes (design rules 1-5).
+// Stream FIFOs: the core side runs on the UNGATED core clock and moves data
+// only when the engine's ce = 1 (on/off cannot trap data, uarch R8). The
+// engine reset clears BOTH sides of both FIFOs of that engine (uarch R2, R3).
 // ============================================================================
 module quadpix_top
   import quadpix_pkg::*;
 #(
-  parameter ROM_DIR = "../matlab/accel/"
+  parameter     ROM_DIR = "../matlab/accel/",
+  parameter bit ASYNC   = ASYNC_AXI             // stream FIFOs: 0 sync, 1 async (spec §8.7.4)
 ) (
   // clocks and resets
   input  logic              pclk,
@@ -79,6 +83,7 @@ module quadpix_top
   logic        p_enc_en, p_dec_en, p_enc_start, p_dec_start, p_enc_srst, p_dec_srst;
   logic        p_enc_busy, p_enc_done, p_enc_err, p_enc_gated, p_enc_expanded;
   logic        p_dec_busy, p_dec_done, p_dec_err, p_dec_gated;
+  logic        ev_enc_done, ev_enc_err, ev_dec_done, ev_dec_err;
   err_e        enc_err_code, dec_err_code;
   logic [31:0] enc_out_bytes, enc_cycles, dec_cycles;
   logic [15:0] dec_width, dec_height;
@@ -93,6 +98,7 @@ module quadpix_top
     .st_enc_busy(p_enc_busy), .st_enc_done(p_enc_done), .st_enc_err(p_enc_err),
     .st_enc_gated(p_enc_gated), .st_enc_expanded(p_enc_expanded),
     .st_dec_busy(p_dec_busy), .st_dec_done(p_dec_done), .st_dec_err(p_dec_err), .st_dec_gated(p_dec_gated),
+    .ev_enc_done, .ev_enc_err, .ev_dec_done, .ev_dec_err,
     .res_enc_err_code(enc_err_code), .res_dec_err_code(dec_err_code),
     .res_enc_out_bytes(enc_out_bytes), .res_enc_cycles(enc_cycles), .res_dec_cycles(dec_cycles),
     .res_dec_width(dec_width), .res_dec_height(dec_height), .res_dec_mode(dec_mode));
@@ -111,52 +117,60 @@ module quadpix_top
     .a_enc_gated(c_enc_gated), .a_enc_expanded(c_enc_expanded),
     .a_dec_busy(c_dec_busy), .a_dec_done(c_dec_done), .a_dec_err(c_dec_err), .a_dec_gated(c_dec_gated),
     .p_enc_busy, .p_enc_done, .p_enc_err, .p_enc_gated, .p_enc_expanded,
-    .p_dec_busy, .p_dec_done, .p_dec_err, .p_dec_gated);
+    .p_dec_busy, .p_dec_done, .p_dec_err, .p_dec_gated,
+    .p_enc_done_ev(ev_enc_done), .p_enc_err_ev(ev_enc_err), .p_dec_done_ev(ev_dec_done), .p_dec_err_ev(ev_dec_err));
 
   // ------------------------------------------------------------ clock control (core)
-  logic enc_clk, dec_clk, enc_ce, dec_ce, enc_rst_n, dec_rst_n;
+  logic enc_clk, dec_clk, enc_ce, dec_ce, enc_rst_n, dec_rst_n, enc_start, dec_start;
   quadpix_clk_ctrl u_clk (
     .aclk(cclk), .aresetn(crst_n), .test_en, .enc_en(c_enc_en), .dec_en(c_dec_en),
     .clk_div(cfg_clk_div), .enc_srst(c_enc_srst), .dec_srst(c_dec_srst),
+    .enc_start_in(c_enc_start), .dec_start_in(c_dec_start), .enc_start, .dec_start,
     .enc_clk, .dec_clk, .enc_ce, .dec_ce, .enc_rst_n, .dec_rst_n,
     .enc_gated(c_enc_gated), .dec_gated(c_dec_gated));
 
+  // engine resets, seen from the stream (aclk) side of the FIFOs
+  logic enc_arst_n, dec_arst_n;
+  reset_sync u_rs_ea (.clk(aclk), .rst_n_in(enc_rst_n & arst_n), .rst_n_out(enc_arst_n));
+  reset_sync u_rs_da (.clk(aclk), .rst_n_in(dec_rst_n & arst_n), .rst_n_out(dec_arst_n));
+
   // ------------------------------------------------------------ stream FIFOs (design rule 1)
   // entry = {tuser, tlast, tkeep, tdata}
-  logic        ei_valid, ei_ready, ei_last, ei_user; logic [31:0] ei_data; logic [3:0] ei_keep;
-  logic        eo_valid, eo_ready, eo_last;          logic [31:0] eo_data; logic [3:0] eo_keep;
-  logic        di_valid, di_ready, di_last;          logic [31:0] di_data; logic [3:0] di_keep;
-  logic        do_valid, do_ready, do_last, do_user; logic [31:0] do_data; logic [3:0] do_keep;
+  // nets (wire, not logic) so a testbench can force them
+  wire         ei_valid, ei_ready, ei_last, ei_user; wire [31:0] ei_data; wire [3:0] ei_keep;
+  wire         eo_valid, eo_ready, eo_last;          wire [31:0] eo_data; wire [3:0] eo_keep;
+  wire         di_valid, di_ready, di_last;          wire [31:0] di_data; wire [3:0] di_keep;
+  wire         do_valid, do_ready, do_last, do_user; wire [31:0] do_data; wire [3:0] do_keep;
 
-  stream_fifo #(.WIDTH(38), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC_AXI)) u_fifo_enc_in (
-    .wclk(aclk), .wrst_n(arst_n), .wr_valid(s_enc_axis_tvalid), .wr_ready(s_enc_axis_tready),
+  stream_fifo #(.WIDTH(38), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC)) u_fifo_enc_in (
+    .wclk(aclk), .wrst_n(enc_arst_n), .wr_valid(s_enc_axis_tvalid), .wr_ready(s_enc_axis_tready),
     .wr_data({s_enc_axis_tuser, s_enc_axis_tlast, s_enc_axis_tkeep, s_enc_axis_tdata}),
-    .rclk(enc_clk), .rrst_n(enc_rst_n), .rd_valid(ei_valid), .rd_ready(ei_ready),
+    .rclk(cclk), .rrst_n(enc_rst_n), .rd_valid(ei_valid), .rd_ready(ei_ready),
     .rd_data({ei_user, ei_last, ei_keep, ei_data}));
 
-  stream_fifo #(.WIDTH(37), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC_AXI)) u_fifo_enc_out (
-    .wclk(enc_clk), .wrst_n(enc_rst_n), .wr_valid(eo_valid), .wr_ready(eo_ready),
+  stream_fifo #(.WIDTH(37), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC)) u_fifo_enc_out (
+    .wclk(cclk), .wrst_n(enc_rst_n), .wr_valid(eo_valid), .wr_ready(eo_ready),
     .wr_data({eo_last, eo_keep, eo_data}),
-    .rclk(aclk), .rrst_n(arst_n), .rd_valid(m_enc_axis_tvalid), .rd_ready(m_enc_axis_tready),
+    .rclk(aclk), .rrst_n(enc_arst_n), .rd_valid(m_enc_axis_tvalid), .rd_ready(m_enc_axis_tready),
     .rd_data({m_enc_axis_tlast, m_enc_axis_tkeep, m_enc_axis_tdata}));
 
-  stream_fifo #(.WIDTH(37), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC_AXI)) u_fifo_dec_in (
-    .wclk(aclk), .wrst_n(arst_n), .wr_valid(s_dec_axis_tvalid), .wr_ready(s_dec_axis_tready),
+  stream_fifo #(.WIDTH(37), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC)) u_fifo_dec_in (
+    .wclk(aclk), .wrst_n(dec_arst_n), .wr_valid(s_dec_axis_tvalid), .wr_ready(s_dec_axis_tready),
     .wr_data({s_dec_axis_tlast, s_dec_axis_tkeep, s_dec_axis_tdata}),
-    .rclk(dec_clk), .rrst_n(dec_rst_n), .rd_valid(di_valid), .rd_ready(di_ready),
+    .rclk(cclk), .rrst_n(dec_rst_n), .rd_valid(di_valid), .rd_ready(di_ready),
     .rd_data({di_last, di_keep, di_data}));
 
-  stream_fifo #(.WIDTH(38), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC_AXI)) u_fifo_dec_out (
-    .wclk(dec_clk), .wrst_n(dec_rst_n), .wr_valid(do_valid), .wr_ready(do_ready),
+  stream_fifo #(.WIDTH(38), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC)) u_fifo_dec_out (
+    .wclk(cclk), .wrst_n(dec_rst_n), .wr_valid(do_valid), .wr_ready(do_ready),
     .wr_data({do_user, do_last, do_keep, do_data}),
-    .rclk(aclk), .rrst_n(arst_n), .rd_valid(m_dec_axis_tvalid), .rd_ready(m_dec_axis_tready),
+    .rclk(aclk), .rrst_n(dec_arst_n), .rd_valid(m_dec_axis_tvalid), .rd_ready(m_dec_axis_tready),
     .rd_data({m_dec_axis_tuser, m_dec_axis_tlast, m_dec_axis_tkeep, m_dec_axis_tdata}));
-  // TODO (ASYNC_AXI = 0 with QPX_GATE_CLOCKS): a sync FIFO needs wclk == rclk;
-  //      with gated engine clocks use ASYNC = 1 or keep the FIFO on aclk + ce.
+  // A synchronous FIFO (ASYNC = 0) uses only wclk and wrst_n: correct while
+  // cclk = aclk. Its stream-side reset (enc_arst_n) is the engine reset too.
 
   // ------------------------------------------------------------ engines
   quadpix_enc #(.ROM_DIR(ROM_DIR)) u_enc (
-    .clk(enc_clk), .rst_n(enc_rst_n), .ce(enc_ce), .start(c_enc_start),
+    .clk(enc_clk), .rst_n(enc_rst_n), .ce(enc_ce), .start(enc_start),
     .cfg_step(cfg_enc_step), .cfg_pred(cfg_enc_pred), .cfg_width(cfg_enc_width), .cfg_height(cfg_enc_height),
     .s_valid(ei_valid), .s_ready(ei_ready), .s_data(ei_data), .s_keep(ei_keep), .s_last(ei_last), .s_user(ei_user),
     .m_valid(eo_valid), .m_ready(eo_ready), .m_data(eo_data), .m_keep(eo_keep), .m_last(eo_last),
@@ -164,7 +178,7 @@ module quadpix_top
     .expanded(c_enc_expanded), .out_bytes(enc_out_bytes), .cycles(enc_cycles));
 
   quadpix_dec u_dec (
-    .clk(dec_clk), .rst_n(dec_rst_n), .ce(dec_ce), .start(c_dec_start),
+    .clk(dec_clk), .rst_n(dec_rst_n), .ce(dec_ce), .start(dec_start),
     .s_valid(di_valid), .s_ready(di_ready), .s_data(di_data), .s_keep(di_keep), .s_last(di_last),
     .m_valid(do_valid), .m_ready(do_ready), .m_data(do_data), .m_keep(do_keep), .m_last(do_last), .m_user(do_user),
     .busy(c_dec_busy), .done(c_dec_done), .err(c_dec_err), .err_code(dec_err_code),
