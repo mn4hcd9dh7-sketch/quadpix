@@ -76,7 +76,7 @@ module stream_fifo #(
     logic        full_r, empty_r;
 
     function automatic logic [AW:0] bin2gray(input logic [AW:0] b);
-      return b ^ (b >> 1);
+      bin2gray = b ^ (b >> 1);
     endfunction
 
     // write domain

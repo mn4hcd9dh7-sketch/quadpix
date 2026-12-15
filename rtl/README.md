@@ -38,6 +38,8 @@ make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g201
 | `dec/dec_ctrl.sv` | decoder FSM, header results, errors, cycles | **skeleton: to write** |
 | `dec/quadpix_dec.sv` | decoder wrapper | wired |
 
+Schematics of every module, generated from this RTL by Yosys + netlistsvg, plus a hand-laid top level: `docs/schematics.pdf` (rebuild: `python tools/schematics.py`, `python tools/schematic_top.py`).
+
 Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST** block in its header. Register-level equations and cycle traces for all of them: `docs/uarch_spec.pdf` (QuadPix-UARCH-001 v0.2); runnable model: `tools/uarch_model.py`.
 
 ## Tests

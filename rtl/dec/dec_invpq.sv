@@ -34,8 +34,8 @@ module dec_invpq
   wire use_pred = pred && (step != STEP_RAW);
 
   function automatic logic [7:0] inv(input logic [7:0] p, input logic [7:0] sym, input step_e st);
-    if (st == STEP_3 || st == STEP_4) return reconstruct(p, $signed({sym[7], sym}), st);
-    else                              return p + sym;          // mod 256
+    if (st == STEP_3 || st == STEP_4) inv = reconstruct(p, $signed({sym[7], sym}), st);
+    else                              inv = p + sym;           // mod 256
   endfunction
 
   // continuous assignments, not always_comb: Icarus re-triggers an always_comb

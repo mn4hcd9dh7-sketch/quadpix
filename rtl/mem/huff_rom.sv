@@ -22,12 +22,16 @@ module huff_rom #(
   output logic [14:0] code     // right-aligned code word
 );
   logic [23:0] rom [256];
+`ifdef YOSYS
+  initial $readmemh({ROM_DIR, ROM_NAME}, rom);  // synthesis: Yosys joins the parameters itself
+`else
   initial begin
     string f;
     f = {ROM_DIR, ROM_NAME};                   // joined at run time (Icarus cannot join string parameters)
     $readmemh(f, rom);
     if (rom[0] === 24'bx) $fatal(1, "huff_rom: could not read %s", f);
   end
+`endif
 
   logic [23:0] q;
   always_ff @(posedge clk) if (en) q <= rom[addr];

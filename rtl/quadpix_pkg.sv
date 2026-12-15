@@ -91,16 +91,19 @@ package quadpix_pkg;
   // round(r / step) for r in [-255, 255]. Step 3 has no ties; step 4 rounds a tie (|r| = 2, 6, ...) toward zero.
   // Step 3 uses an exact multiply-shift: verified for all 511 inputs.
   function automatic logic signed [8:0] quantize(input logic signed [9:0] r, input step_e step);
-    logic [9:0] a;
+    logic [9:0]  a, a1;
     logic [17:0] p3;
-    logic [8:0] mag;
-    a = r[9] ? 10'(-r) : 10'(r);
+    logic [8:0]  mag;
+    // explicit widths, no size casts (Yosys cannot elaborate the casts here)
+    a   = r[9] ? -r : r;                                      // |r|, 0..255
+    p3  = {8'd0, a} * 18'd171 + 18'd256;
+    a1  = a + 10'd1;
     unique case (step)
-      STEP_3:  begin p3 = 18'(a) * 18'd171 + 18'd256; mag = 9'(p3 >> 9); end
-      STEP_4:  mag = 9'((a + 10'd1) >> 2);                    // tie (|r| = 2) toward zero: no +1/-1 limit cycle
-      default: mag = 9'(a);                                   // lossless / raw
+      STEP_3:  mag = p3[17:9];                                // (|r|*171 + 256) >> 9
+      STEP_4:  mag = {1'b0, a1[9:2]};                         // (|r| + 1) >> 2: tie (|r| = 2) toward zero
+      default: mag = a[8:0];                                  // lossless / raw
     endcase
-    return r[9] ? -$signed({1'b0, mag[7:0]}) : $signed({1'b0, mag[7:0]});
+    quantize = r[9] ? -$signed({1'b0, mag[7:0]}) : $signed({1'b0, mag[7:0]});   // no 'return': Yosys reads this
   endfunction
 
   // x_hat = clip(p + q * step, 0, 255)
@@ -111,9 +114,9 @@ package quadpix_pkg;
       STEP_4:  v = $signed({4'b0, p}) + (12'(q) <<< 2);
       default: v = $signed({4'b0, p}) + 12'(q);
     endcase
-    if (v < 0)        return 8'd0;
-    else if (v > 255) return 8'd255;
-    else              return v[7:0];
+    if (v < 0)        reconstruct = 8'd0;
+    else if (v > 255) reconstruct = 8'd255;
+    else              reconstruct = v[7:0];
   endfunction
 
 endpackage
