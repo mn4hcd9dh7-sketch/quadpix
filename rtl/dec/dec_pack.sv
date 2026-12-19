@@ -1,21 +1,16 @@
 // ============================================================================
 // dec_pack.sv - stage D4: pixels -> 32-bit beats with TUSER, TLAST, TKEEP
-// Spec: arch_spec §8.2.3-8.2.4, §9.3.6; decision 13 (TKEEP on all ports)
-//                                                       status: SKELETON - to write
-// ---------------------------------------------------------------------------
-// WHAT TO WRITE HERE
-//  1. Fill a 32-bit beat one byte lane at a time, pixel 0 in tdata[7:0]
-//     (same order as enc_unpack reads it).
-//  2. Send the beat when 4 pixels are in, or when the pixel with in_last
-//     arrives: then TKEEP = 0001 / 0011 / 0111 / 1111 and TLAST = 1.
-//  3. TUSER = 1 on the beat that holds the frame's first pixel (in_first).
-//  4. One pixel per cycle in, one beat per 4 cycles out: a single beat
-//     register is enough if the next pixel can enter while the full beat
-//     waits for out_ready (else add a second register / skid buffer).
-// HOW TO TEST
-//  - tb_dec_pack.sv: pixels from <case>_dec.hex with random gaps and random
-//    out_ready; rebuild the image from the beats (honouring TKEEP) and check
-//    TUSER/TLAST positions; widths 1, 3, 5, 33 for partial last beats.
+// Spec: arch_spec §8.2.3-8.2.4, §9.3.6; decision 13 (TKEEP on all ports); uarch_spec §4.5
+//                                                       status: DONE, tested (tb_quadpix_dec)
+// Registers : part[23:0] (pixels 0..2 of the beat being built), n (pixels in it),
+//             has_first (the beat holds the frame's first pixel),
+//             output beat: out_valid, out_data, out_keep, out_last, out_user
+// Rule      : pixel 0 of a beat in tdata[7:0] (same order as enc_unpack reads it).
+//             A beat is finished on its 4th pixel or on the pixel with in_last:
+//             keep = (1 << pixels) - 1, last = in_last, user = it holds the first pixel.
+//             in_ready = ce && (!out_valid || out_ready): one pixel per clock while the
+//             output FIFO takes a beat every 4 clocks.
+//             The FIFO write is gated with ce in quadpix_dec (uarch R1).
 // ============================================================================
 module dec_pack (
   input  logic        clk,
@@ -33,12 +28,34 @@ module dec_pack (
   output logic        out_last,
   output logic        out_user
 );
-  // TODO: implement (see the notes above). Safe idle values for now.
-  assign in_ready  = 1'b0;
-  assign out_valid = 1'b0;
-  assign out_data  = '0;
-  assign out_keep  = '0;
-  assign out_last  = 1'b0;
-  assign out_user  = 1'b0;
-  wire unused_ok = &{1'b0, clk, rst_n, ce, in_valid, in_px, in_first, in_last, out_ready};
+  logic [23:0] part;
+  logic [1:0]  n;
+  logic        has_first;
+
+  assign in_ready = ce && (!out_valid || out_ready);
+  wire take   = in_valid && in_ready;
+  wire finish = (n == 2'd3) || in_last;
+  wire [31:0] beat = ({8'd0, part} & ~(32'hFF << (8 * n))) | ({24'd0, in_px} << (8 * n));
+
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) begin
+      part <= '0; n <= '0; has_first <= 1'b0;
+      out_valid <= 1'b0; out_data <= '0; out_keep <= '0; out_last <= 1'b0; out_user <= 1'b0;
+    end else if (ce) begin
+      if (out_valid && out_ready) out_valid <= 1'b0;
+      if (take) begin
+        if (finish) begin
+          out_valid <= 1'b1;
+          out_data  <= beat;
+          out_keep  <= 4'((5'd2 << n) - 5'd1);             // (1 << (n+1)) - 1
+          out_last  <= in_last;
+          out_user  <= has_first || in_first;
+          part <= '0; n <= '0; has_first <= 1'b0;
+        end else begin
+          part <= beat[23:0];
+          n <= n + 2'd1;
+          if (in_first) has_first <= 1'b1;
+        end
+      end
+    end
 endmodule

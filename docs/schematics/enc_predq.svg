@@ -19,90 +19,90 @@
   .splitjoinBody {
     fill:#000;
   }</style>
-  <g s:type="generic" transform="translate(852,205)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$638">
-    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$638" s:attribute="ref">$adffe</text>
-    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$638"/>
-    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$638~ARST">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$638">ARST</text>
+  <g s:type="generic" transform="translate(852,205)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$966">
+    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$966" s:attribute="ref">$adffe</text>
+    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$966"/>
+    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$966~ARST">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$966">ARST</text>
     </g>
-    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$638~CLK">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$638">CLK</text>
+    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$966~CLK">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$966">CLK</text>
     </g>
-    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$638~D">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$638">D</text>
+    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$966~D">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$966">D</text>
     </g>
-    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$638~EN">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$638">EN</text>
+    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$966~EN">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$966">EN</text>
     </g>
-    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$638~Q">
-      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$638">Q</text>
-    </g>
-  </g>
-  <g s:type="generic" transform="translate(852,75)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$641">
-    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$641" s:attribute="ref">$adffe</text>
-    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$641"/>
-    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$641~ARST">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$641">ARST</text>
-    </g>
-    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$641~CLK">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$641">CLK</text>
-    </g>
-    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$641~D">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$641">D</text>
-    </g>
-    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$641~EN">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$641">EN</text>
-    </g>
-    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$641~Q">
-      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$641">Q</text>
+    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$966~Q">
+      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$966">Q</text>
     </g>
   </g>
-  <g s:type="generic" transform="translate(627,366.5)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$643">
-    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$643" s:attribute="ref">$adffe</text>
-    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$643"/>
-    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$643~ARST">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$643">ARST</text>
+  <g s:type="generic" transform="translate(852,75)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$969">
+    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$969" s:attribute="ref">$adffe</text>
+    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$969"/>
+    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$969~ARST">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$969">ARST</text>
     </g>
-    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$643~CLK">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$643">CLK</text>
+    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$969~CLK">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$969">CLK</text>
     </g>
-    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$643~D">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$643">D</text>
+    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$969~D">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$969">D</text>
     </g>
-    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$643~EN">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$643">EN</text>
+    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$969~EN">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$969">EN</text>
     </g>
-    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$643~Q">
-      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$643">Q</text>
-    </g>
-  </g>
-  <g s:type="generic" transform="translate(627,494.5)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$644">
-    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$644" s:attribute="ref">$adffe</text>
-    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$644"/>
-    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$644~ARST">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$644">ARST</text>
-    </g>
-    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$644~CLK">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$644">CLK</text>
-    </g>
-    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$644~D">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$644">D</text>
-    </g>
-    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$644~EN">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$644">EN</text>
-    </g>
-    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$644~Q">
-      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$644">Q</text>
+    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$969~Q">
+      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$969">Q</text>
     </g>
   </g>
-  <g s:type="generic" transform="translate(304,554.5)" s:width="30" s:height="40" id="cell_$auto$simple.cc:231:make_patterns_logic$640">
-    <text x="15" y="-4" class="nodelabel cell_$auto$simple.cc:231:make_patterns_logic$640" s:attribute="ref">$reduce_and</text>
-    <rect width="30" height="20" s:generic="body" class="cell_$auto$simple.cc:231:make_patterns_logic$640"/>
-    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$simple.cc:231:make_patterns_logic$640~A">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$simple.cc:231:make_patterns_logic$640">A</text>
+  <g s:type="generic" transform="translate(627,366.5)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$971">
+    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$971" s:attribute="ref">$adffe</text>
+    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$971"/>
+    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$971~ARST">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$971">ARST</text>
     </g>
-    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$simple.cc:231:make_patterns_logic$640~Y">
-      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$simple.cc:231:make_patterns_logic$640">Y</text>
+    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$971~CLK">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$971">CLK</text>
+    </g>
+    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$971~D">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$971">D</text>
+    </g>
+    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$971~EN">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$971">EN</text>
+    </g>
+    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$971~Q">
+      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$971">Q</text>
+    </g>
+  </g>
+  <g s:type="generic" transform="translate(627,494.5)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$972">
+    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$972" s:attribute="ref">$adffe</text>
+    <rect width="30" height="80" s:generic="body" class="cell_$auto$ff.cc:337:slice$972"/>
+    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$972~ARST">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$972">ARST</text>
+    </g>
+    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$972~CLK">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$972">CLK</text>
+    </g>
+    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$972~D">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$972">D</text>
+    </g>
+    <g transform="translate(0,70)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$972~EN">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$972">EN</text>
+    </g>
+    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$972~Q">
+      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$972">Q</text>
+    </g>
+  </g>
+  <g s:type="generic" transform="translate(304,554.5)" s:width="30" s:height="40" id="cell_$auto$simple.cc:231:make_patterns_logic$968">
+    <text x="15" y="-4" class="nodelabel cell_$auto$simple.cc:231:make_patterns_logic$968" s:attribute="ref">$reduce_and</text>
+    <rect width="30" height="20" s:generic="body" class="cell_$auto$simple.cc:231:make_patterns_logic$968"/>
+    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$simple.cc:231:make_patterns_logic$968~A">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$simple.cc:231:make_patterns_logic$968">A</text>
+    </g>
+    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$simple.cc:231:make_patterns_logic$968~Y">
+      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$simple.cc:231:make_patterns_logic$968">Y</text>
     </g>
   </g>
   <g s:type="and" transform="translate(172,562.5)" s:width="30" s:height="25" id="cell_$enc/enc_predq.sv:50$logic_and$379">

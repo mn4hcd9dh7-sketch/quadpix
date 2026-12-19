@@ -1,13 +1,15 @@
 // ============================================================================
 // quadpix_dec.sv - decoder engine: D0 bitread -> D1 huff -> D2 runexp ->
 //                  D3 invpq -> D4 pack, plus dec_ctrl
-// Spec: arch_spec §9.3; uarch §3                        status: WIRED (stages: see each file)
+// Spec: arch_spec §9.3; uarch_spec §4                   status: complete decoder, tested (tb_quadpix_dec)
 // The stream FIFOs are in quadpix_top (design rule 1). Size and mode come from
 // the stream header, so software sets nothing but START.
 // ============================================================================
 module quadpix_dec
   import quadpix_pkg::*;
-(
+#(
+  parameter ROM_DIR = "../matlab/accel/"
+) (
   input  logic        clk,
   input  logic        rst_n,
   input  logic        ce,
@@ -55,7 +57,7 @@ module quadpix_dec
   // D1
   logic        p_valid, p_ready; logic [7:0] p_val; logic [8:0] p_len;
   logic        err_hf; err_e err_hf_code;
-  dec_huff u_huff (
+  dec_huff #(.ROM_DIR(ROM_DIR)) u_huff (
     .clk, .rst_n, .ce, .start(frame_start), .go, .npix(npix_q), .pred(pred_q), .raw,
     .peek, .peek_bits, .stream_end, .consume, .consume_n,
     .out_valid(p_valid), .out_ready(p_ready), .out_val(p_val), .out_len(p_len),

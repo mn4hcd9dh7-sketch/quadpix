@@ -1,43 +1,29 @@
 // ============================================================================
 // dec_huff.sv - stage D1: canonical Huffman decoder, one code word per cycle
-// Spec: arch_spec §9.3.3 (Figure: dec_huff); uarch Table 2 (D1), critical path 2;
-//       error §7.7 code 11                              status: SKELETON - to write
-// ---------------------------------------------------------------------------
-// WHAT TO WRITE HERE
-//  1. Tables (per table: V and C, predictor off/on), derived from the SAME
-//     code lengths as the encoder ROMs (matlab/accel/rom_*.hex):
-//        count[l]  = number of codes of length l, l = 1..15
-//        first[l]  = first code of length l (canonical: first[l] = (first[l-1] + count[l-1]) << 1)
-//        base[l]   = index of the first symbol of length l in the sorted list
-//        sym[i]    = symbols sorted by (length, value)           (256 entries)
-//     Proposal: generate them in MATLAB next to the ROMs (dec_<mode>_<V|C>.hex,
-//     see canon() in quadpix_decode.m) and load with $readmemh - synthesis
-//     then sees constants. TODO: add that export to accel_train_tables.m.
-//  2. Decode (combinational, critical path 2): for every l, code_l = peek >> (15-l);
-//     match_l = (code_l - first[l]) < count[l]; take the SHORTEST matching l
-//     (priority encoder); symbol = sym[base[l] + code_l - first[l]].
-//     No match in 15 bits -> ERR_DEC_BAD_CODE. Not enough bits yet
-//     (peek_bits < l) -> wait (or ERR_DEC_TRUNCATED if stream_end).
-//  3. Alternate: V word (run value), then C word (run length = symbol + 1);
-//     output the pair (val, len) to dec_runexp. consume_n = l each time.
-//     Raw mode: no Huffman - take 8 bits as the value, len = 1.
-//  4. STOP after the last pixel: keep rem = npix - pixels already decoded;
-//     decode only while go && rem != 0. The zero padding at the end of the
-//     stream decodes as valid code words: without this stop 48 of the 56 good
-//     test vectors end in an error (uarch R5, model 'nostop').
-//     len > rem -> ERR_DEC_RUN_OVERFLOW (code 12).
-//  5. More bits needed but stream_end -> ERR_DEC_TRUNCATED, in Huffman AND raw.
-//  6. Throughput: 2 cycles per run today. Speed-up options: study guide C14.
-//  Full equations: docs/uarch_spec.pdf §4.2; cycle trace §4.7.
-// HOW TO TEST
-//  - tb_dec_huff.sv: drive the bit window from <case>_enc.hex payload (or from
-//    tb_enc_front's code words) and compare the pairs with the encoder's.
-//  - exhaustive per table: every symbol's code (from rom_*.hex) decodes back
-//    to that symbol with the right length.
+// Spec: arch_spec §9.3.3 (Figure 38); errors §7.7 codes 11-13; uarch_spec §4.2
+//                                                       status: DONE, tested (tb_quadpix_dec)
+// Tables    : per (predictor off/on) x (V value, C length): count[l], first[l], base[l]
+//             for l = 1..15 and the 256 symbols sorted by (length, value). Exported from
+//             the encoder ROMs by tools/export_dec_tables.py (dec_<mode>_<T>_{lim,sym}.hex).
+// Decode    : for every l: k_l = peek[14 -: l] - first[l]; match_l = 0 <= k_l < count[l];
+//             l = shortest match; symbol = sym[base[l] + k_l]. No match -> code 11.
+//             Combinational from the window to 'consume': critical path 2.
+// Registers : phase (V or C next), val (value already decoded), rem (pixels not yet
+//             covered by a decoded run), loaded, pair register (out_*), stop.
+// Rules     : decode only while go && rem != 0: the zero padding at the end of the
+//             stream also looks like code words (uarch R5).
+//             V : take l bits, val <= symbol, phase <= C
+//             C : when the pair register is free: len = symbol + 1; len > rem -> code 12;
+//                 else pair (val, len), rem -= len, phase <= V
+//             raw: 8 bits = one pixel, len 1
+//             more bits needed but stream_end -> code 13 (Huffman and raw)
+// Errors are 1-clock pulses; D1 then stops. 'start' is taken on any clock.
 // ============================================================================
 module dec_huff
   import quadpix_pkg::*;
-(
+#(
+  parameter ROM_DIR = "../matlab/accel/"
+) (
   input  logic        clk,
   input  logic        rst_n,
   input  logic        ce,
@@ -61,13 +47,96 @@ module dec_huff
   output logic        err_valid,
   output err_e        err_code
 );
-  // TODO: implement (see the notes above). Safe idle values for now.
-  assign consume   = 1'b0;
-  assign consume_n = '0;
-  assign out_valid = 1'b0;
-  assign out_val   = '0;
-  assign out_len   = '0;
-  assign err_valid = 1'b0;
-  assign err_code  = ERR_NONE;
-  wire unused_ok = &{1'b0, clk, rst_n, ce, start, go, npix, pred, raw, peek, peek_bits, stream_end, out_ready};
+  // ------------------------------------------------------------ tables (4 sets)
+  logic [39:0] lim [4][16];           // {count[11:0], first[15:0], base[11:0]}
+  logic [7:0]  sym [4][256];
+  // set index = {pred, phase}: 0 nopred V, 1 nopred C, 2 dpcm V, 3 dpcm C
+`ifdef YOSYS
+  initial begin
+    $readmemh({ROM_DIR, "dec_nopred_V_lim.hex"}, lim[0]); $readmemh({ROM_DIR, "dec_nopred_V_sym.hex"}, sym[0]);
+    $readmemh({ROM_DIR, "dec_nopred_C_lim.hex"}, lim[1]); $readmemh({ROM_DIR, "dec_nopred_C_sym.hex"}, sym[1]);
+    $readmemh({ROM_DIR, "dec_dpcm_V_lim.hex"},   lim[2]); $readmemh({ROM_DIR, "dec_dpcm_V_sym.hex"},   sym[2]);
+    $readmemh({ROM_DIR, "dec_dpcm_C_lim.hex"},   lim[3]); $readmemh({ROM_DIR, "dec_dpcm_C_sym.hex"},   sym[3]);
+  end
+`else
+  logic [39:0] lim_t [16];
+  logic [7:0]  sym_t [256];
+  initial begin
+    string names [4];
+    names[0] = "dec_nopred_V"; names[1] = "dec_nopred_C"; names[2] = "dec_dpcm_V"; names[3] = "dec_dpcm_C";
+    for (int t = 0; t < 4; t++) begin
+      string f;
+      f = {ROM_DIR, names[t], "_lim.hex"}; $readmemh(f, lim_t);
+      if (lim_t[0] === 40'bx) $fatal(1, "dec_huff: could not read %s (run tools/export_dec_tables.py)", f);
+      f = {ROM_DIR, names[t], "_sym.hex"}; $readmemh(f, sym_t);
+      for (int i = 0; i < 16; i++)  lim[t][i] = lim_t[i];
+      for (int i = 0; i < 256; i++) sym[t][i] = sym_t[i];
+    end
+  end
+`endif
+
+  // ------------------------------------------------------------ state
+  logic       phase, loaded, stop;    // phase: 0 = V word next, 1 = C word next
+  logic [7:0] val;
+  logic [31:0] rem;
+  wire  [1:0] set = {pred, phase};
+
+  // ------------------------------------------------------------ canonical decode (combinational)
+  logic        found;
+  logic [3:0]  len;
+  logic [7:0]  symbol;
+  always_comb begin
+    logic [15:0] code, first, k;
+    logic [11:0] count, base;
+    found = 1'b0; len = 4'd0; symbol = 8'd0;
+    for (int l = 15; l >= 1; l--) begin           // descending, so the shortest match wins
+      code  = {1'b0, peek} >> (15 - l);
+      {count, first, base} = lim[set][l];
+      k     = code - first;
+      if (code >= first && k < {4'd0, count}) begin
+        found = 1'b1; len = 4'(l); symbol = sym[set][8'(base + k[11:0])];
+      end
+    end
+  end
+
+  // ------------------------------------------------------------ control
+  wire slot    = !out_valid || out_ready;          // out_ready (D2 in_ready) contains ce
+  wire run     = go && loaded && ce && !stop && (rem != 32'd0);
+  wire [8:0] clen = {1'b0, symbol} + 9'd1;
+  // what happens this clock
+  wire raw_go   = run && raw && (peek_bits >= 5'd8) && slot;
+  wire raw_end  = run && raw && (peek_bits < 5'd8) && stream_end;
+  wire h_nomatch= run && !raw && !found;
+  wire h_short  = run && !raw && found && ({1'b0, len} > peek_bits);
+  wire h_end    = h_short && stream_end;
+  wire h_ok     = run && !raw && found && !h_short;
+  wire v_go     = h_ok && !phase;
+  wire c_go     = h_ok && phase && slot;
+  wire c_over   = c_go && ({23'd0, clen} > rem);
+
+  assign consume   = raw_go || v_go || (c_go && !c_over);
+  assign consume_n = raw_go ? 4'd8 : len;
+
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) begin
+      phase <= 1'b0; loaded <= 1'b0; stop <= 1'b0; val <= '0; rem <= '0;
+      out_valid <= 1'b0; out_val <= '0; out_len <= '0; err_valid <= 1'b0; err_code <= ERR_NONE;
+    end else if (start) begin
+      phase <= 1'b0; loaded <= 1'b0; stop <= 1'b0; rem <= '0;
+      out_valid <= 1'b0; err_valid <= 1'b0; err_code <= ERR_NONE;
+    end else begin
+      err_valid <= 1'b0;
+      if (go && !loaded) begin rem <= npix; loaded <= 1'b1; end
+      if (out_valid && out_ready) out_valid <= 1'b0;
+      if (raw_go) begin
+        out_valid <= 1'b1; out_val <= peek[14:7]; out_len <= 9'd1; rem <= rem - 32'd1;
+      end
+      if (v_go) begin val <= symbol; phase <= 1'b1; end
+      if (c_go && !c_over) begin
+        out_valid <= 1'b1; out_val <= val; out_len <= clen; rem <= rem - {23'd0, clen}; phase <= 1'b0;
+      end
+      if (raw_end || h_end) begin err_valid <= 1'b1; err_code <= ERR_DEC_TRUNCATED;    stop <= 1'b1; end
+      if (h_nomatch)        begin err_valid <= 1'b1; err_code <= ERR_DEC_BAD_CODE;     stop <= 1'b1; end
+      if (c_over)           begin err_valid <= 1'b1; err_code <= ERR_DEC_RUN_OVERFLOW; stop <= 1'b1; end
+    end
 endmodule

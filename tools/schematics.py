@@ -29,12 +29,12 @@ MODULES = [
     ("enc_pack", "Encoder", "E4/E5: header, 64-bit bit packer, flush, TKEEP/TLAST", "uarch §3.5"),
     ("enc_ctrl", "Encoder", "Encoder state machine, configuration latch, cycle counter", "uarch §3.6"),
     ("quadpix_dec", "Decoder", "Decoder engine: D0..D4 and dec_ctrl", "§9.3, uarch §4"),
-    ("dec_bitread", "Decoder", "D0: header parser and bit window (still a skeleton)", "uarch §4.1"),
-    ("dec_huff", "Decoder", "D1: canonical Huffman decoder (still a skeleton)", "uarch §4.2"),
+    ("dec_bitread", "Decoder", "D0: header parser and 64-bit bit window", "uarch §4.1"),
+    ("dec_huff", "Decoder", "D1: canonical Huffman decoder, one code word per clock (critical path 2)", "uarch §4.2"),
     ("dec_runexp", "Decoder", "D2: run expander", "uarch §4.3"),
     ("dec_invpq", "Decoder", "D3: inverse predictor and de-quantizer", "uarch §4.4"),
-    ("dec_pack", "Decoder", "D4: pixels to 32-bit beats (still a skeleton)", "uarch §4.5"),
-    ("dec_ctrl", "Decoder", "Decoder state machine (still a skeleton)", "uarch §4.6"),
+    ("dec_pack", "Decoder", "D4: pixels to 32-bit beats, TUSER/TLAST/TKEEP", "uarch §4.5"),
+    ("dec_ctrl", "Decoder", "Decoder state machine, header results, first error, cycle counter", "uarch §4.6"),
     ("stream_fifo", "Shared", "Stream FIFO, shown with ASYNC = 0 (one clock)", "§8.5, uarch §5.4"),
     ("stream_fifo_async", "Shared", "Stream FIFO, shown with ASYNC = 1: Gray pointers and 2-FF pointer synchronizers", "§8.7.4"),
     ("huff_rom", "Shared", "One Huffman table: 256 x 24-bit ROM, synchronous read", "§8.6"),
@@ -51,7 +51,7 @@ def prepare(tmp):
     files = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "schem_prep.py"), RTL, tmp],
                            cwd=RTL, check=True, capture_output=True, text=True).stdout.split()
     os.makedirs(os.path.join(tmp, "rom"), exist_ok=True)
-    for f in glob.glob(os.path.join(ROOT, "matlab", "accel", "rom_*.hex")):
+    for f in glob.glob(os.path.join(ROOT, "matlab", "accel", "rom_*.hex")) + glob.glob(os.path.join(ROOT, "matlab", "accel", "dec_*.hex")):
         shutil.copy(f, os.path.join(tmp, "rom"))
     for f in files:
         p = os.path.join(tmp, f)

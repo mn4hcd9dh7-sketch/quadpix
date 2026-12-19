@@ -30,17 +30,17 @@ make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g201
 | `enc/enc_pack.sv` | E4/E5 header, bit packer, flush, TKEEP | done, tested (`tb_enc_pack`) |
 | `enc/enc_ctrl.sv` | encoder FSM, config latch, errors, cycles | done, tested (`tb_quadpix_enc`, `tb_top_enc`) |
 | `enc/quadpix_enc.sv` | encoder wrapper | **complete encoder, tested** |
-| `dec/dec_bitread.sv` | D0 header parser + bit window | **skeleton: to write** |
-| `dec/dec_huff.sv` | D1 canonical Huffman decoder | **skeleton: to write** |
+| `dec/dec_bitread.sv` | D0 header parser + bit window | done, tested (`tb_quadpix_dec`) |
+| `dec/dec_huff.sv` | D1 canonical Huffman decoder (tables: `tools/export_dec_tables.py`) | done, tested (`tb_quadpix_dec`) |
 | `dec/dec_runexp.sv` | D2 run expander | done, tested (`tb_dec_back`) |
 | `dec/dec_invpq.sv` | D3 inverse predict + de-quantize | done, tested (`tb_dec_back`) |
-| `dec/dec_pack.sv` | D4 pixels → beats, TUSER/TLAST/TKEEP | **skeleton: to write** |
-| `dec/dec_ctrl.sv` | decoder FSM, header results, errors, cycles | **skeleton: to write** |
-| `dec/quadpix_dec.sv` | decoder wrapper | wired |
+| `dec/dec_pack.sv` | D4 pixels → beats, TUSER/TLAST/TKEEP | done, tested (`tb_quadpix_dec`) |
+| `dec/dec_ctrl.sv` | decoder FSM, header results, errors, cycles | done, tested (`tb_quadpix_dec`, `tb_top_dec`) |
+| `dec/quadpix_dec.sv` | decoder wrapper | **complete decoder, tested** |
 
 Schematics of every module, generated from this RTL by Yosys + netlistsvg, plus a hand-laid top level: `docs/schematics.pdf` (rebuild: `python tools/schematics.py`, `python tools/schematic_top.py`).
 
-Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST** block in its header. Register-level equations and cycle traces for all of them: `docs/uarch_spec.pdf` (QuadPix-UARCH-001 v0.2); runnable model: `tools/uarch_model.py`.
+Every block is written. Register-level equations and cycle traces for all of them: `docs/uarch_spec.pdf` (QuadPix-UARCH-001 v0.3); runnable model: `tools/uarch_model.py`.
 
 ## Tests
 
@@ -51,10 +51,12 @@ Every skeleton has the final port list and a **WHAT TO WRITE HERE / HOW TO TEST*
 | `make test_front` | E1→E2→E3 on all 56 vector cases: reconstructed pixels, run count and **payload bytes byte-exact** vs the golden model; random throttle and back-pressure |
 | `make test_pack` | E1→E5 on all 56 cases: **every stream byte** (header and payload), TKEEP, TLAST, byte count, EXPANDED, one DONE pulse; random throttle and back-pressure |
 | `make test_enc` | the whole encoder engine: 56 cases byte-exact back to back with random stalls; 1 pixel/clock (1,536 pixels in 1,545 clocks); error codes 1–3; START ignored in ERROR; recovery after reset |
+| `make test_dec` | the whole decoder engine: 56 streams exact back to back with random stalls (every pixel, TUSER, TLAST, TKEEP, DEC_SIZE/MODE); speed (1,536 pixels in 1,551 clocks); damaged streams → error codes 8, 9, 10 (twice), 12, 13 (twice); recovery. Removing the stop at the last pixel (uarch R5) gives 217 errors |
 | `make test_back` | E1→E2→D2→D3 loopback on all 56 cases: decoded pixels, first/last flags |
 | `make test_smoke` | `quadpix_top` over APB: ID, reset values, PSTRB, PSLVERR, CDC of EN/GATED |
 | `make test_ctrl` | `quadpix_top` control path, 3 builds (71 MHz pclk + sync FIFOs, 10 MHz pclk + async FIFOs, gated clocks): START rejected when off / busy / in ERROR, BUSY at once, tiny frames still interrupt, START right after SRST, SRST empties the FIFOs, throttled FIFO writes, FIFOs drain with the engine off. Uses a stand-in for `enc_ctrl`. Against commit 5186a13 it fails 14 checks |
 | `make test_top_enc` | **56 images through `quadpix_top`** as software and a DMA would: APB configuration, START, streams with random gaps and back-pressure, interrupt, STATUS, ENC_OUT_BYTES, ENC_CYCLES, IRQ_STATUS; byte-exact |
+| `make test_top_dec` | **56 streams decoded through `quadpix_top`** (APB, DMA, irq, STATUS, DEC_SIZE, DEC_MODE, DEC_CYCLES, IRQ_STATUS), then **56 encode→decode loopbacks with both engines running at once** (`m_enc_axis` wired to `s_dec_axis`); exact |
 | `make test_arith` | dumps the `quantize()`/`reconstruct()` table (compared with Python) |
 
 Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `index.txt`
@@ -64,7 +66,7 @@ Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `ind
 
 1. ~~`enc_pack`~~ done (15 Dec).
 2. ~~`enc_unpack`, `enc_ctrl`, `tb_quadpix_enc`, `tb_top_enc`~~ done (15 Dec). **M2 reached: the encoder works through the whole chip.**
-3. Export the canonical decoder tables from MATLAB (`dec_*.hex`, see `dec_huff.sv`), then **`dec_bitread`**, **`dec_huff`**, **`dec_pack`**, **`dec_ctrl`**, `tb_quadpix_dec.sv`. **= M3**
+3. ~~decoder tables, `dec_bitread`, `dec_huff`, `dec_pack`, `dec_ctrl`, `tb_quadpix_dec`, `tb_top_dec`~~ done (16 Dec). **M3 reached: encoder and decoder work through the whole chip, also together.**
 4. `tb_quadpix_top.sv`: driver-style test (configure over APB, stream through, IRQ, status), corrupted streams, soft reset, throttle. **= M4**
 5. Protocol assertions (AXI-Stream: data stable while `valid & !ready`; APB phase order), random back-pressure on all four ports.
 6. The 210-image regression (needs a vector export of the full images).

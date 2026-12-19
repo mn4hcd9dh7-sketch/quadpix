@@ -177,7 +177,7 @@ module quadpix_top
     .busy(c_enc_busy), .done(c_enc_done), .err(c_enc_err), .err_code(enc_err_code),
     .expanded(c_enc_expanded), .out_bytes(enc_out_bytes), .cycles(enc_cycles));
 
-  quadpix_dec u_dec (
+  quadpix_dec #(.ROM_DIR(ROM_DIR)) u_dec (
     .clk(dec_clk), .rst_n(dec_rst_n), .ce(dec_ce), .start(dec_start),
     .s_valid(di_valid), .s_ready(di_ready), .s_data(di_data), .s_keep(di_keep), .s_last(di_last),
     .m_valid(do_valid), .m_ready(do_ready), .m_data(do_data), .m_keep(do_keep), .m_last(do_last), .m_user(do_user),

@@ -19,20 +19,20 @@
   .splitjoinBody {
     fill:#000;
   }</style>
-  <g s:type="generic" transform="translate(354,239)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$572">
-    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$572" s:attribute="ref">$dffe</text>
-    <rect width="30" height="60" s:generic="body" class="cell_$auto$ff.cc:337:slice$572"/>
-    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$572~CLK">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$572">CLK</text>
+  <g s:type="generic" transform="translate(354,239)" s:width="30" s:height="40" id="cell_$auto$ff.cc:337:slice$900">
+    <text x="15" y="-4" class="nodelabel cell_$auto$ff.cc:337:slice$900" s:attribute="ref">$dffe</text>
+    <rect width="30" height="60" s:generic="body" class="cell_$auto$ff.cc:337:slice$900"/>
+    <g transform="translate(0,10)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$900~CLK">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$900">CLK</text>
     </g>
-    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$572~D">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$572">D</text>
+    <g transform="translate(0,30)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$900~D">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$900">D</text>
     </g>
-    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$572~EN">
-      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$572">EN</text>
+    <g transform="translate(0,50)" s:x="0" s:y="10" s:pid="in0" id="port_$auto$ff.cc:337:slice$900~EN">
+      <text x="-3" y="-4" class="inputPortLabel cell_$auto$ff.cc:337:slice$900">EN</text>
     </g>
-    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$572~Q">
-      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$572">Q</text>
+    <g transform="translate(30,10)" s:x="30" s:y="10" s:pid="out0" id="port_$auto$ff.cc:337:slice$900~Q">
+      <text x="5" y="-4" style="fill:#000; stroke:none" class="cell_$auto$ff.cc:337:slice$900">Q</text>
     </g>
   </g>
   <g s:type="generic" transform="translate(132,66.5)" s:width="30" s:height="40" id="cell_$mem/huff_rom.sv:26$meminit$41$\rom">
