@@ -4,9 +4,9 @@
 <rect x="30" y="50" width="110" height="50" rx="5" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
 <text x="85.0" y="72.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">FF</text><text x="85.0" y="86.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">pclk</text>
 <rect x="250" y="50" width="110" height="50" rx="5" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.5"/>
-<text x="305.0" y="72.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">FF1</text><text x="305.0" y="86.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">aclk</text>
+<text x="305.0" y="72.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">FF1</text><text x="305.0" y="86.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">cclk</text>
 <rect x="420" y="50" width="110" height="50" rx="5" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.5"/>
-<text x="475.0" y="72.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">FF2</text><text x="475.0" y="86.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">aclk</text>
+<text x="475.0" y="72.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">FF2</text><text x="475.0" y="86.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">cclk</text>
 <polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="140,75 250,75"/>
 <text x="195.0" y="69.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">level</text>
 <polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="360,75 420,75"/>
@@ -14,5 +14,5 @@
 <text x="590.0" y="69.0" text-anchor="middle" font-size="10.5" font-weight="400" fill="#55626F">synchronized</text>
 <text x="195.0" y="125.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">clock-domain boundary</text>
 <text x="390.0" y="152.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">FF1 may go metastable; FF2 gives it a full cycle to settle</text>
-<text x="650.0" y="60.0" text-anchor="end" font-size="11" font-weight="400" fill="#55626F">→ aclk logic</text>
+<text x="650.0" y="60.0" text-anchor="end" font-size="11" font-weight="400" fill="#55626F">→ cclk logic</text>
 </svg>

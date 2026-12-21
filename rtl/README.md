@@ -55,9 +55,9 @@ Every block is written. Register-level equations and cycle traces for all of the
 | `make test_dec` | the whole decoder engine: 56 streams exact back to back with random stalls (every pixel, TUSER, TLAST, TKEEP, DEC_SIZE/MODE); speed (1,536 pixels in 1,551 clocks); damaged streams → error codes 8, 9, 10 (twice), 12, 13 (twice); recovery. Removing the stop at the last pixel (uarch R5) gives 217 errors |
 | `make test_back` | E1→E2→D2→D3 loopback on all 56 cases: decoded pixels, first/last flags |
 | `make test_smoke` | `quadpix_top` over APB: ID, reset values, PSTRB, PSLVERR, CDC of EN/GATED |
-| `make test_ctrl` | `quadpix_top` control path, 3 builds (71 MHz pclk + sync FIFOs, 10 MHz pclk + async FIFOs, gated clocks): START rejected when off / busy / in ERROR, BUSY at once, tiny frames still interrupt, START right after SRST, SRST empties the FIFOs, throttled FIFO writes, FIFOs drain with the engine off. Uses a stand-in for `enc_ctrl`. Against commit 5186a13 it fails 14 checks |
-| `make test_top_enc` | **56 images through `quadpix_top`** as software and a DMA would: APB configuration, START, streams with random gaps and back-pressure, interrupt, STATUS, ENC_OUT_BYTES, ENC_CYCLES, IRQ_STATUS; byte-exact |
-| `make test_top_dec` | **56 streams decoded through `quadpix_top`** (APB, DMA, irq, STATUS, DEC_SIZE, DEC_MODE, DEC_CYCLES, IRQ_STATUS), then **56 encode→decode loopbacks with both engines running at once** (`m_enc_axis` wired to `s_dec_axis`); exact |
+| `make test_ctrl` | `quadpix_top` control path, 3 builds (71 MHz pclk + sync FIFOs with cclk = aclk, 10 MHz pclk + async FIFOs with a separate 161 MHz cclk, gated clocks): START rejected when off / busy / in ERROR, BUSY at once, tiny frames still interrupt, START right after SRST, SRST empties the FIFOs, throttled FIFO writes, FIFOs drain with the engine off. Uses a stand-in for `enc_ctrl`. Against commit 5186a13 it fails 14 checks |
+| `make test_top_enc` | **56 images through `quadpix_top`** as software and a DMA would: APB configuration, START, streams with random gaps and back-pressure, interrupt, STATUS, ENC_OUT_BYTES, ENC_CYCLES, IRQ_STATUS; byte-exact. aclk 135 MHz, cclk 200 MHz (three clock domains) |
+| `make test_top_dec` | **56 streams decoded through `quadpix_top`** (APB, DMA, irq, STATUS, DEC_SIZE, DEC_MODE, DEC_CYCLES, IRQ_STATUS), then **56 encode→decode loopbacks with both engines running at once** (`m_enc_axis` wired to `s_dec_axis`); exact. Two builds, three clock domains: aclk 50 MHz (a quarter of the core) and 263 MHz (faster than the core), cclk 200 MHz |
 | `make test_arith` | dumps the `quantize()`/`reconstruct()` table (compared with Python) |
 
 Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `index.txt`
@@ -75,7 +75,7 @@ Test vectors: `tb/vectors/<case>_{pix,enc,dec}.hex` (one byte per line) and `ind
 ## Design rules
 
 1. **A FIFO at every stream port** (in `quadpix_top`), parameter `ASYNC_AXI`. No logic between a port and its FIFO; protocol checks live after it, in the engine.
-2. **The core never sees `aclk` by name**: it runs on `cclk` (`assign cclk = aclk` today). Going to three clocks = make `cclk` a port + `ASYNC_AXI = 1`.
+2. **The core never sees `aclk` by name**: it runs on `cclk`, a top-level port since spec v0.3.2 (three clocks, `ASYNC_AXI = 1`, async stream FIFOs). With `ASYNC_AXI = 0` tie `cclk` to `aclk`.
 3. **The throttle (`ce`) acts on the core side only**; port TREADY comes from the FIFOs.
 4. **One `reset_sync` per clock**, even while clocks are shared.
 5. **Every pclk ↔ core signal goes through `quadpix_cdc`**, except quasi-static configuration (stable while busy) and `res_*` results (read only after DONE/ERR).

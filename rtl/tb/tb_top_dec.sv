@@ -8,15 +8,19 @@
 //  Part B, loopback with BOTH engines running together: pixels into s_enc_axis,
 //    m_enc_axis wired straight into s_dec_axis, m_dec_axis compared with
 //    <case>_dec.hex; both interrupts, ENC_OUT_BYTES.
-// pclk and aclk unrelated. Drive/sample on the falling edge (see rtl/README.md).
+// pclk, aclk and cclk unrelated (three clock domains, spec §8.7.4); the aclk
+// period is the parameter AHALF, run slower and faster than the core.
+// Drive/sample on the falling edge (see rtl/README.md).
 // ============================================================================
 `timescale 1ns/1ps
 module tb_top_dec;
   import quadpix_pkg::*;
   localparam int MAXPX = 4096, MAXB = 8192;
-  logic pclk = 0, aclk = 0, rstn = 0;
+  parameter real AHALF = 3.7;               // aclk half period (ns)
+  logic pclk = 0, aclk = 0, cclk = 0, rstn = 0;
   always #6.5 pclk = ~pclk;
-  always #2.5 aclk = ~aclk;
+  always #(AHALF) aclk = ~aclk;              // AXI-Stream clock
+  always #2.5 cclk = ~cclk;                  // core, 200 MHz
   logic [11:0] paddr = 0; logic psel = 0, penable = 0, pwrite = 0; logic [31:0] pwdata = 0, prdata;
   logic pready, pslverr, irq;
   // encoder side
@@ -32,7 +36,7 @@ module tb_top_dec;
   wire  ds_ready;
   logic dm_valid, dm_ready = 0, dm_last, dm_user; logic [31:0] dm_data; logic [3:0] dm_keep;
 
-  quadpix_top dut (.pclk, .presetn(rstn), .aclk, .aresetn(rstn), .test_en(1'b0),
+  quadpix_top dut (.pclk, .presetn(rstn), .aclk, .aresetn(rstn), .cclk, .test_en(1'b0),
     .paddr, .psel, .penable, .pwrite, .pwdata, .pstrb(4'hF), .pprot(3'b0), .prdata, .pready, .pslverr, .irq,
     .s_enc_axis_tdata(es_data), .s_enc_axis_tkeep(es_keep), .s_enc_axis_tvalid(es_valid), .s_enc_axis_tready(es_ready),
     .s_enc_axis_tlast(es_last), .s_enc_axis_tuser(es_user),
@@ -141,9 +145,9 @@ module tb_top_dec;
       cases++;
     end
     $fclose(fd);
-    if (errors == 0) $display("PASS tb_top_dec: %0d streams decoded through quadpix_top, and %0d encode->decode loopbacks with both engines running together, exact", cases, cases);
-    else             $display("FAIL tb_top_dec: %0d errors in %0d cases", errors, cases);
+    if (errors == 0) $display("PASS tb_top_dec (aclk %0.0f MHz, cclk 200 MHz): %0d streams decoded through quadpix_top, and %0d encode->decode loopbacks with both engines running together, exact", 500.0 / AHALF, cases, cases);
+    else             $display("FAIL tb_top_dec (aclk %0.0f MHz): %0d errors in %0d cases", 500.0 / AHALF, errors, cases);
     $finish;
   end
-  initial begin #400_000_000; $display("FAIL tb_top_dec: timeout"); $finish; end
+  initial begin #400_000_000; $display("FAIL tb_top_dec (aclk %0.0f MHz): timeout", 500.0 / AHALF); $finish; end
 endmodule

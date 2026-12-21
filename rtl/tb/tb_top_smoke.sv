@@ -10,16 +10,17 @@
 `timescale 1ns/1ps
 module tb_top_smoke;
   import quadpix_pkg::*;
-  logic pclk = 0, aclk = 0, presetn = 0, aresetn = 0;
-  always #7 pclk = ~pclk;          // ~71 MHz, unrelated to aclk
-  always #2.5 aclk = ~aclk;        // 200 MHz
+  logic pclk = 0, aclk = 0, cclk = 0, presetn = 0, aresetn = 0;
+  always #7 pclk = ~pclk;          // ~71 MHz, unrelated to aclk and cclk
+  always #3.7 aclk = ~aclk;        // ~135 MHz, AXI-Stream clock
+  always #2.5 cclk = ~cclk;        // 200 MHz, core
 
   logic [11:0] paddr = 0; logic psel = 0, penable = 0, pwrite = 0; logic [31:0] pwdata = 0;
   logic [3:0] pstrb = 0; logic [31:0] prdata; logic pready, pslverr, irq;
   int errors = 0;
 
   quadpix_top dut (
-    .pclk, .presetn, .aclk, .aresetn, .test_en(1'b0),
+    .pclk, .presetn, .aclk, .aresetn, .cclk, .test_en(1'b0),
     .paddr, .psel, .penable, .pwrite, .pwdata, .pstrb, .pprot(3'b000), .prdata, .pready, .pslverr, .irq,
     .s_enc_axis_tdata('0), .s_enc_axis_tkeep('0), .s_enc_axis_tvalid(1'b0), .s_enc_axis_tready(),
     .s_enc_axis_tlast(1'b0), .s_enc_axis_tuser(1'b0),

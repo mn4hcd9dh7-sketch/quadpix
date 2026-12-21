@@ -10,7 +10,9 @@
 #   make test_back  E1-E2 -> decoder D2-D3 loopback vs golden vectors
 #   make test_smoke quadpix_top APB register access
 #   make test_top_enc  images through quadpix_top: APB, DMA streams, irq, registers
-#   make test_top_dec  streams decoded through quadpix_top + encode->decode loopback, both engines at once
+#                      (aclk ~135 MHz, cclk 200 MHz: three clock domains)
+#   make test_top_dec  streams decoded through quadpix_top + encode->decode loopback,
+#                      both engines at once - 2 builds: aclk = cclk/4 and aclk > cclk
 #   make test_ctrl  control path: START/SRST rules, interrupts, FIFO reset,
 #                   throttle, on/off - 3 builds (sync/async FIFO, gated clocks)
 #   make clean
@@ -103,14 +105,15 @@ test_smoke: | $(BUILD)
 
 test_ctrl: | $(BUILD)
 	$(call run,tb_ctrl_sync,$(call param,tb_ctrl.PHALF=7.0) $(call param,tb_ctrl.ASYNC=0) $(RTL) tb/tb_ctrl.sv)
-	$(call run,tb_ctrl_async,$(call param,tb_ctrl.PHALF=50.0) $(call param,tb_ctrl.ASYNC=1) $(RTL) tb/tb_ctrl.sv)
+	$(call run,tb_ctrl_async,$(call param,tb_ctrl.PHALF=50.0) $(call param,tb_ctrl.ASYNC=1) $(call param,tb_ctrl.CHALF=3.1) $(RTL) tb/tb_ctrl.sv)
 	$(call run,tb_ctrl_gated,$(call define,QPX_GATE_CLOCKS) $(call param,tb_ctrl.PHALF=3.0) $(call param,tb_ctrl.ASYNC=0) $(RTL) tb/tb_ctrl.sv)
 
 test_top_enc: | $(BUILD)
 	$(call run,tb_top_enc,$(RTL) tb/tb_top_enc.sv)
 
 test_top_dec: | $(BUILD)
-	$(call run,tb_top_dec,$(RTL) tb/tb_top_dec.sv)
+	$(call run,tb_top_dec_slow_axi,$(call param,tb_top_dec.AHALF=10.0) $(RTL) tb/tb_top_dec.sv)
+	$(call run,tb_top_dec_fast_axi,$(call param,tb_top_dec.AHALF=1.9) $(RTL) tb/tb_top_dec.sv)
 
 # quantize()/reconstruct() table, compared with Python earlier (prints all 12,288 cases)
 test_arith: | $(BUILD)

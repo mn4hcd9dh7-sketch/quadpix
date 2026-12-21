@@ -37,7 +37,7 @@ ul, ol { margin: 0 0 6pt 16pt; padding: 0; } li { margin: 1pt 0; }
 <pre>quadpix_top                      rtl/quadpix_top.sv        top level, ports of Table 2 in the spec
 ├── quadpix_apb_regs             rtl/quadpix_apb_regs.sv   APB4 slave, register file, IRQ           (pclk)
 ├── quadpix_cdc                  rtl/quadpix_cdc.sv        toggle sync for pulses, 2-FF for status
-├── quadpix_clk_ctrl             rtl/quadpix_clk_ctrl.sv   clock gates, throttle enable, soft resets (aclk)
+├── quadpix_clk_ctrl             rtl/quadpix_clk_ctrl.sv   clock gates, throttle enable, soft resets (cclk)
 ├── quadpix_enc                  rtl/enc/quadpix_enc.sv    encoder engine
 │   ├── enc_unpack             32-bit beat → 1 pixel per cycle, row/column counters
 │   ├── enc_predq              closed-loop predictor + quantizer (÷1 / ÷3 / ÷4)
@@ -106,9 +106,9 @@ ul, ol { margin: 0 0 6pt 16pt; padding: 0; } li { margin: 1pt 0; }
 <h2>4. Control, CDC and clocking</h2>
 <ul>
   <li><b>Register file (pclk):</b> plain flip-flops; CTRL START/SRST bits are write-1 pulses that toggle a flag sent through <span class="mono">quadpix_cdc</span>.</li>
-  <li><b>CDC:</b> toggle synchronizer (2 FF + XOR edge detect) for START and SRST; 2-FF synchronizers for BUSY, DONE, ERR, GATED and the error codes. MODE, SIZE and CLK_DIV are sampled in aclk on the synchronized START, which is safe because they cannot change while busy.</li>
+  <li><b>CDC:</b> toggle synchronizer (2 FF + XOR edge detect) for START and SRST; 2-FF synchronizers for BUSY, DONE, ERR, GATED and the error codes. MODE, SIZE and CLK_DIV are sampled in cclk on the synchronized START, which is safe because they cannot change while busy.</li>
   <li><b>Clock gating:</b> one latch-based clock gate per engine, enabled by ENC_EN / DEC_EN (synchronized). For FPGA, replace with a clock-enable (BUFGCE or plain enable) behind a define.</li>
-  <li><b>Throttle:</b> a 4-bit counter in aclk; <span class="mono">ce = (cnt == 0)</span>. Every engine register uses <span class="mono">if (ce)</span>; stream TREADY is ANDed with ce.</li>
+  <li><b>Throttle:</b> a 4-bit counter in cclk; <span class="mono">ce = (cnt == 0)</span>. Every engine register uses <span class="mono">if (ce)</span>; stream TREADY is ANDed with ce.</li>
 </ul>
 
 <h2>5. Micro-level decisions to make</h2>

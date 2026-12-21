@@ -19,6 +19,6 @@
 <polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="400,105 400,125 675,125 675,105"/>
 <polyline fill="none" stroke="#16202B" stroke-width="1.4" marker-end="url(#ar)" points="730,80 755,80"/>
 <text x="80.0" y="40.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">START pulse flips tog</text>
-<text x="450.0" y="40.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">aclk domain</text>
-<text x="675.0" y="150.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">pulse_out = FF2 ^ FF3 (one aclk cycle)</text>
+<text x="450.0" y="40.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">cclk domain</text>
+<text x="675.0" y="150.0" text-anchor="middle" font-size="11" font-weight="400" fill="#55626F">pulse_out = FF2 ^ FF3 (one cclk cycle)</text>
 </svg>

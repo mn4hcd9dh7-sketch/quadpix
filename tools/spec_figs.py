@@ -288,24 +288,24 @@ blocks("fifo", 640, 190,
        [([(170, 73), (220, 73)], "push, din"), ([(420, 73), (470, 73)], "dout, pop"),
         ([(170, 128), (220, 128)], ""), ([(420, 128), (470, 128)], "")],
        [(320, 25, "count = pushes − pops (7 bit):  full = (count == 64),  empty = (count == 0)", "middle", 11.5, INK),
-        (320, 175, "push when ~full, pop when ~empty; one clock (aclk); depth is a parameter (FIFO_DEPTH = 64, decision 6)")])
+        (320, 175, "push when ~full, pop when ~empty; one clock; depth FIFO_DEPTH = 64 (decision 6); ASYNC_AXI = 1: two clocks, §8.7.4")])
 wave("rom_read", [("CLK", "clk", None), ("addr", "bus", ["a0", "a1", "a2", "a3", "x"]), ("data", "bus", ["x", "R[a0]", "R[a1]", "R[a2]", "R[a3]"])], 5,
      labels=[(1.5, 0, "1-cycle read latency")])
 
 # CDC
 blocks("cdc_2ff", 700, 170,
-       [(30, 50, 110, 50, ["FF", "pclk"], "blue"), (250, 50, 110, 50, ["FF1", "aclk"], "orange"), (420, 50, 110, 50, ["FF2", "aclk"], "orange")],
+       [(30, 50, 110, 50, ["FF", "pclk"], "blue"), (250, 50, 110, 50, ["FF1", "cclk"], "orange"), (420, 50, 110, 50, ["FF2", "cclk"], "orange")],
        [([(140, 75), (250, 75)], "level"), ([(360, 75), (420, 75)], ""), ([(530, 75), (650, 75)], "synchronized")],
-       [(195, 125, "clock-domain boundary"), (390, 152, "FF1 may go metastable; FF2 gives it a full cycle to settle"), (650, 60, "→ aclk logic", "end")])
+       [(195, 125, "clock-domain boundary"), (390, 152, "FF1 may go metastable; FF2 gives it a full cycle to settle"), (650, 60, "→ cclk logic", "end")])
 blocks("cdc_toggle", 760, 170,
        [(20, 55, 120, 50, ["toggle FF", "pclk"], "blue"), (220, 55, 100, 50, ["FF1"], "orange"), (350, 55, 100, 50, ["FF2"], "orange"),
         (480, 55, 100, 50, ["FF3"], "orange"), (620, 55, 110, 50, ["XOR"], "green")],
        [([(140, 80), (220, 80)], "tog"), ([(320, 80), (350, 80)], ""), ([(450, 80), (480, 80)], ""),
         ([(580, 80), (620, 80)], ""), ([(400, 105), (400, 125), (675, 125), (675, 105)], ""), ([(730, 80), (755, 80)], "")],
-       [(80, 40, "START pulse flips tog"), (450, 40, "aclk domain"), (675, 150, "pulse_out = FF2 ^ FF3 (one aclk cycle)")])
-wave("cdc_toggle_wave", [("aclk", "clk", None), ("tog (from pclk)", "bit", "00111111"), ("FF1", "bit", "00011111"),
+       [(80, 40, "START pulse flips tog"), (450, 40, "cclk domain"), (675, 150, "pulse_out = FF2 ^ FF3 (one cclk cycle)")])
+wave("cdc_toggle_wave", [("cclk", "clk", None), ("tog (from pclk)", "bit", "00111111"), ("FF1", "bit", "00011111"),
                          ("FF2", "bit", "00001111"), ("FF3", "bit", "00000111"), ("pulse_out", "bit", "00001000")], 8,
-     labels=[(4.5, 0, "one-cycle START in aclk")])
+     labels=[(4.5, 0, "one-cycle START in cclk")])
 
 # clock gating and throttle
 blocks("icg", 640, 150,
@@ -315,20 +315,20 @@ blocks("icg", 640, 150,
        [(390, 15, "CLK"), (320, 135, "the latch holds EN while CLK is high, so GCLK never glitches"), (600, 80, "→ engine", "middle")])
 wave("icg_wave", [("CLK", "hclk", "1010101010101010"), ("EN", "hbit", "1111110000000111"), ("EN_latched", "hbit", "1111111000000011"),
                   ("GCLK", "hbit", "1010101000000010")], 8, labels=[(3.5, 0, "EN falls: clock stops after this cycle"), (7.2, 0, "on again")])
-wave("throttle_wave", [("aclk", "clk", None), ("cnt (N=2)", "bus", ["0", "1", "2", "0", "1", "2", "0", "1", "2"]),
+wave("throttle_wave", [("cclk", "clk", None), ("cnt (N=2)", "bus", ["0", "1", "2", "0", "1", "2", "0", "1", "2"]),
                        ("ce", "bit", "100100100"), ("s_axis_tready", "bit", "100100100"), ("pixel advances", "bit", "100100100")], 9,
-     labels=[(4.5, 0, "engine runs at f_aclk / (N+1) = 1/3 speed, same clock")])
+     labels=[(4.5, 0, "engine runs at f_cclk / (N+1) = 1/3 speed, same clock")])
 
 # ================================================================== COMPONENT FIGURES
 blocks("apb_regs", 760, 260,
        [(20, 90, 120, 60, ["APB4", "slave FSM"], "ink"), (190, 30, 150, 50, ["address", "decode"], "blue"),
         (190, 105, 150, 50, ["write enable", "+ busy check"], "orange"), (190, 180, 150, 50, ["read mux"], "blue"),
         (400, 60, 170, 130, ["register bank", "CTRL, ENC_MODE,", "ENC_SIZE, CLK_DIV,", "IRQ_EN, IRQ_STATUS"], "white"),
-        (620, 60, 120, 60, ["IRQ logic", "OR(STATUS & EN)"], "green"), (620, 150, 120, 50, ["to CDC", "→ aclk"], "gray")],
+        (620, 60, 120, 60, ["IRQ logic", "OR(STATUS & EN)"], "green"), (620, 150, 120, 50, ["to CDC", "→ cclk"], "gray")],
        [([(140, 110), (190, 55)], ""), ([(140, 120), (190, 130)], ""), ([(140, 140), (190, 205)], ""),
         ([(340, 130), (400, 130)], "wr"), ([(400, 170), (340, 205)], "rd"), ([(570, 90), (620, 90)], ""), ([(570, 175), (620, 175)], ""),
         ([(680, 60), (680, 30), (740, 30)], "")],
-       [(740, 22, "irq", "end", 11, ORANGE), (265, 250, "status / counters / header fields from aclk (synchronized) feed the read mux")])
+       [(740, 22, "irq", "end", 11, ORANGE), (265, 250, "status / counters / header fields from cclk (synchronized) feed the read mux")])
 blocks("enc_predq", 780, 270,
        [(20, 40, 90, 44, ["x (pixel)"], "gray"), (170, 40, 110, 44, ["subtract", "r = x − p"], "blue"),
         (330, 30, 170, 64, ["quantize", "÷1 pass · ÷4 (|r|+1)>>2", "÷3 (|r|·171+256)>>9"], "orange"),

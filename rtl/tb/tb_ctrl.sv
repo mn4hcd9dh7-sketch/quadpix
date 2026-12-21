@@ -2,7 +2,11 @@
 // tb_ctrl.sv - control path of quadpix_top: START/SRST rules, interrupts,
 //              FIFO reset, throttle at the FIFO, on/off (uarch_spec §6.1 R1-R4, R7, R8)
 // Run: make -C rtl test_ctrl   (3 builds: fast pclk + sync FIFOs, slow pclk +
-//      async FIFOs, gated clocks)
+//      async FIFOs with a separate core clock, gated clocks)
+// Clocks: aclk drives the stream ports, cclk the core. ASYNC = 0: cclk is
+// aclk (both flipped in one process, so their edges coincide). ASYNC = 1:
+// cclk is its own clock (CHALF), unrelated to aclk (spec §8.7.4). Core-side
+// probes (engine model, ei_*, ce, pk_valid) run on cclk, stream pins on aclk.
 // enc_ctrl is not written yet, so a small model stands in for it: it watches
 // the START that reaches the encoder and drives busy / done / err (forced onto
 // the nets between quadpix_enc and quadpix_cdc). Everything else is real RTL.
@@ -13,10 +17,12 @@ module tb_ctrl;
   import quadpix_pkg::*;
   parameter real PHALF = 7.0;          // pclk half period (ns); aclk = 200 MHz
   parameter bit  ASYNC = 0;
+  parameter real CHALF = 3.1;          // cclk half period when ASYNC = 1 (~161 MHz)
 
-  logic pclk = 0, aclk = 0, rstn = 0;
+  logic pclk = 0, aclk = 0, cclk = 0, rstn = 0;
   always #(PHALF) pclk = ~pclk;
-  always #2.5 aclk = ~aclk;
+  always #2.5 begin aclk = ~aclk; if (!ASYNC) cclk = aclk; end
+  initial if (ASYNC) forever #(CHALF) cclk = ~cclk;
 
   logic [11:0] paddr = 0; logic psel = 0, penable = 0, pwrite = 0;
   logic [31:0] pwdata = 0, prdata; logic [3:0] pstrb = 4'hF; logic pready, pslverr, irq;
@@ -29,7 +35,7 @@ module tb_ctrl;
 `else
   quadpix_top #(.ASYNC(ASYNC)) dut (
 `endif
-    .pclk, .presetn(rstn), .aclk, .aresetn(rstn), .test_en(1'b0),
+    .pclk, .presetn(rstn), .aclk, .aresetn(rstn), .cclk, .test_en(1'b0),
     .paddr, .psel, .penable, .pwrite, .pwdata, .pstrb, .pprot(3'b0), .prdata, .pready, .pslverr, .irq,
     .s_enc_axis_tdata(s_data), .s_enc_axis_tkeep(4'hF), .s_enc_axis_tvalid(s_valid), .s_enc_axis_tready(s_ready),
     .s_enc_axis_tlast(s_last), .s_enc_axis_tuser(s_user),
@@ -51,12 +57,12 @@ module tb_ctrl;
   initial begin
     force dut.c_enc_busy = m_busy; force dut.c_enc_done = m_done; force dut.c_enc_err = m_err;
   end
-  always @(posedge aclk or negedge eng_rst_n)
+  always @(posedge cclk or negedge eng_rst_n)
     if (!eng_rst_n) begin m_busy <= 0; m_done <= 0; m_err <= 0; end
     else if (eng_start && !m_busy && !m_err) begin
       starts <= starts + 1; m_busy <= 1; m_done <= 0;
       fork begin
-        repeat (frame_len) @(posedge aclk);
+        repeat (frame_len) @(posedge cclk);
         if (m_busy) begin m_busy <= 0; if (want_err) m_err <= 1; else m_done <= 1; end
       end join_none
     end
@@ -81,7 +87,7 @@ module tb_ctrl;
   logic [31:0] got [$];
   task automatic drain_in(input int cycles);             // let the "engine" take beats
     force dut.ei_ready = 1'b1;
-    repeat (cycles) @(posedge aclk) if (dut.ei_valid) got.push_back(dut.ei_data);
+    repeat (cycles) @(posedge cclk) if (dut.ei_valid) got.push_back(dut.ei_data);
     release dut.ei_ready;
   endtask
 
@@ -166,13 +172,13 @@ module tb_ctrl;
     // ce read at a falling edge is the value the FIFO uses at the next rising
     // edge. Releasing on a rising edge raced the FIFO's own sample of the same
     // edge (one word fewer under Xcelium, by luck not under Icarus).
-    ces = 0; @(negedge aclk);
+    ces = 0; @(negedge cclk);
 `ifdef OLD
     force dut.eo_valid = 1'b1;
 `else
     force dut.u_enc.pk_valid = 1'b1;
 `endif
-    repeat (30) begin if (dut.enc_ce) ces++; @(negedge aclk); end
+    repeat (30) begin if (dut.enc_ce) ces++; @(negedge cclk); end
 `ifdef OLD
     release dut.eo_valid;
 `else
@@ -186,18 +192,18 @@ module tb_ctrl;
 
     // T9 (R8) words already in the output FIFO still leave after the engine is switched off
     // 6 rising edges with a valid word, forced and released on falling edges (see T8)
-    @(negedge aclk);
+    @(negedge cclk);
 `ifdef OLD
-    force dut.eo_valid = 1'b1; repeat (6) @(negedge aclk); release dut.eo_valid;
+    force dut.eo_valid = 1'b1; repeat (6) @(negedge cclk); release dut.eo_valid;
 `else
-    force dut.u_enc.pk_valid = 1'b1; repeat (6) @(negedge aclk); release dut.u_enc.pk_valid;
+    force dut.u_enc.pk_valid = 1'b1; repeat (6) @(negedge cclk); release dut.u_enc.pk_valid;
 `endif
     wr(REG_CTRL, 32'h0); repeat (10) @(negedge aclk);
     pushes = 0; m_ready = 1;
     repeat (60) @(posedge aclk) if (m_valid) pushes++;
     check(pushes == 6, $sformatf("T9 output FIFO drains with the engine off: %0d of 6 words", pushes));
 
-    if (errors == 0) $display("PASS tb_ctrl (pclk %0.0f MHz, ASYNC=%0d): START/SRST rules, interrupts, FIFO reset, throttle, on/off", 500.0 / PHALF, ASYNC);
+    if (errors == 0) $display("PASS tb_ctrl (pclk %0.0f MHz, ASYNC=%0d, cclk %0.0f MHz): START/SRST rules, interrupts, FIFO reset, throttle, on/off", 500.0 / PHALF, ASYNC, ASYNC ? 500.0 / CHALF : 200.0);
     else             $display("FAIL tb_ctrl (pclk %0.0f MHz, ASYNC=%0d): %0d errors", 500.0 / PHALF, ASYNC, errors);
     $finish;
   end

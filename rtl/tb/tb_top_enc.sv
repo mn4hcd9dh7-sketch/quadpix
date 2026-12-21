@@ -4,21 +4,24 @@
 // Per vector case: write ENC_MODE, ENC_SIZE, IRQ_EN; set CTRL.ENC_EN + ENC_START;
 // stream the pixels into s_enc_axis and read m_enc_axis (random gaps and
 // back-pressure); wait for irq; check STATUS = DONE, ENC_OUT_BYTES, ENC_EXPANDED,
-// ENC_CYCLES and every stream byte; clear IRQ_STATUS. pclk and aclk unrelated.
+// ENC_CYCLES and every stream byte; clear IRQ_STATUS. pclk, aclk and cclk all
+// unrelated (three clock domains, spec §8.7.4): aclk period set by AHALF.
 // ============================================================================
 `timescale 1ns/1ps
 module tb_top_enc;
   import quadpix_pkg::*;
   localparam int MAXPX = 4096, MAXB = 8192;
-  logic pclk = 0, aclk = 0, rstn = 0;
+  parameter real AHALF = 3.7;               // aclk half period (ns): ~135 MHz
+  logic pclk = 0, aclk = 0, cclk = 0, rstn = 0;
   always #6.5 pclk = ~pclk;                  // ~77 MHz
-  always #2.5 aclk = ~aclk;                  // 200 MHz
+  always #(AHALF) aclk = ~aclk;              // AXI-Stream clock
+  always #2.5 cclk = ~cclk;                  // core, 200 MHz
   logic [11:0] paddr = 0; logic psel = 0, penable = 0, pwrite = 0; logic [31:0] pwdata = 0, prdata;
   logic pready, pslverr, irq;
   logic s_valid = 0, s_ready, s_last = 0, s_user = 0; logic [31:0] s_data = 0; logic [3:0] s_keep = 0;
   logic m_valid, m_ready = 0, m_last; logic [31:0] m_data; logic [3:0] m_keep;
 
-  quadpix_top dut (.pclk, .presetn(rstn), .aclk, .aresetn(rstn), .test_en(1'b0),
+  quadpix_top dut (.pclk, .presetn(rstn), .aclk, .aresetn(rstn), .cclk, .test_en(1'b0),
     .paddr, .psel, .penable, .pwrite, .pwdata, .pstrb(4'hF), .pprot(3'b0), .prdata, .pready, .pslverr, .irq,
     .s_enc_axis_tdata(s_data), .s_enc_axis_tkeep(s_keep), .s_enc_axis_tvalid(s_valid), .s_enc_axis_tready(s_ready),
     .s_enc_axis_tlast(s_last), .s_enc_axis_tuser(s_user),
@@ -110,7 +113,7 @@ module tb_top_enc;
       if (errors != e0) $display("  case %s: %0d errors", name, errors - e0);
     end
     $fclose(fd);
-    if (errors == 0) $display("PASS tb_top_enc: %0d images encoded through quadpix_top (APB, DMA streams, irq, registers), byte-exact", cases);
+    if (errors == 0) $display("PASS tb_top_enc (aclk %0.0f MHz, cclk 200 MHz): %0d images encoded through quadpix_top (APB, DMA streams, irq, registers), byte-exact", 500.0 / AHALF, cases);
     else             $display("FAIL tb_top_enc: %0d errors in %0d cases", errors, cases);
     $finish;
   end

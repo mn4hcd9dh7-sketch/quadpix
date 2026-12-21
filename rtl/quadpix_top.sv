@@ -2,13 +2,18 @@
 // quadpix_top.sv - QuadPix top level: ports, clocks/resets, control, 4 stream
 //                  FIFOs, encoder and decoder engines
 // Spec: arch_spec §4 (Figure 2, Table 2 ports), §8.7.4; decisions 2026-12-05
-//       #1 (two clocks now, three later), #7 (64 x 32 FIFOs), #13 (TKEEP on all ports)
+//       #1 (three clock domains), #7 (64 x 32 FIFOs), #13 (TKEEP on all ports)
 //                                                       status: WIRED
-// Clock domains (now):  pclk  - APB, register file, IRQ
-//                       aclk  - AXI4-Stream ports AND the core (cclk = aclk)
-// Three-domain plan:    add an input port cclk, delete the 'assign cclk = aclk'
-//                       line, set ASYNC = 1: the four stream FIFOs become
-//                       asynchronous; nothing else changes (design rules 1-5).
+// Clock domains (spec §8.7.4, v0.3.2):
+//   pclk - APB, register file, IRQ
+//   aclk - the four AXI4-Stream ports (stream side of the FIFOs)
+//   cclk - the QuadPix core: CDC to pclk, clock control, both engines,
+//          core side of the FIFOs
+// ASYNC = 1 (default, ASYNC_AXI): the four stream FIFOs are asynchronous
+//   (Gray pointers, 2-FF synchronizers), so aclk and cclk are unrelated.
+// ASYNC = 0: synchronous FIFOs; then cclk MUST be the same clock as aclk
+//   (tie both pins to one clock net).
+// Resets: no new pin; aresetn is synchronized into aclk and into cclk.
 // Stream FIFOs: the core side runs on the UNGATED core clock and moves data
 // only when the engine's ce = 1 (on/off cannot trap data, uarch R8). The
 // engine reset clears BOTH sides of both FIFOs of that engine (uarch R2, R3).
@@ -23,7 +28,8 @@ module quadpix_top
   input  logic              pclk,
   input  logic              presetn,
   input  logic              aclk,
-  input  logic              aresetn,
+  input  logic              aresetn,              // resets the stream side and the core
+  input  logic              cclk,                 // core clock (spec §4.1, §8.7.4)
   input  logic              test_en,              // scan: tie to 0
 
   // APB4 slave (pclk)
@@ -67,9 +73,6 @@ module quadpix_top
   output logic                m_dec_axis_tuser    // start of frame
 );
   // ------------------------------------------------------------ clocks, resets
-  logic cclk;
-  assign cclk = aclk;                              // three-domain plan: make cclk a port
-
   logic prst_n, arst_n, crst_n;
   reset_sync u_rs_p (.clk(pclk), .rst_n_in(presetn), .rst_n_out(prst_n));
   reset_sync u_rs_a (.clk(aclk), .rst_n_in(aresetn), .rst_n_out(arst_n));
@@ -165,8 +168,12 @@ module quadpix_top
     .wr_data({do_user, do_last, do_keep, do_data}),
     .rclk(aclk), .rrst_n(dec_arst_n), .rd_valid(m_dec_axis_tvalid), .rd_ready(m_dec_axis_tready),
     .rd_data({m_dec_axis_tuser, m_dec_axis_tlast, m_dec_axis_tkeep, m_dec_axis_tdata}));
-  // A synchronous FIFO (ASYNC = 0) uses only wclk and wrst_n: correct while
-  // cclk = aclk. Its stream-side reset (enc_arst_n) is the engine reset too.
+  // A synchronous FIFO (ASYNC = 0) uses only wclk and wrst_n: correct only
+  // when cclk = aclk. Its stream-side reset (enc_arst_n) is the engine reset too.
+  // Engine reset across the crossing (ASYNC = 1): enc_rst_n (cclk) asserts the
+  // stream-side reset asynchronously through u_rs_ea, so both sides of a FIFO
+  // enter reset together; each side leaves it on its own clock. The side that
+  // leaves first sees the other side's pointer still at 0 (rtl/README.md rule 9).
 
   // ------------------------------------------------------------ engines
   quadpix_enc #(.ROM_DIR(ROM_DIR)) u_enc (

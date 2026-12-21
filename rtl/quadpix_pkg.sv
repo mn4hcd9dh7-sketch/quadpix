@@ -39,10 +39,11 @@ package quadpix_pkg;
   // (Figure 21 on p.21 said "OPEN" up to v0.3; corrected in v0.3.1.)
   parameter int FIFO_DEPTH = 64;
 
-  // 0 = synchronous stream FIFOs (two clocks: pclk + aclk, the first RTL).
-  // 1 = asynchronous FIFOs, separate core clock (three clocks, later version).
-  // Spec: §8.7.4 p.23; decision 13 (AGREED) p.3.
-  parameter bit ASYNC_AXI  = 1'b0;
+  // 1 = asynchronous stream FIFOs: three clocks, pclk (APB), aclk (streams),
+  //     cclk (core), aclk and cclk unrelated (default since spec v0.3.2).
+  // 0 = synchronous FIFOs: cclk must be tied to aclk (the first RTL).
+  // Spec: §8.7.4 p.23, §4.1 p.6; decision 13 (AGREED) p.3.
+  parameter bit ASYNC_AXI  = 1'b1;
 
   // ---------------- stream header (format version 2) ----------------
   // 8-byte header at the start of every encoded frame:

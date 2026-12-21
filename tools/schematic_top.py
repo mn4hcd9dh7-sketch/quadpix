@@ -39,8 +39,8 @@ arrows = [
     ([(640, 470), (640, 310)], "", M, True), ([(500, 640), (500, 610), (420, 610), (420, 360), (600, 360), (600, 310)], "", M, True),
 ]
 texts = [
-    (160, 40, "pclk domain", "start", 13, F.BLUE), (760, 40, "core clock cclk (= aclk today)", "start", 13, F.BLUE),
-    (160, 442, "aclk at the pins, cclk in the engines: the FIFOs bridge the two (ASYNC = 1 for three clocks)", "start", 12, F.BLUE),
+    (160, 40, "pclk domain", "start", 13, F.BLUE), (760, 40, "core clock cclk (own pin)", "start", 13, F.BLUE),
+    (160, 442, "aclk at the stream pins, cclk in the engines: the 4 async FIFOs are the crossing (ASYNC_AXI = 1)", "start", 12, F.BLUE),
     (930, 380, "clk, ce, rst_n, start", "start", 11, M), (310, 392, "cfg (quasi-static)", "start", 11, M),
     (650, 380, "busy, done, err", "start", 11, M),
     (745, 132, "c_*", "end", 10, M),

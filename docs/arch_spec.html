@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>QuadPix Architecture Specification v0.3.1</title>
+<title>QuadPix Architecture Specification v0.3.2</title>
 <style>
 @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
 :root { --ink:#16202B; --muted:#55626F; --line:#C9D2DA; --blue:#2560C9; --blue-soft:#E3ECFA; --orange:#C25A1C; --orange-soft:#FBEEDD; --green:#1D7A55; --green-soft:#DDF2E8; }
@@ -55,7 +55,7 @@ dl.comp dd { margin: 0; }
   <div>
     <table class="meta" style="width:auto;border:0">
       <tr><td style="border:0"><b>Document</b></td><td style="border:0">QuadPix-ARCH-001</td></tr>
-      <tr><td style="border:0"><b>Version</b></td><td style="border:0">0.3.1 (draft for supervisor review)</td></tr>
+      <tr><td style="border:0"><b>Version</b></td><td style="border:0">0.3.2 (draft for supervisor review)</td></tr>
       <tr><td style="border:0"><b>Date</b></td><td style="border:0">21 December 2026</td></tr>
       <tr><td style="border:0"><b>Authors</b></td><td style="border:0">Huseen-Mohammad Agbaria, Faleh Falah</td></tr>
       <tr><td style="border:0"><b>Supervisor</b></td><td style="border:0">Mohammad Boshnak</td></tr>
@@ -85,7 +85,8 @@ dl.comp dd { margin: 0; }
 <tr><td>0.1</td><td>2026-12-02</td><td>First draft, built from the decision form and the 210-image codec study.</td></tr>
 <tr><td>0.2</td><td>2026-12-03</td><td>Added component and protocol lists with their matrix; new chapters on features (with flowcharts), protocols (APB4, AXI4-Stream and internal protocols, with timing diagrams, FSMs and circuits) and components (block diagrams, datapaths, FSMs). Clocking and operation sections folded into these chapters.</td></tr>
 <tr><td>0.3</td><td>2026-12-05</td><td>Decisions of 5 Dec 2026 applied (Table 1: 27 agreed, 4 proposed, 1 open). Golden model moved to the closed-loop quantizer, stream v2 and raw mode; Huffman ROMs retrained for steps 1/3/4 and Table 6 re-measured. Step-4 quantizer rounds ties toward zero (§5). TKEEP on all four stream ports. FIFOs at the four stream ports with ASYNC_AXI for a later three-clock version (§8.7.4). Open issues reduced (§13).</td></tr>
-<tr><td>0.3.1</td><td>2026-12-21</td><td>Corrections only, no design change: Figure 33 now shows the step-4 quantizer as (|r|+1)&gt;&gt;2, matching §9.2.2 and decision 29; Figure 21 now shows FIFO_DEPTH = 64 as agreed in decision 6 (it said OPEN).</td></tr></table>
+<tr><td>0.3.1</td><td>2026-12-21</td><td>Corrections only, no design change: Figure 33 now shows the step-4 quantizer as (|r|+1)&gt;&gt;2, matching §9.2.2 and decision 29; Figure 21 now shows FIFO_DEPTH = 64 as agreed in decision 6 (it said OPEN).</td></tr>
+<tr><td>0.3.2</td><td>2026-12-21</td><td>Three clock domains are now the design, no longer a later version (decision 13, §8.7.4): the core has its own clock pin cclk, and the four stream FIFOs are asynchronous between aclk and cclk (ASYNC_AXI = 1). aresetn also resets the core. Every place that said the engines, CLK_DIV, the cycle counters or the CDC run on aclk now says cclk (§4, §4.1, Table 7, §7.6, §7.9, §8.7, §8.8.2, §9.1.3).</td></tr></table>
 
 <h2 class="pb">1. Introduction and scope</h2>
 <p>QuadPix is a hardware accelerator that compresses and decompresses 8-bit grayscale images. It is the outcome of a study of RLE, Huffman, JPEG and their combinations on 210 test images in seven categories (textured, natural, medical, high-frequency, gradients/noise, QR/barcodes and synthetic blobs). The chosen codec chains a quantizer, a left-neighbour predictor (DPCM), run-length coding and Huffman coding. It runs in one pass over the image with no frame buffer.</p>
@@ -116,7 +117,7 @@ dl.comp dd { margin: 0; }
 <tr><td>10</td><td>Mode changes</td><td>Only while idle; writes while busy ignored and flagged</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>11</td><td>Completion signalling</td><td>Interrupt line plus status register</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>12</td><td>Cycle counters</td><td>Yes</td><td><span class="st A">AGREED</span></td></tr>
-<tr><td>13</td><td>Clock domains</td><td>Two now: pclk (APB) and aclk (AXI and core). Later three: APB, AXI, QuadPix core, through asynchronous FIFOs (§8.7.4)</td><td><span class="st A">AGREED</span></td></tr>
+<tr><td>13</td><td>Clock domains</td><td>Three: pclk (APB), aclk (AXI4-Stream ports) and cclk (QuadPix core); stream data crosses aclk ↔ cclk through four asynchronous FIFOs (§8.7.4). The first RTL had two (core on aclk).</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>14</td><td>Turning off</td><td>Clock gating plus soft reset, gating state readable</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>15</td><td>Frequency change</td><td>Internal divider set from APB while idle, implemented as a clock-enable throttle</td><td><span class="st A">AGREED</span></td></tr>
 <tr><td>16</td><td>Target clock</td><td>200 MHz</td><td><span class="st A">AGREED</span></td></tr>
@@ -163,14 +164,14 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 1.</b> System context: QuadPix is configured by the CPU over APB4 and fed by a DMA over AXI4-Stream.</p>
 
 <h2>4. Top-level architecture</h2>
-<p>Figure 2 shows the inside of the accelerator. The register file runs on <span class="mono">pclk</span>; both engines, their FIFOs and the four stream ports run on <span class="mono">aclk</span>. A clock-domain-crossing (CDC) block carries commands into the <span class="mono">aclk</span> domain and status back.</p>
+<p>Figure 2 shows the inside of the accelerator. The register file runs on <span class="mono">pclk</span>; the four stream ports run on <span class="mono">aclk</span>; both engines and their control run on the core clock <span class="mono">cclk</span>. A clock-domain-crossing (CDC) block carries commands into the <span class="mono">cclk</span> domain and status back, and four asynchronous FIFOs carry the stream data between <span class="mono">aclk</span> and <span class="mono">cclk</span> (§8.7.4).</p>
 <figure>
 <svg viewBox="0 0 780 330" width="720" font-family="Segoe UI, Arial" font-size="10.5">
   <defs><marker id="a2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#16202B"/></marker></defs>
   <rect x="10" y="10" width="760" height="70" rx="6" fill="#F7F9FB" stroke="#C9D2DA"/>
   <rect x="20" y="22" width="190" height="46" rx="5" fill="#FFF" stroke="#16202B"/><text x="115" y="41" text-anchor="middle" font-weight="600">APB4 slave + register file</text><text x="115" y="57" text-anchor="middle" fill="#55626F">pclk domain · IRQ logic</text>
   <rect x="240" y="22" width="120" height="46" rx="5" fill="#FBEEDD" stroke="#C25A1C"/><text x="300" y="41" text-anchor="middle" font-weight="600">CDC</text><text x="300" y="57" text-anchor="middle" fill="#55626F">2-FF sync, toggle sync</text>
-  <rect x="390" y="22" width="370" height="46" rx="5" fill="#FFF" stroke="#16202B"/><text x="575" y="41" text-anchor="middle" font-weight="600">Clock and reset control (aclk)</text><text x="575" y="57" text-anchor="middle" fill="#55626F">clock gate per engine · throttle (clock enable) · soft resets · status</text>
+  <rect x="390" y="22" width="370" height="46" rx="5" fill="#FFF" stroke="#16202B"/><text x="575" y="41" text-anchor="middle" font-weight="600">Clock and reset control (cclk)</text><text x="575" y="57" text-anchor="middle" fill="#55626F">clock gate per engine · throttle (clock enable) · soft resets · status</text>
   <line x1="210" y1="45" x2="240" y2="45" stroke="#16202B" marker-end="url(#a2)"/><line x1="360" y1="45" x2="390" y2="45" stroke="#16202B" marker-end="url(#a2)"/>
   <text x="14" y="104" font-weight="700" fill="#2560C9">ENCODER</text>
   <g font-size="9.8">
@@ -198,15 +199,15 @@ dl.comp dd { margin: 0; }
   </g>
   <g stroke="#16202B"><line x1="90" y1="246" x2="105" y2="246" marker-end="url(#a2)"/><line x1="193" y1="246" x2="208" y2="246" marker-end="url(#a2)"/><line x1="286" y1="246" x2="301" y2="246" marker-end="url(#a2)"/><line x1="379" y1="246" x2="394" y2="246" marker-end="url(#a2)"/><line x1="472" y1="246" x2="487" y2="246" marker-end="url(#a2)"/><line x1="565" y1="246" x2="580" y2="246" marker-end="url(#a2)"/></g>
   <text x="20" y="286" fill="#55626F" font-size="9.5">s_dec_axis (bytes in)</text><text x="582" y="286" fill="#55626F" font-size="9.5">m_dec_axis (pixels out)</text>
-  <text x="20" y="314" fill="#55626F" font-size="9.5">Dashed blocks are bypassed by the mode (step 1 = no quantizer; predictor can be turned off). Orange = ROM-based block. All blocks below the top band run on aclk.</text>
+  <text x="20" y="314" fill="#55626F" font-size="9.5">Dashed blocks are bypassed by the mode (step 1 = no quantizer; predictor can be turned off). Orange = ROM-based block. All blocks below the top band run on cclk; the stream ports on aclk.</text>
 </svg>
 </figure>
-<p class="cap"><b>Figure 2.</b> QuadPix block diagram: APB register file (pclk), CDC, clock/reset control and the two independent engines (aclk).</p>
+<p class="cap"><b>Figure 2.</b> QuadPix block diagram: APB register file (pclk), CDC, clock/reset control and the two independent engines (cclk), stream ports on aclk.</p>
 
 <h3>4.1 Ports</h3>
 <table>
 <tr><th style="width:26%">Port group</th><th style="width:40%">Signals</th><th style="width:10%">Clock</th><th>Notes</th></tr>
-<tr><td>Clocks and resets</td><td class="mono">pclk, presetn, aclk, aresetn</td><td>—</td><td>Active-low resets, synchronous release. A third clock (cclk, core) is added when ASYNC_AXI = 1 (§8.7.4).</td></tr>
+<tr><td>Clocks and resets</td><td class="mono">pclk, presetn, aclk, aresetn, cclk</td><td>—</td><td>Active-low resets, synchronous release. cclk is the core clock (§8.7.4); aresetn resets both the stream side and the core, released separately in aclk and in cclk. With ASYNC_AXI = 0 cclk must be tied to aclk.</td></tr>
 <tr><td>APB4 slave</td><td class="mono">paddr[11:0], psel, penable, pwrite, pwdata[31:0], pstrb[3:0], pprot[2:0], prdata[31:0], pready, pslverr</td><td>pclk</td><td>§8.1</td></tr>
 <tr><td>Interrupt</td><td class="mono">irq</td><td>pclk</td><td>§8.3</td></tr>
 <tr><td>Encoder input (s_enc_axis)</td><td class="mono">tdata[31:0], tkeep[3:0], tvalid, tready, tlast, tuser[0]</td><td>aclk</td><td>Pixels, §8.2</td></tr>
@@ -221,7 +222,7 @@ dl.comp dd { margin: 0; }
 <tr><th style="width:4%">#</th><th style="width:20%">Component</th><th style="width:14%">Group</th><th>Function</th><th style="width:8%">§</th></tr>
 <tr><td>1</td><td class="mono">quadpix_top</td><td>Top and control</td><td>Connects all blocks; external ports</td><td>9.1.1</td></tr>
 <tr><td>2</td><td class="mono">quadpix_apb_regs</td><td>Top and control</td><td>APB4 slave, register file, interrupt logic</td><td>9.1.2</td></tr>
-<tr><td>3</td><td class="mono">quadpix_cdc</td><td>Top and control</td><td>Crossing between pclk and aclk</td><td>9.1.3</td></tr>
+<tr><td>3</td><td class="mono">quadpix_cdc</td><td>Top and control</td><td>Crossing between pclk and cclk</td><td>9.1.3</td></tr>
 <tr><td>4</td><td class="mono">quadpix_clk_ctrl</td><td>Top and control</td><td>Clock gates, throttle, soft resets</td><td>9.1.4</td></tr>
 <tr><td>5</td><td class="mono">enc_unpack</td><td>Encoder</td><td>32-bit beat → 1 pixel per clock, counters</td><td>9.2.1</td></tr>
 <tr><td>6</td><td class="mono">enc_predq</td><td>Encoder</td><td>Predictor (DPCM) + quantizer</td><td>9.2.2</td></tr>
@@ -251,7 +252,7 @@ dl.comp dd { margin: 0; }
 <tr><td>P4</td><td>Valid/ready handshake</td><td>Between pipeline stages inside each engine</td><td>8.4</td></tr>
 <tr><td>P5</td><td>Synchronous FIFO</td><td>Engine output and input buffering</td><td>8.5</td></tr>
 <tr><td>P6</td><td>Synchronous ROM read</td><td>Huffman tables</td><td>8.6</td></tr>
-<tr><td>P7</td><td>CDC: toggle + 2-FF synchronizers</td><td>Pulses and status between pclk and aclk</td><td>8.7</td></tr>
+<tr><td>P7</td><td>CDC: toggle + 2-FF synchronizers</td><td>Pulses and status between pclk and cclk; stream data between aclk and cclk</td><td>8.7</td></tr>
 <tr><td>P8</td><td>Clock gating + clock-enable throttle</td><td>On/off and speed control</td><td>8.8</td></tr>
 <tr><td>P9</td><td>Stream format v2</td><td>Header + Huffman bitstream</td><td>8.9</td></tr>
 </table>
@@ -304,15 +305,15 @@ dl.comp dd { margin: 0; }
 <tr><td class="mono">0x004</td><td>CTRL</td><td>RW</td><td class="mono">[0] ENC_EN (clock on) · [1] DEC_EN · [2] ENC_START (W1, self-clear) · [3] DEC_START (W1, self-clear) · [4] ENC_SRST (W1) · [5] DEC_SRST (W1)</td></tr>
 <tr><td class="mono">0x008</td><td>ENC_MODE</td><td>RW*</td><td class="mono">[1:0] STEP (0 lossless, 1 step 3, 2 step 4, 3 raw) · [2] PRED_EN (reset 1)</td></tr>
 <tr><td class="mono">0x00C</td><td>ENC_SIZE</td><td>RW*</td><td class="mono">[15:0] WIDTH · [31:16] HEIGHT (pixels, 1–65535)</td></tr>
-<tr><td class="mono">0x010</td><td>CLK_DIV</td><td>RW*</td><td class="mono">[3:0] N: engines advance on 1 of every N+1 aclk cycles (0 = full speed)</td></tr>
+<tr><td class="mono">0x010</td><td>CLK_DIV</td><td>RW*</td><td class="mono">[3:0] N: engines advance on 1 of every N+1 cclk cycles (0 = full speed)</td></tr>
 <tr><td class="mono">0x014</td><td>STATUS</td><td>RO</td><td class="mono">[0] ENC_BUSY · [1] ENC_DONE · [2] ENC_ERR · [3] ENC_GATED · [4] DEC_BUSY · [5] DEC_DONE · [6] DEC_ERR · [7] DEC_GATED · [8] ENC_EXPANDED · [9] CFG_IGNORED · [19:16] ENC_ERR_CODE · [23:20] DEC_ERR_CODE</td></tr>
 <tr><td class="mono">0x018</td><td>ENC_OUT_BYTES</td><td>RO</td><td class="mono">[31:0] bytes written by the last encode, header included</td></tr>
 <tr><td class="mono">0x01C</td><td>DEC_SIZE</td><td>RO</td><td class="mono">[15:0] WIDTH · [31:16] HEIGHT read from the last header</td></tr>
 <tr><td class="mono">0x020</td><td>DEC_MODE</td><td>RO</td><td class="mono">[7:0] mode byte read from the last header</td></tr>
 <tr><td class="mono">0x024</td><td>IRQ_EN</td><td>RW</td><td class="mono">[0] ENC_DONE · [1] ENC_ERR · [2] DEC_DONE · [3] DEC_ERR · [4] CFG_IGNORED</td></tr>
 <tr><td class="mono">0x028</td><td>IRQ_STATUS</td><td>RW1C</td><td class="mono">same bits as IRQ_EN; write 1 to clear</td></tr>
-<tr><td class="mono">0x02C</td><td>ENC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last encode</td></tr>
-<tr><td class="mono">0x030</td><td>DEC_CYCLES</td><td>RO</td><td class="mono">[31:0] aclk cycles of the last decode</td></tr>
+<tr><td class="mono">0x02C</td><td>ENC_CYCLES</td><td>RO</td><td class="mono">[31:0] cclk cycles of the last encode</td></tr>
+<tr><td class="mono">0x030</td><td>DEC_CYCLES</td><td>RO</td><td class="mono">[31:0] cclk cycles of the last decode</td></tr>
 </table>
 <p class="cap"><b>Table 7.</b> Register map. Unmapped offsets return PSLVERR.</p>
 
@@ -346,8 +347,8 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 8.</b> Turning an engine off.</p>
 
 <h3>7.6 Speed (frequency) change</h3>
-<p><b>What it does:</b> slows both engines to f<sub>aclk</sub>/(N+1) with CLK_DIV.N <span class="st A">AGREED</span>.</p>
-<div class="box"><b>Why a throttle and not a divided clock.</b> The form chose both “AXI and core share one clock” and “internal clock divider”. A divided core clock would no longer match aclk, adding a second crossing with asynchronous FIFOs on all four stream ports. The throttle keeps one clock: engines advance only on enabled cycles and the stream ports hold TREADY low otherwise (§8.8.2). A true frequency change, if ever needed, is left to an external PLL.</div>
+<p><b>What it does:</b> slows both engines to f<sub>cclk</sub>/(N+1) with CLK_DIV.N <span class="st A">AGREED</span>.</p>
+<div class="box"><b>Why a throttle and not a divided clock.</b> The form chose an “internal clock divider”. A divided clock would add a fourth clock domain inside the chip, with its own clock tree and crossings. The throttle keeps one core clock (cclk): engines advance only on enabled cycles and the stream ports hold TREADY low otherwise (§8.8.2). A true frequency change, if ever needed, is left to an external PLL.</div>
 <figure><img src="figs/feat_freq.svg" alt="Speed change flowchart" style="width:135mm"></figure>
 <p class="cap"><b>Figure 9.</b> Changing the speed.</p>
 
@@ -376,7 +377,7 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 11.</b> Falling back to raw mode.</p>
 
 <h3>7.9 Cycle counters</h3>
-<p><b>What it does:</b> ENC_CYCLES and DEC_CYCLES count enabled aclk cycles from START to DONE, giving real encode and decode times for the report <span class="st A">AGREED</span>. They are read after DONE, when they are stable, so no synchronizer is needed.</p>
+<p><b>What it does:</b> ENC_CYCLES and DEC_CYCLES count enabled cclk cycles from START to DONE, giving real encode and decode times for the report <span class="st A">AGREED</span>. They are read after DONE, when they are stable, so no synchronizer is needed.</p>
 
 <!-- ======================================================= PROTOCOLS -->
 <h2 class="pb">8. Protocols</h2>
@@ -465,7 +466,7 @@ dl.comp dd { margin: 0; }
 <p class="cap"><b>Figure 20.</b> Pipeline stages with forward valid/data and backward ready. The closed-loop stage E1 holds its prediction register while stalled.</p>
 
 <h3>8.5 Synchronous FIFO</h3>
-<p>A single-clock first-in first-out buffer between the bit packer and the encoder’s output port, and between the decoder’s input port and the bit reader. It absorbs bursts (the encoder emits a word only when 32 bits have collected) and short DMA stalls.</p>
+<p>A single-clock first-in first-out buffer between the bit packer and the encoder’s output port, and between the decoder’s input port and the bit reader. It absorbs bursts (the encoder emits a word only when 32 bits have collected) and short DMA stalls. With three clock domains (ASYNC_AXI = 1, the default) each stream FIFO has the same ports but two clocks, aclk on the stream side and cclk on the core side; that version is described in §8.7.4.</p>
 <figure><img src="figs/fifo.svg" alt="FIFO block diagram" style="width:140mm"></figure>
 <p class="cap"><b>Figure 21.</b> FIFO structure: memory, read and write pointers, and an occupancy count that gives full and empty.</p>
 
@@ -474,8 +475,8 @@ dl.comp dd { margin: 0; }
 <figure><img src="figs/rom_read.svg" alt="ROM read timing" style="width:95mm"></figure>
 <p class="cap"><b>Figure 22.</b> ROM read: data for address a<sub>k</sub> appears one cycle later.</p>
 
-<h3>8.7 Clock-domain crossing (pclk ↔ aclk)</h3>
-<p>Only control crosses between the register file (pclk) and the engines (aclk); no image data does. Three techniques cover every crossing signal.</p>
+<h3>8.7 Clock-domain crossing (pclk ↔ cclk, aclk ↔ cclk)</h3>
+<p>Only control crosses between the register file (pclk) and the engines (cclk); no image data does. Three techniques cover every such signal (§8.7.1–8.7.3). Image data crosses only between the stream ports (aclk) and the engines (cclk), through the four asynchronous FIFOs of §8.7.4.</p>
 <figure>
 <svg viewBox="0 0 760 170" width="680" font-family="Segoe UI, Arial" font-size="11">
   <defs><marker id="a3" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#16202B"/></marker></defs>
@@ -484,7 +485,7 @@ dl.comp dd { margin: 0; }
   <rect x="30" y="100" width="190" height="40" rx="4" fill="#FFF" stroke="#16202B"/><text x="125" y="125" text-anchor="middle">IRQ_STATUS / irq</text>
   <rect x="270" y="10" width="140" height="150" rx="8" fill="#FBEEDD" stroke="#C25A1C"/><text x="340" y="30" text-anchor="middle" font-weight="700" fill="#C25A1C">CDC</text>
   <text x="340" y="62" text-anchor="middle" font-size="10">toggle sync: START, SRST →</text><text x="340" y="92" text-anchor="middle" font-size="10">← 2-FF sync: BUSY, DONE,</text><text x="340" y="106" text-anchor="middle" font-size="10">ERR, GATED, codes</text><text x="340" y="136" text-anchor="middle" font-size="10">config sampled at START</text>
-  <rect x="440" y="10" width="310" height="150" rx="8" fill="#F3F7FD" stroke="#2560C9"/><text x="595" y="30" text-anchor="middle" font-weight="700" fill="#2560C9">aclk domain</text>
+  <rect x="440" y="10" width="310" height="150" rx="8" fill="#F3F7FD" stroke="#2560C9"/><text x="595" y="30" text-anchor="middle" font-weight="700" fill="#2560C9">cclk domain</text>
   <rect x="460" y="45" width="130" height="40" rx="4" fill="#FFF" stroke="#16202B"/><text x="525" y="63" text-anchor="middle">clock gate (ICG)</text><text x="525" y="77" text-anchor="middle" font-size="9.5" fill="#55626F">one per engine</text>
   <rect x="460" y="100" width="130" height="40" rx="4" fill="#FFF" stroke="#16202B"/><text x="525" y="118" text-anchor="middle">throttle counter</text><text x="525" y="132" text-anchor="middle" font-size="9.5" fill="#55626F">clock enable 1 of N+1</text>
   <rect x="610" y="45" width="125" height="95" rx="4" fill="#FFF" stroke="#2560C9"/><text x="672" y="85" text-anchor="middle">encoder</text><text x="672" y="101" text-anchor="middle">decoder</text><text x="672" y="117" text-anchor="middle" font-size="9.5" fill="#55626F">+ stream ports</text>
@@ -499,21 +500,22 @@ dl.comp dd { margin: 0; }
 <figure><img src="figs/cdc_2ff.svg" alt="Two flip-flop synchronizer" style="width:140mm"></figure>
 <p class="cap"><b>Figure 24.</b> Two-flip-flop synchronizer.</p>
 <h4>8.7.2 Toggle synchronizer (pulses)</h4>
-<p>A one-cycle pulse in pclk (START, SRST) can be missed by a slower or unrelated aclk. Instead, the pulse flips a toggle bit; the toggle level crosses through flip-flops, and an XOR of two successive stages recreates exactly one pulse in aclk.</p>
+<p>A one-cycle pulse in pclk (START, SRST) can be missed by a slower or unrelated cclk. Instead, the pulse flips a toggle bit; the toggle level crosses through flip-flops, and an XOR of two successive stages recreates exactly one pulse in cclk.</p>
 <figure><img src="figs/cdc_toggle.svg" alt="Toggle synchronizer circuit" style="width:150mm"></figure>
 <p class="cap"><b>Figure 25.</b> Toggle synchronizer circuit.</p>
 <figure><img src="figs/cdc_toggle_wave.svg" alt="Toggle synchronizer timing" style="width:130mm"></figure>
-<p class="cap"><b>Figure 26.</b> Toggle synchronizer timing: one toggle in, one aclk pulse out, 3 cycles later.</p>
+<p class="cap"><b>Figure 26.</b> Toggle synchronizer timing: one toggle in, one cclk pulse out, 3 cycles later.</p>
 <h4>8.7.3 Quasi-static configuration</h4>
 <p>MODE, SIZE and CLK_DIV are multi-bit but cannot change while an engine is busy (§7.3). The engine samples them in its own clock when the synchronized START arrives, by which time they have been stable for many cycles. Results going the other way (OUT_BYTES, cycle counters, error codes, DEC_SIZE) are stable once DONE is set, and software reads them only after DONE.</p>
-<h4>8.7.4 Extension to three clock domains (APB, AXI, QuadPix core)</h4>
-<p>The first RTL has two clocks <span class="st A">AGREED</span>. A later version separates the stream interfaces (AXI clock) from the engines (core clock). Control crossings stay as in §8.7.1–8.7.3; the new crossings are the four stream channels, which then carry data between clocks.</p>
-<table><tr><th>Crossing</th><th>Two clocks (now)</th><th>Three clocks</th></tr>
+<h4>8.7.4 Three clock domains (APB, AXI, QuadPix core)</h4>
+<p>The design has three clocks <span class="st A">AGREED</span>: pclk (APB), aclk (the four stream interfaces) and cclk (the engines). Control crossings are those of §8.7.1–8.7.3; the four stream channels carry data between aclk and cclk. The first RTL had two clocks (cclk = aclk); that version is still available with ASYNC_AXI = 0.</p>
+<table><tr><th>Crossing</th><th>Two clocks (ASYNC_AXI = 0, cclk tied to aclk)</th><th>Three clocks (ASYNC_AXI = 1, default)</th></tr>
 <tr><td>APB ↔ core: START, SRST, EN, status</td><td>toggle / 2-FF synchronizers</td><td>unchanged</td></tr>
 <tr><td>APB ↔ core: MODE, SIZE, CLK_DIV, results</td><td>quasi-static</td><td>unchanged</td></tr>
 <tr><td>AXI ↔ core: s_enc_axis, m_enc_axis, s_dec_axis, m_dec_axis</td><td>same clock</td><td>asynchronous FIFOs: Gray-code pointers through 2-FF synchronizers</td></tr></table>
 <p class="cap"><b>Table 11a.</b> Crossings with two and with three clock domains.</p>
-<p>To make the extension a parameter change, the first RTL already places a 64 × 32 FIFO at each of the four stream ports, with the parameter <span class="mono">ASYNC_AXI</span> (0 = synchronous FIFO, 1 = asynchronous FIFO with the same ports). With 4 pixels per beat the AXI clock may run as slow as a quarter of the core clock without slowing the engines.</p>
+<p>A 64 × 32 FIFO sits at each of the four stream ports, with the parameter <span class="mono">ASYNC_AXI</span> (1 = asynchronous FIFO, 0 = synchronous FIFO with the same ports). With 4 pixels per beat the AXI clock may run as slow as a quarter of the core clock without slowing the engines; it may also run faster than the core.</p>
+<p><b>Reset across the crossing.</b> There is no extra reset pin: aresetn is synchronized into aclk and into cclk. A soft reset (CTRL.SRST) is generated in cclk and also resets the stream side of that engine's two FIFOs: it is asserted on both sides at once (asynchronously) and released on each side by its own clock, two edges later. The side that leaves reset first sees the other side's pointer still at zero, so no word is read or written twice.</p>
 
 <h3 class="pb">8.8 Clock gating and throttle</h3>
 <h4>8.8.1 Clock gating (on/off)</h4>
@@ -523,7 +525,7 @@ dl.comp dd { margin: 0; }
 <figure><img src="figs/icg_wave.svg" alt="Clock gate timing" style="width:130mm"></figure>
 <p class="cap"><b>Figure 28.</b> Clock gating: GCLK stops cleanly after EN falls and restarts when it rises.</p>
 <h4>8.8.2 Clock-enable throttle (speed)</h4>
-<p>A counter in aclk counts 0…N and produces <span class="mono">ce = (cnt == 0)</span>. Every engine register loads only when <span class="mono">ce</span> is high, and the stream ports AND their TREADY with <span class="mono">ce</span>. The engines therefore run at f<sub>aclk</sub>/(N+1) without a new clock.</p>
+<p>A counter in cclk counts 0…N and produces <span class="mono">ce = (cnt == 0)</span>. Every engine register loads only when <span class="mono">ce</span> is high, and the stream ports AND their TREADY with <span class="mono">ce</span>. The engines therefore run at f<sub>cclk</sub>/(N+1) without a new clock.</p>
 <figure><img src="figs/throttle_wave.svg" alt="Throttle timing" style="width:140mm"></figure>
 <p class="cap"><b>Figure 29.</b> Throttle with N = 2: one pixel every third cycle.</p>
 
@@ -571,8 +573,8 @@ dl.comp dd { margin: 0; }
 <figure><img src="figs/apb_regs.svg" alt="APB register file block diagram" style="width:150mm"></figure>
 <p class="cap"><b>Figure 31.</b> APB register file.</p>
 <h4>9.1.3 quadpix_cdc</h4>
-<dl class="comp"><dt>Role</dt><dd>All pclk ↔ aclk crossings (§8.7).</dd>
-<dt>Contents</dt><dd>Toggle synchronizers for ENC_START, DEC_START, ENC_SRST, DEC_SRST (pclk → aclk); 2-FF synchronizers for ENC_EN, DEC_EN (pclk → aclk) and BUSY, DONE, ERR, GATED, EXPANDED (aclk → pclk).</dd>
+<dl class="comp"><dt>Role</dt><dd>All pclk ↔ cclk crossings (§8.7). The aclk ↔ cclk crossings are the stream FIFOs (§8.7.4).</dd>
+<dt>Contents</dt><dd>Toggle synchronizers for ENC_START, DEC_START, ENC_SRST, DEC_SRST (pclk → cclk); 2-FF synchronizers for ENC_EN, DEC_EN (pclk → cclk) and BUSY, DONE, ERR, GATED, EXPANDED (cclk → pclk).</dd>
 <dt>Latency</dt><dd>2–3 destination-clock cycles.</dd></dl>
 <h4>9.1.4 quadpix_clk_ctrl</h4>
 <dl class="comp"><dt>Role</dt><dd>Clock gates, throttle and soft resets for the two engines (§8.8).</dd>

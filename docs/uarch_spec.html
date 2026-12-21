@@ -75,7 +75,7 @@ on clk, if (advance): out_valid &lt;= in_valid; if (in_valid) out_data &lt;= f(i
 <p>Between two stages this is enough, because the next stage's <code>in_ready</code> already contains <code>ce</code>. <b>At the FIFO it is not:</b> the FIFO takes a word on every clock, so the engine must send <code>wr_valid = out_valid && ce</code>. Without it a throttled engine writes each word several times (finding R1).</p>
 <h3>2.2 Clocks, resets, enables</h3>
 <ul>
-<li>Core logic runs on <code>cclk</code> (= <code>aclk</code> today). <code>ce = ce_throttle && EN</code> in the default build.</li>
+<li>Core logic runs on <code>cclk</code>, its own clock pin (spec v0.3.2, §8.7.4). <code>ce = ce_throttle && EN</code> in the default build.</li>
 <li><code>start</code> is a one-clock pulse and ignores <code>ce</code>: the control FSM must store it in <code>start_pend</code>, or a throttled engine misses it.</li>
 <li>Engine reset: asserted at once, released two clocks later. It must also clear both FIFOs of that engine, on both sides (finding R2).</li>
 </ul>

@@ -38,3 +38,7 @@ Answers to the open and proposed items of the Architecture Specification v0.2 (T
 | AXI ↔ core: in_enc, out_enc, in_dec, out_dec | same clock, no crossing | **4 asynchronous FIFOs** (Gray-code pointers, 2-FF pointer synchronizers) |
 
 To make the extension a parameter change instead of a redesign, the first RTL already places one FIFO at each of the four stream ports (the 64 × 32 FIFOs of decision 7), with a parameter `ASYNC_AXI` (0 = synchronous FIFO, 1 = asynchronous FIFO, same ports). With 4 pixels per beat, the AXI clock may run as low as a quarter of the core clock without slowing the engines.
+
+## Update 2026-12-21: three clock domains done
+
+Decision 1 is now implemented: `cclk` is a top-level port and `ASYNC_AXI = 1` by default (spec v0.3.2, §8.7.4). aresetn resets the core too (synchronized into cclk); there is no third reset pin. `ASYNC_AXI = 0` still builds, with cclk tied to aclk.

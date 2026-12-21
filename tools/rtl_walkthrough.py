@@ -75,7 +75,7 @@ def mod(id, path, group, title, role, *, inside, steps, why=None, snips=(), test
 
 # ---------------- package
 mod("pkg", "quadpix_pkg.sv", "Shared", "quadpix_pkg", "Every constant and the one piece of arithmetic that the encoder and decoder must agree on.",
-    inside=["Datapath sizes: 8-bit pixels, 32-bit stream words (4 pixels per beat), codes up to 15 bits, runs up to 256, FIFOs 64 deep, and <code>ASYNC_AXI</code> (0 = one clock for streams and core).",
+    inside=["Datapath sizes: 8-bit pixels, 32-bit stream words (4 pixels per beat), codes up to 15 bits, runs up to 256, FIFOs 64 deep, and <code>ASYNC_AXI</code> (1 = streams and core on separate clocks, the default; 0 = one clock).",
             "The stream header: magic bytes <code>'Q' 'P'</code> (0x51 0x50), version 2, 8 bytes long.",
             "<code>step_e</code>: the mode in 2 bits: 0 lossless, 1 step 3 (error ≤ 1), 2 step 4 (error ≤ 2), 3 raw (stored).",
             "The APB register map (13 registers, byte offsets 0x000 to 0x030), the bit positions inside CTRL, STATUS and IRQ, and the ID value 0x5150_0003.",
@@ -100,8 +100,8 @@ mod("top", "quadpix_top.sv", "Top level", "quadpix_top", "The chip: ports, clock
            ("m_enc_axis (aclk)", "compressed bytes out: tdata, tkeep, tvalid/tready, tlast"),
            ("s_dec_axis (aclk)", "compressed bytes in"),
            ("m_dec_axis (aclk)", "pixels out, with tuser on the first beat"),
-           ("Clocks, test", "pclk, presetn, aclk, aresetn, test_en (scan; tie to 0)")],
-    inside=["<b>Two clocks</b>: pclk for APB and the registers, aclk for the streams and the core. Inside, the core clock is called <code>cclk</code> and is just <code>aclk</code> today.",
+           ("Clocks, test", "pclk, presetn, aclk, aresetn, cclk, test_en (scan; tie to 0)")],
+    inside=["<b>Three clocks</b>: pclk for APB and the registers, aclk for the four stream ports, cclk for the core (control and both engines). aresetn resets both aclk and cclk logic; there is no third reset pin.",
             "<b>Reset synchronizers</b> <code>u_rs_p/a/c</code>: one per clock, so every flop leaves reset on its own clock edge.",
             "<b>u_regs</b> (APB register file), <b>u_cdc</b> (all pclk ↔ core crossings), <b>u_clk</b> (on/off, throttle, soft resets).",
             "<b>Four stream FIFOs</b>, 64 entries. Each entry holds a whole beat: {tuser, tlast, tkeep, tdata}, 38 bits on pixel ports, 37 on byte ports (no tuser).",
@@ -110,13 +110,13 @@ mod("top", "quadpix_top.sv", "Top level", "quadpix_top", "The chip: ports, clock
            "A DMA pushes beats into <code>s_enc_axis</code>; the input FIFO holds them until the engine takes them (only on clocks where its ce = 1).",
            "The engine writes compressed words into its output FIFO; the DMA reads them from <code>m_enc_axis</code>.",
            "When the frame ends, the engine raises DONE. u_cdc turns the rising edge into an event in pclk; u_regs sets IRQ_STATUS and, if enabled, irq."],
-    why=["<b>Three clocks later without redesign</b>: make <code>cclk</code> a port, delete <code>assign cclk = aclk</code>, set <code>ASYNC = 1</code>. The FIFOs become asynchronous and are then the only place where data crosses between aclk and cclk.",
-         "<b>An engine reset clears both sides of both of its FIFOs</b> (u_rs_ea / u_rs_da bring the engine reset to the aclk side). Before this fix a soft reset left old pixels in the input FIFO (RTL problem R2/R3).",
+    why=["<b>The FIFOs are the only place where data crosses between aclk and cclk</b> (<code>ASYNC = 1</code>: Gray pointers through 2-FF synchronizers). The first RTL had cclk = aclk; going to three clocks was only a new port and a parameter, because the core never used aclk by name. <code>ASYNC = 0</code> still builds, with cclk tied to aclk.",
+         "<b>An engine reset clears both sides of both of its FIFOs</b> (u_rs_ea / u_rs_da bring the engine reset to the aclk side: asserted at once, released on aclk two edges later, so the side that wakes first sees the other pointer still at 0). Before this fix a soft reset left old pixels in the input FIFO (RTL problem R2/R3).",
          "The FIFO nets are declared <code>wire</code>, not <code>logic</code>, only so that a testbench can <code>force</code> them (Icarus refuses to force a variable that a port drives)."],
-    snips=[("quadpix_top.sv", "logic cclk;", 7, "The three-clock plan lives in one line. Each reset_sync releases its reset two edges after the pin, on its own clock."),
+    snips=[("quadpix_top.sv", "logic prst_n, arst_n, crst_n;", 4, "One reset pin per side, one reset_sync per clock: each releases its reset two edges after the pin, on its own clock."),
            ("quadpix_top.sv", "stream_fifo #(.WIDTH(38), .DEPTH(FIFO_DEPTH), .ASYNC(ASYNC)) u_fifo_enc_in", 5,
-            "Write side on aclk (the port), read side on cclk (the engine). Both sides are reset by the encoder reset.")],
-    tested="tb_top_smoke (APB access), tb_ctrl (control path, 3 builds), tb_top_enc (56 images encoded through the chip), tb_top_dec (56 decodes and 56 encode→decode loopbacks with both engines running).")
+            "Write side on aclk (the port), read side on cclk (the engine): this is the clock crossing. Both sides are reset by the encoder reset.")],
+    tested="tb_top_smoke (APB access), tb_ctrl (control path, 3 builds, one with a separate 161 MHz core clock), tb_top_enc (56 images encoded through the chip, aclk 135 MHz, cclk 200 MHz), tb_top_dec (56 decodes and 56 encode→decode loopbacks with both engines running, at aclk 50 MHz and at 263 MHz against cclk 200 MHz).")
 
 # ---------------- control
 mod("regs", "ctrl/quadpix_apb_regs.sv", "Control path", "quadpix_apb_regs", "The APB4 slave: 13 registers, the rules for START and settings, status and the interrupt. Runs on pclk.",
@@ -197,7 +197,7 @@ mod("cg", "common/clock_gate.sv", "Building blocks", "clock_gate", "Stops a cloc
     snips=[("common/clock_gate.sv", "`ifdef QPX_FPGA", 11, "")],
     tested="tb_ctrl, build with -DQPX_GATE_CLOCKS.")
 
-mod("fifo", "common/stream_fifo.sv", "Building blocks", "stream_fifo", "FIFO with valid/ready on both sides; one sits at every stream port. One clock or two.",
+mod("fifo", "common/stream_fifo.sv", "Building blocks", "stream_fifo", "FIFO with valid/ready on both sides; one sits at every stream port. In the chip it runs with two clocks (aclk ↔ cclk): it is the AXI ↔ core crossing.",
     inside=["<code>mem</code>: DEPTH × WIDTH entries.",
             "ASYNC = 0: write and read addresses, <code>count</code>, and <code>live</code> (0 during reset).",
             "ASYNC = 1: binary and Gray pointers on each side with one extra wrap bit, the other side's Gray pointer through sync_2ff, and registered <code>full_r</code> / <code>empty_r</code>."],
@@ -405,7 +405,7 @@ def tree_svg():
         B.append(f'<line class="a" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" marker-end="url(#h)"/>')
     B.append('<rect class="dom" x="10" y="14" width="300" height="118" rx="10"/><text class="dl" x="22" y="34">pclk</text>')
     B.append('<rect class="dom" x="330" y="14" width="620" height="118" rx="10"/><text class="dl" x="342" y="34">core clock</text>')
-    B.append('<rect class="dom" x="10" y="150" width="940" height="236" rx="10"/><text class="dl" x="22" y="170">aclk streams + core (cclk = aclk)</text>')
+    B.append('<rect class="dom" x="10" y="150" width="940" height="236" rx="10"/><text class="dl" x="22" y="170">core clock cclk; stream pins on aclk, crossing in the 4 async FIFOs</text>')
     box(30, 50, 120, 60, "apb_regs", "regs", "c")
     box(170, 50, 120, 60, "cdc", "cdc", "c")
     box(350, 50, 140, 60, "clk_ctrl", "clk", "c")
@@ -526,12 +526,12 @@ footer{{color:var(--mut);font-size:14px}}
  <div class="lede">
   <div><h1>QuadPix RTL walkthrough</h1>
    <p>Every module of the accelerator: what it stores, how it works, the lines that matter and how it is tested. {len(MODS)} modules, {total:,} lines of SystemVerilog. Click a block to jump to it. Testbenches come in part 2.</p>
-   <p><b style="color:#fff">Status:</b> encoder and decoder RTL complete; 13 of 13 automatic checks pass; 56 test images encode and decode through the whole chip byte-exact, also with both engines running at once.</p></div>
+   <p><b style="color:#fff">Status:</b> encoder and decoder RTL complete, with three clock domains (APB, AXI, core); 14 of 14 automatic checks pass; 56 test images encode and decode through the whole chip byte-exact, also with both engines running at once and with the AXI clock slower or faster than the core.</p></div>
   <div class="map">{tree_svg()}</div>
  </div>
  <ul class="status">{status}</ul>
 </div></div>
-<nav class="scroll"><a href="#rules">Rules used everywhere</a><a href="#lab">Try the arithmetic</a>{nav}<a href="#open">Open points</a></nav>
+<nav class="scroll"><a href="#rules">Rules used everywhere</a><a href="#clocks">Clock domains</a><a href="#lab">Try the arithmetic</a>{nav}<a href="#open">Open points</a></nav>
 <main class="band"><div class="wrap">
 
 <h2 id="rules">Three rules used in every block</h2>
@@ -540,6 +540,43 @@ footer{{color:var(--mut);font-size:14px}}
  <div><h3>One line per stage</h3><p>Most stages use <code>advance = ce &amp;&amp; (!out_valid || out_ready)</code>: the output register may load when the chip lets the engine run (ce) and the register is empty or being emptied. <code>in_ready = advance</code>, so one item moves per clock with no bubbles.</p></div>
  <div><h3>ce, not a clock</h3><p><code>ce</code> (clock enable) slows or stops an engine. Every register that matters checks it. Control logic that must not miss a one-clock pulse (START, frame_start) runs on every clock instead.</p></div>
 </div>
+
+<h2 id="clocks">Three clock domains: where the AXI ↔ core crossing is</h2>
+<p class="role">The chip has three clocks (spec v0.3.2, §8.7.4). <code>pclk</code> runs the APB registers, <code>aclk</code> the four AXI4-Stream ports, and <code>cclk</code> the core: both engines and their control. They may all be unrelated. Data crosses only in two kinds of places, and each has its own circuit.</p>
+<div class="map" style="max-width:960px;margin:10px 0 18px">
+<svg viewBox="0 0 960 320" role="img" aria-label="Three clock domains: APB registers on pclk, the CDC block between pclk and cclk, the engines on cclk, and four asynchronous FIFOs between cclk and the aclk stream ports">
+ <rect class="dom" x="10" y="20" width="220" height="265" rx="10"/><text class="dl" x="22" y="42">pclk (APB)</text>
+ <rect class="dom" x="250" y="20" width="460" height="265" rx="10"/><text class="dl" x="262" y="42">cclk (core)</text>
+ <rect class="dom" x="730" y="20" width="220" height="265" rx="10"/><text class="dl" x="742" y="42">aclk (AXI streams)</text>
+ <rect class="b" x="30" y="110" width="180" height="70" rx="7"/><text x="120" y="140" text-anchor="middle">apb_regs</text><text x="120" y="162" text-anchor="middle" style="font-size:12px">MODE, SIZE, STATUS, irq</text>
+ <rect class="b c" x="190" y="200" width="120" height="60" rx="7"/><text x="250" y="226" text-anchor="middle">quadpix_cdc</text><text x="250" y="246" text-anchor="middle" style="font-size:12px">toggle · 2-FF</text>
+ <rect class="b" x="350" y="70" width="140" height="60" rx="7"/><text x="420" y="105" text-anchor="middle">encoder</text>
+ <rect class="b d" x="350" y="160" width="140" height="60" rx="7"/><text x="420" y="195" text-anchor="middle">decoder</text>
+ <rect class="b s" x="350" y="235" width="170" height="36" rx="7"/><text x="435" y="258" text-anchor="middle" style="font-size:13px">clk_ctrl (ce, resets)</text>
+ <rect class="b c" x="650" y="58" width="140" height="34" rx="7"/><text x="720" y="80" text-anchor="middle" style="font-size:12px">enc in FIFO</text>
+ <rect class="b c" x="650" y="98" width="140" height="34" rx="7"/><text x="720" y="120" text-anchor="middle" style="font-size:12px">enc out FIFO</text>
+ <rect class="b c" x="650" y="148" width="140" height="34" rx="7"/><text x="720" y="170" text-anchor="middle" style="font-size:12px">dec in FIFO</text>
+ <rect class="b c" x="650" y="188" width="140" height="34" rx="7"/><text x="720" y="210" text-anchor="middle" style="font-size:12px">dec out FIFO</text>
+ <text x="900" y="80" text-anchor="end" class="dl" style="font-size:12px">s_enc_axis</text><text x="900" y="120" text-anchor="end" class="dl" style="font-size:12px">m_enc_axis</text>
+ <text x="900" y="170" text-anchor="end" class="dl" style="font-size:12px">s_dec_axis</text><text x="900" y="210" text-anchor="end" class="dl" style="font-size:12px">m_dec_axis</text>
+ <line class="a" x1="490" y1="88" x2="648" y2="76"/><line class="a" x1="490" y1="112" x2="648" y2="116"/>
+ <line class="a" x1="490" y1="180" x2="648" y2="166"/><line class="a" x1="490" y1="202" x2="648" y2="206"/>
+ <line class="a" x1="790" y1="75" x2="830" y2="75"/><line class="a" x1="790" y1="115" x2="830" y2="115"/><line class="a" x1="790" y1="165" x2="830" y2="165"/><line class="a" x1="790" y1="205" x2="830" y2="205"/>
+ <text class="dl" x="480" y="305" text-anchor="middle" style="font-size:12px">pink = a crossing: control through quadpix_cdc, image data through the four asynchronous FIFOs</text>
+</svg></div>
+<div><table class="stack"><thead><tr><th>Crossing</th><th>What crosses</th><th>Circuit</th><th>Module</th></tr></thead><tbody>
+<tr><td>pclk → cclk</td><td>START, SRST (one-clock pulses)</td><td>toggle synchronizer: the pulse flips a bit, 3 flops, XOR makes one cclk pulse</td><td>quadpix_cdc, toggle_sync</td></tr>
+<tr><td>pclk → cclk</td><td>EN bits (levels)</td><td>2-flop synchronizer</td><td>quadpix_cdc, sync_2ff</td></tr>
+<tr><td>cclk → pclk</td><td>BUSY, DONE, ERR, GATED, EXPANDED</td><td>2-flop synchronizer; DONE and ERR become one-pclk events for the interrupt</td><td>quadpix_cdc</td></tr>
+<tr><td>pclk ↔ cclk</td><td>MODE, SIZE, CLK_DIV; results (byte count, cycles, error code)</td><td>none needed: quasi-static, they only change while the other side is not reading them</td><td>—</td></tr>
+<tr><td><b>aclk ↔ cclk</b></td><td><b>every stream beat</b> {{tuser, tlast, tkeep, tdata}}, 4 ports</td><td><b>asynchronous FIFO</b>, 64 deep: Gray-coded pointers through 2-flop synchronizers</td><td>stream_fifo with ASYNC = 1, in quadpix_top</td></tr>
+</tbody></table></div>
+<div class="conv" style="margin-top:18px">
+ <div><h3>Why a FIFO, not synchronizers</h3><p>A 38-bit beat cannot go through flops one bit at a time: the bits could arrive in different clocks and mix two beats. The FIFO writes the whole beat into memory on aclk and passes only the pointer across. In Gray code a pointer changes one bit per step, so a pointer caught mid-change reads as the old or the new value, never as garbage.</p></div>
+ <div><h3>Reset across the crossing</h3><p>No new reset pin: <code>aresetn</code> is synchronized into aclk and into cclk. A soft reset is made in cclk and also reaches the aclk side of that engine's FIFOs through <code>u_rs_ea / u_rs_da</code>. Both sides enter reset at the same moment and leave it on their own clock, so the side that wakes first sees the other pointer still at 0.</p></div>
+ <div><h3>Speeds</h3><p>4 pixels per beat, 1 pixel per core clock: aclk may be as slow as cclk / 4 without slowing the engines, and may also be faster than the core. <code>ASYNC_AXI = 0</code> still builds the old one-clock version; then cclk must be tied to aclk.</p></div>
+</div>
+<p class="role"><b>Tested by:</b> tb_top_enc (aclk 135 MHz, cclk 200 MHz), tb_top_dec twice (aclk 50 MHz and 263 MHz against cclk 200 MHz, with encode → decode loopback), tb_ctrl with a separate 161 MHz core clock, and tb_stream_fifo at three clock ratios. With synchronous FIFOs put back between unrelated clocks, tb_top_enc never finishes, so these tests do depend on the crossing.</p>
 
 <h2 id="lab">Try the arithmetic</h2>
 <p class="role">The same rules as <code>quantize()</code>, <code>reconstruct()</code> and enc_rle, run in your browser. Change a value and watch the numbers the RTL would produce.</p>
