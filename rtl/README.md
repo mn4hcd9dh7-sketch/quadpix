@@ -6,6 +6,7 @@ Source of truth: `docs/arch_spec.pdf` (QuadPix-ARCH-001 v0.3), `docs/uarch_plan.
 
 ```
 make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g2012)
+make SIM=xcelium   # the same targets with Cadence Xcelium (xrun), e.g. on the Technion servers
 ```
 
 ## Layout and status

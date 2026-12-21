@@ -162,13 +162,17 @@ module tb_ctrl;
     // T8 (R1) throttle 1 of 3: 30 clocks of a valid output word = 10 FIFO writes
     wr(REG_CTRL, 32'h11); repeat (20) @(negedge aclk);
     wr(REG_CLK_DIV, 32'h2); repeat (10) @(negedge aclk);
+    // Force, sample and release on the FALLING edge only (file convention):
+    // ce read at a falling edge is the value the FIFO uses at the next rising
+    // edge. Releasing on a rising edge raced the FIFO's own sample of the same
+    // edge (one word fewer under Xcelium, by luck not under Icarus).
+    ces = 0; @(negedge aclk);
 `ifdef OLD
     force dut.eo_valid = 1'b1;
 `else
     force dut.u_enc.pk_valid = 1'b1;
 `endif
-    ces = 0; @(negedge aclk);
-    repeat (30) begin @(posedge aclk); if (dut.enc_ce) ces++; end
+    repeat (30) begin if (dut.enc_ce) ces++; @(negedge aclk); end
 `ifdef OLD
     release dut.eo_valid;
 `else
@@ -181,10 +185,12 @@ module tb_ctrl;
     wr(REG_CLK_DIV, 32'h0);
 
     // T9 (R8) words already in the output FIFO still leave after the engine is switched off
+    // 6 rising edges with a valid word, forced and released on falling edges (see T8)
+    @(negedge aclk);
 `ifdef OLD
-    force dut.eo_valid = 1'b1; repeat (6) @(posedge aclk); release dut.eo_valid;
+    force dut.eo_valid = 1'b1; repeat (6) @(negedge aclk); release dut.eo_valid;
 `else
-    force dut.u_enc.pk_valid = 1'b1; repeat (6) @(posedge aclk); release dut.u_enc.pk_valid;
+    force dut.u_enc.pk_valid = 1'b1; repeat (6) @(negedge aclk); release dut.u_enc.pk_valid;
 `endif
     wr(REG_CTRL, 32'h0); repeat (10) @(negedge aclk);
     pushes = 0; m_ready = 1;

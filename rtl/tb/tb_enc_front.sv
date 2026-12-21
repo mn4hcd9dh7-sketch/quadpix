@@ -40,6 +40,10 @@ module tb_enc_front;
   logic [7:0] pix [MAXPX], dec [MAXPX], enc [MAXB], got [MAXB];
   int errors = 0, cases = 0;
 
+  // sampled copies (taken after #1 at the falling edge). Declared before
+  // run_case uses them: IEEE 1800 requires declaration before use.
+  logic [7:0] q_xhat_s; logic [3:0] h_lenV_s, h_lenC_s; logic [14:0] h_codeV_s, h_codeC_s; logic h_last_s;
+
   function automatic step_e to_step(input int s);
     case (s) 1: return STEP_LOSSLESS; 3: return STEP_3; 4: return STEP_4; default: return STEP_RAW; endcase
   endfunction
@@ -103,9 +107,6 @@ module tb_enc_front;
       check(got[i] == enc[8 + i], $sformatf("%s payload byte %0d: %02x vs %02x", name, i, got[i], enc[8 + i]));
     cases++;
   endtask
-
-  // sampled copies (taken after #1 at the falling edge)
-  logic [7:0] q_xhat_s; logic [3:0] h_lenV_s, h_lenC_s; logic [14:0] h_codeV_s, h_codeC_s; logic h_last_s;
 
   initial begin
     int fd, w, h, s, p, nb, nr, e0;

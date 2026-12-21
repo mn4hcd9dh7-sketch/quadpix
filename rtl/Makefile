@@ -14,11 +14,15 @@
 #   make test_ctrl  control path: START/SRST rules, interrupts, FIFO reset,
 #                   throttle, on/off - 3 builds (sync/async FIFO, gated clocks)
 #   make clean
+# Simulator: Icarus by default; on the Technion servers (Cadence, no Icarus):
+#   make SIM=xcelium        same targets, same PASS/FAIL lines, through xrun
 # Add a test: write tb/tb_<name>.sv that prints "PASS ..." or "FAIL ...",
 # then add a test_<name> target below and list it in TESTS.
 
+SIM      ?= icarus
 IVERILOG ?= iverilog -g2012
 VVP      ?= vvp -n
+XRUN     ?= xrun -sv -q -timescale 1ns/1ps -access +r
 BUILD    := build
 # messages Icarus prints for constructs it accepts but does not optimize
 QUIET    := grep -v -e "sorry: Case unique" -e "constant selects" -e "timescale" || true
@@ -40,6 +44,27 @@ test: $(TESTS)
 $(BUILD):
 	@mkdir -p $(BUILD)
 
+ifeq ($(SIM),xcelium)
+# $(call param,<module.name=value>) / $(call define,<NAME>)
+param  = -defparam $(1)
+define = -define $(1)
+
+lint: | $(BUILD)
+	@rm -rf $(BUILD)/top.d
+	@$(XRUN) -elaborate -top quadpix_top -xmlibdirname $(BUILD)/top.d -l $(BUILD)/lint.log $(RTL) > /dev/null 2>&1; grep -E "\*[EFW]," $(BUILD)/lint.log | head -20
+	@! grep -qE "\*[EF]," $(BUILD)/lint.log && echo "PASS lint: quadpix_top compiles and elaborates (Xcelium)"
+
+# $(call run,<name>,<files>)
+define run
+	@rm -rf $(BUILD)/$(1).d
+	@$(XRUN) -xmlibdirname $(BUILD)/$(1).d -l $(BUILD)/$(1).log $(2) > /dev/null 2>&1; grep -E "^(PASS|FAIL)|FAIL |\*[EF]," $(BUILD)/$(1).log | head -20
+	@grep -q "^PASS" $(BUILD)/$(1).log
+endef
+
+else
+param  = -P$(1)
+define = -D$(1)
+
 lint: | $(BUILD)
 	@rm -f $(BUILD)/top.vvp
 	@$(IVERILOG) -Wall -s quadpix_top -o $(BUILD)/top.vvp $(RTL) 2>&1 | $(QUIET)
@@ -52,6 +77,7 @@ define run
 	@$(VVP) $(BUILD)/$(1).vvp > $(BUILD)/$(1).log 2>&1; grep -v "sorry" $(BUILD)/$(1).log | grep -E "^(PASS|FAIL)|FAIL " | head -20
 	@grep -q "^PASS" $(BUILD)/$(1).log
 endef
+endif
 
 test_fifo: | $(BUILD)
 	$(call run,tb_stream_fifo,common/sync_2ff.sv common/stream_fifo.sv tb/tb_stream_fifo.sv)
@@ -75,9 +101,9 @@ test_smoke: | $(BUILD)
 	$(call run,tb_top_smoke,$(RTL) tb/tb_top_smoke.sv)
 
 test_ctrl: | $(BUILD)
-	$(call run,tb_ctrl_sync,-Ptb_ctrl.PHALF=7.0 -Ptb_ctrl.ASYNC=0 $(RTL) tb/tb_ctrl.sv)
-	$(call run,tb_ctrl_async,-Ptb_ctrl.PHALF=50.0 -Ptb_ctrl.ASYNC=1 $(RTL) tb/tb_ctrl.sv)
-	$(call run,tb_ctrl_gated,-DQPX_GATE_CLOCKS -Ptb_ctrl.PHALF=3.0 -Ptb_ctrl.ASYNC=0 $(RTL) tb/tb_ctrl.sv)
+	$(call run,tb_ctrl_sync,$(call param,tb_ctrl.PHALF=7.0) $(call param,tb_ctrl.ASYNC=0) $(RTL) tb/tb_ctrl.sv)
+	$(call run,tb_ctrl_async,$(call param,tb_ctrl.PHALF=50.0) $(call param,tb_ctrl.ASYNC=1) $(RTL) tb/tb_ctrl.sv)
+	$(call run,tb_ctrl_gated,$(call define,QPX_GATE_CLOCKS) $(call param,tb_ctrl.PHALF=3.0) $(call param,tb_ctrl.ASYNC=0) $(RTL) tb/tb_ctrl.sv)
 
 test_top_enc: | $(BUILD)
 	$(call run,tb_top_enc,$(RTL) tb/tb_top_enc.sv)
@@ -87,8 +113,12 @@ test_top_dec: | $(BUILD)
 
 # quantize()/reconstruct() table, compared with Python earlier (prints all 12,288 cases)
 test_arith: | $(BUILD)
+ifeq ($(SIM),xcelium)
+	@$(XRUN) -xmlibdirname $(BUILD)/arith.d -l $(BUILD)/arith.log $(PKG) tb/tb_pkg_arith.sv > /dev/null 2>&1; echo "wrote $(BUILD)/arith.log"
+else
 	@$(IVERILOG) -o $(BUILD)/arith.vvp $(PKG) tb/tb_pkg_arith.sv 2>&1 | $(QUIET)
 	@$(VVP) $(BUILD)/arith.vvp > $(BUILD)/arith.log 2>&1; echo "wrote $(BUILD)/arith.log"
+endif
 
 clean:
 	rm -rf $(BUILD)
