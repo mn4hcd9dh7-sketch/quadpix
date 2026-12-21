@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>QuadPix Architecture Specification v0.3</title>
+<title>QuadPix Architecture Specification v0.3.1</title>
 <style>
 @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
 :root { --ink:#16202B; --muted:#55626F; --line:#C9D2DA; --blue:#2560C9; --blue-soft:#E3ECFA; --orange:#C25A1C; --orange-soft:#FBEEDD; --green:#1D7A55; --green-soft:#DDF2E8; }
@@ -55,8 +55,8 @@ dl.comp dd { margin: 0; }
   <div>
     <table class="meta" style="width:auto;border:0">
       <tr><td style="border:0"><b>Document</b></td><td style="border:0">QuadPix-ARCH-001</td></tr>
-      <tr><td style="border:0"><b>Version</b></td><td style="border:0">0.3 (draft for supervisor review)</td></tr>
-      <tr><td style="border:0"><b>Date</b></td><td style="border:0">5 December 2026</td></tr>
+      <tr><td style="border:0"><b>Version</b></td><td style="border:0">0.3.1 (draft for supervisor review)</td></tr>
+      <tr><td style="border:0"><b>Date</b></td><td style="border:0">21 December 2026</td></tr>
       <tr><td style="border:0"><b>Authors</b></td><td style="border:0">Huseen-Mohammad Agbaria, Faleh Falah</td></tr>
       <tr><td style="border:0"><b>Supervisor</b></td><td style="border:0">Mohammad Boshnak</td></tr>
     </table>
@@ -84,7 +84,8 @@ dl.comp dd { margin: 0; }
 <table><tr><th style="width:12%">Version</th><th style="width:18%">Date</th><th>Change</th></tr>
 <tr><td>0.1</td><td>2026-12-02</td><td>First draft, built from the decision form and the 210-image codec study.</td></tr>
 <tr><td>0.2</td><td>2026-12-03</td><td>Added component and protocol lists with their matrix; new chapters on features (with flowcharts), protocols (APB4, AXI4-Stream and internal protocols, with timing diagrams, FSMs and circuits) and components (block diagrams, datapaths, FSMs). Clocking and operation sections folded into these chapters.</td></tr>
-<tr><td>0.3</td><td>2026-12-05</td><td>Decisions of 5 Dec 2026 applied (Table 1: 27 agreed, 4 proposed, 1 open). Golden model moved to the closed-loop quantizer, stream v2 and raw mode; Huffman ROMs retrained for steps 1/3/4 and Table 6 re-measured. Step-4 quantizer rounds ties toward zero (§5). TKEEP on all four stream ports. FIFOs at the four stream ports with ASYNC_AXI for a later three-clock version (§8.7.4). Open issues reduced (§13).</td></tr></table>
+<tr><td>0.3</td><td>2026-12-05</td><td>Decisions of 5 Dec 2026 applied (Table 1: 27 agreed, 4 proposed, 1 open). Golden model moved to the closed-loop quantizer, stream v2 and raw mode; Huffman ROMs retrained for steps 1/3/4 and Table 6 re-measured. Step-4 quantizer rounds ties toward zero (§5). TKEEP on all four stream ports. FIFOs at the four stream ports with ASYNC_AXI for a later three-clock version (§8.7.4). Open issues reduced (§13).</td></tr>
+<tr><td>0.3.1</td><td>2026-12-21</td><td>Corrections only, no design change: Figure 33 now shows the step-4 quantizer as (|r|+1)&gt;&gt;2, matching §9.2.2 and decision 29; Figure 21 now shows FIFO_DEPTH = 64 as agreed in decision 6 (it said OPEN).</td></tr></table>
 
 <h2 class="pb">1. Introduction and scope</h2>
 <p>QuadPix is a hardware accelerator that compresses and decompresses 8-bit grayscale images. It is the outcome of a study of RLE, Huffman, JPEG and their combinations on 210 test images in seven categories (textured, natural, medical, high-frequency, gradients/noise, QR/barcodes and synthetic blobs). The chosen codec chains a quantizer, a left-neighbour predictor (DPCM), run-length coding and Huffman coding. It runs in one pass over the image with no frame buffer.</p>

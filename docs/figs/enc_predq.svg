@@ -6,7 +6,7 @@
 <rect x="170" y="40" width="110" height="44" rx="5" fill="#E3ECFA" stroke="#2560C9" stroke-width="1.5"/>
 <text x="225.0" y="59.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">subtract</text><text x="225.0" y="73.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">r = x − p</text>
 <rect x="330" y="30" width="170" height="64" rx="5" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.5"/>
-<text x="415.0" y="52.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">quantize</text><text x="415.0" y="66.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">÷1 pass · ÷4 (|r|+2)&gt;&gt;2</text><text x="415.0" y="80.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">÷3 (|r|·171+256)&gt;&gt;9</text>
+<text x="415.0" y="52.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">quantize</text><text x="415.0" y="66.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">÷1 pass · ÷4 (|r|+1)&gt;&gt;2</text><text x="415.0" y="80.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">÷3 (|r|·171+256)&gt;&gt;9</text>
 <rect x="560" y="40" width="120" height="44" rx="5" fill="#EEF2F5" stroke="#16202B" stroke-width="1.5"/>
 <text x="620.0" y="59.0" text-anchor="middle" font-size="11.5" font-weight="700" fill="#16202B">q mod 256</text><text x="620.0" y="73.0" text-anchor="middle" font-size="11.5" font-weight="400" fill="#16202B">→ RLE</text>
 <rect x="330" y="150" width="170" height="54" rx="5" fill="#FBEEDD" stroke="#C25A1C" stroke-width="1.5"/>

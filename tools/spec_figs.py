@@ -288,7 +288,7 @@ blocks("fifo", 640, 190,
        [([(170, 73), (220, 73)], "push, din"), ([(420, 73), (470, 73)], "dout, pop"),
         ([(170, 128), (220, 128)], ""), ([(420, 128), (470, 128)], "")],
        [(320, 25, "count = pushes − pops (7 bit):  full = (count == 64),  empty = (count == 0)", "middle", 11.5, INK),
-        (320, 175, "push when ~full, pop when ~empty; one clock (aclk); depth is a parameter (FIFO_DEPTH, OPEN)")])
+        (320, 175, "push when ~full, pop when ~empty; one clock (aclk); depth is a parameter (FIFO_DEPTH = 64, decision 6)")])
 wave("rom_read", [("CLK", "clk", None), ("addr", "bus", ["a0", "a1", "a2", "a3", "x"]), ("data", "bus", ["x", "R[a0]", "R[a1]", "R[a2]", "R[a3]"])], 5,
      labels=[(1.5, 0, "1-cycle read latency")])
 

@@ -2,7 +2,7 @@
 // quadpix_pkg.sv - shared parameters, register map, codes and arithmetic
 // QuadPix image compression accelerator (project 11093)
 //
-// Source of truth: docs/arch_spec.pdf, QuadPix-ARCH-001 v0.3 (5 Dec 2026),
+// Source of truth: docs/arch_spec.pdf, QuadPix-ARCH-001 v0.3.1 (21 Dec 2026),
 // 34 pages. Every item below names the section and the PDF page that
 // define it ("§6 p.9" = section 6, page 9 of arch_spec.pdf). Nothing here
 // may be added or changed without a matching line in the spec.
@@ -36,8 +36,7 @@ package quadpix_pkg;
 
   // Words (32-bit) in the FIFO at each of the four stream ports.
   // Spec: decision 6 (AGREED) p.3; sync_fifo §9.2.6 p.29; FIFO §8.5 p.21.
-  // Note: Figure 21 on p.21 still says "FIFO_DEPTH, OPEN" - stale, decision 6
-  // on p.3 is AGREED.
+  // (Figure 21 on p.21 said "OPEN" up to v0.3; corrected in v0.3.1.)
   parameter int FIFO_DEPTH = 64;
 
   // 0 = synchronous stream FIFOs (two clocks: pclk + aclk, the first RTL).
@@ -186,8 +185,8 @@ package quadpix_pkg;
   //   step 4: sign(r) * ((|r| + 1) >> 2); a tie (|r| = 2, 6, ...) rounds toward
   //           zero, which avoids a +1/-1 limit cycle on flat areas.
   //           §5 p.8; §9.2.2 p.28; decision 29 (PROPOSED) p.4.
-  //           Note: Figure 33 on p.28 still shows "(|r|+2)>>2" - stale; the
-  //           text on p.28 and decision 29 give (|r|+1)>>2, used here.
+  //           (Figure 33 on p.28 showed "(|r|+2)>>2" up to v0.3; corrected
+  //           to (|r|+1)>>2 in v0.3.1.)
   //   lossless / raw: pass r through. §9.2.2 p.28.
   function automatic logic signed [8:0] quantize(input logic signed [9:0] r, input step_e step);
     logic [9:0] a;

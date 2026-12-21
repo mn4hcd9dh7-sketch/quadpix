@@ -80,7 +80,7 @@ ul, ol { margin: 0 0 6pt 16pt; padding: 0; } li { margin: 1pt 0; }
 <table>
 <tr><th style="width:10%">Stage</th><th style="width:28%">Function</th><th style="width:26%">Key signals (width)</th><th>Notes</th></tr>
 <tr><td>E0</td><td>Unpack beat, count pixels</td><td class="mono">px[7:0], col[15:0], row[15:0], first_col, last_px</td><td>4 cycles per beat; TUSER checked on the first beat; TLAST checked against WIDTH × HEIGHT (32-bit count, max 65535² fits).</td></tr>
-<tr><td>E1</td><td>r = x − p; q = Q(r); x̂ = clip(p + q·s)</td><td class="mono">r[8:0] signed, q[7:0] signed, xhat[7:0]</td><td>p = 0 on first_col or PRED_EN = 0. Step 1: q = r. Step 4: q = sign(r)·((|r| + 2) >> 2). Step 3: q = sign(r)·((|r|·171 + 256) >> 9), exact for all r in −255…255.</td></tr>
+<tr><td>E1</td><td>r = x − p; q = Q(r); x̂ = clip(p + q·s)</td><td class="mono">r[8:0] signed, q[7:0] signed, xhat[7:0]</td><td>p = 0 on first_col or PRED_EN = 0. Step 1: q = r. Step 4: q = sign(r)·((|r| + 1) >> 2), a tie (|r| = 2) rounds toward zero (arch spec §5, decision 29). Step 3: q = sign(r)·((|r|·171 + 256) >> 9), exact for all r in −255…255.</td></tr>
 <tr><td>E2</td><td>Run detector</td><td class="mono">run_val[7:0], run_len[8:0] (1–256)</td><td>Emits a pair when the symbol changes, length reaches 256, or last_px. At most one pair per pixel.</td></tr>
 <tr><td>E3</td><td>Code lookup</td><td class="mono">lenV[3:0], codeV[14:0], lenC[3:0], codeC[14:0]</td><td>Synchronous ROMs, 1-cycle read. Table select = PRED_EN (and step, if step-3 tables differ).</td></tr>
 <tr><td>E4</td><td>Concatenate</td><td class="mono">bits[29:0], nbits[4:0]</td><td>{codeV, codeC} left-aligned; ≤ 30 bits per pair, so the packer never falls behind.</td></tr>
