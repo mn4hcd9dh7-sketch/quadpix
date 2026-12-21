@@ -22,10 +22,14 @@ image; `docs/arch_spec.pdf` Table 6, p.8).
 | `explainers/` | Interactive results page and the architecture decision form |
 | `images/` | Test-set source lists only (the 210 PNGs are not in the repo) |
 | `claude/` | Summaries of Claude Code sessions (`INDEX.md` + `sessions/`), loaded through `CLAUDE.md` |
+| `tracker/` | Project task database (`tasks.csv`, `milestones.csv`); `python3 tools/tracker.py report` for status, `next` for what to do |
+| `.claude/` | Claude Code skills (`/qp-…`) and subagents; specified in `docs/claude_tooling_spec.md` |
+| `.github/workflows/` | Daily status: Icarus regression + tracker report posted as a GitHub issue |
 
 Quick checks:
 
 ```sh
-cd rtl && make                                                          # lint + every RTL test (Icarus Verilog)
+cd rtl && make                                                          # lint + every RTL test (Icarus if installed, else Xcelium)
+python3 tools/tracker.py report                                         # project status and what's next
 matlab -batch "addpath('matlab/accel','matlab/tests','matlab/codecs'); test_accel_sizes"
 ```

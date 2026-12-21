@@ -14,12 +14,13 @@
 #   make test_ctrl  control path: START/SRST rules, interrupts, FIFO reset,
 #                   throttle, on/off - 3 builds (sync/async FIFO, gated clocks)
 #   make clean
-# Simulator: Icarus by default; on the Technion servers (Cadence, no Icarus):
-#   make SIM=xcelium        same targets, same PASS/FAIL lines, through xrun
+# Simulator: picked automatically (Icarus if installed, else Xcelium), or force it:
+#   make SIM=xcelium | make SIM=icarus     same targets, same PASS/FAIL lines
 # Add a test: write tb/tb_<name>.sv that prints "PASS ..." or "FAIL ...",
 # then add a test_<name> target below and list it in TESTS.
 
-SIM      ?= icarus
+# default: Icarus if installed, else Xcelium (override with SIM=icarus|xcelium)
+SIM      ?= $(if $(shell command -v iverilog 2>/dev/null),icarus,$(if $(shell command -v xrun 2>/dev/null),xcelium,icarus))
 IVERILOG ?= iverilog -g2012
 VVP      ?= vvp -n
 XRUN     ?= xrun -sv -q -timescale 1ns/1ps -access +r
@@ -52,7 +53,7 @@ define = -define $(1)
 lint: | $(BUILD)
 	@rm -rf $(BUILD)/top.d
 	@$(XRUN) -elaborate -top quadpix_top -xmlibdirname $(BUILD)/top.d -l $(BUILD)/lint.log $(RTL) > /dev/null 2>&1; grep -E "\*[EFW]," $(BUILD)/lint.log | head -20
-	@! grep -qE "\*[EF]," $(BUILD)/lint.log && echo "PASS lint: quadpix_top compiles and elaborates (Xcelium)"
+	@! grep -qE "\*[EF]," $(BUILD)/lint.log && echo "PASS lint: quadpix_top compiles and elaborates (Xcelium)" | tee -a $(BUILD)/lint.log
 
 # $(call run,<name>,<files>)
 define run
@@ -68,7 +69,7 @@ define = -D$(1)
 lint: | $(BUILD)
 	@rm -f $(BUILD)/top.vvp
 	@$(IVERILOG) -Wall -s quadpix_top -o $(BUILD)/top.vvp $(RTL) 2>&1 | $(QUIET)
-	@test -f $(BUILD)/top.vvp && echo "PASS lint: quadpix_top compiles"
+	@test -f $(BUILD)/top.vvp && echo "PASS lint: quadpix_top compiles" | tee $(BUILD)/lint.log
 
 # $(call run,<name>,<files>)
 define run

@@ -1,0 +1,9 @@
+id,title,due,notes
+M1,Architecture spec and golden model,,Spec v0.3 + bit-exact MATLAB model + 56 test vectors
+M2,Encoder works through the whole chip,,rtl/README.md Order of work step 2
+M3,Encoder and decoder work through the whole chip,,rtl/README.md Order of work step 3
+M4,Full-chip verification,,rtl/README.md Order of work steps 4-6 (driver test; assertions; 210-image regression)
+M5,Synthesis and timing,,Needs the implementation target (decision 24); 200 MHz target (decision 16)
+DEC,Decisions to confirm with the supervisor,,Spec §13 open issues and rtl/README.md Decisions to confirm
+DOC,Documentation,,Spec; uarch; README; presentations
+TOOL,Project tooling,,Claude skills/agents; tracker; CI

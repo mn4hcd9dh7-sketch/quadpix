@@ -5,8 +5,8 @@ Source of truth: `docs/arch_spec.pdf` (QuadPix-ARCH-001 v0.3), `docs/uarch_plan.
 `docs/decisions_2026-12-05.md`. Golden model: `matlab/accel/quadpix_encode.m`, `quadpix_decode.m`.
 
 ```
-make            # from rtl/: lint + all tests (Icarus Verilog 12, iverilog -g2012)
-make SIM=xcelium   # the same targets with Cadence Xcelium (xrun), e.g. on the Technion servers
+make            # from rtl/: lint + all tests; uses Icarus Verilog 12 if installed, else Xcelium (xrun)
+make SIM=xcelium   # force a simulator (SIM=icarus or SIM=xcelium)
 ```
 
 ## Layout and status

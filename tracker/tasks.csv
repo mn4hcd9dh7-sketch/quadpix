@@ -1,0 +1,34 @@
+id,milestone,title,status,priority,owner,due,depends,spec_ref,done_date,notes
+T001,M1,Architecture spec v0.3 (decisions of 5 Dec applied),done,1,,,,arch_spec,2026-12-05,commit 505a520
+T002,M1,Closed-loop golden model; retrained Huffman ROMs; 56 test vectors,done,1,,,,§5 p.8; §12 p.33,2026-12-04,commit d1b1a72
+T003,M2,RTL skeleton: common blocks; control path; encoder front end; decoder back end,done,1,,,T001,§9,2026-12-14,commit 5186a13
+T004,M2,Microarchitecture spec v0.3 and cycle model; control-path fixes R1-R9,done,2,,,T003,uarch_spec,2026-12-15,commit ac03339
+T005,M2,enc_pack: header; bit packer; flush; TKEEP/TLAST; byte count; EXPANDED,done,1,,,T003,§9.2.5 p.29,2026-12-15,commit f4e74e1
+T006,M2,enc_unpack + enc_ctrl; images through quadpix_top,done,1,,,T005,§9.2.1 p.28; §9.2.7 p.30,2026-12-15,commit 770c267
+T007,DOC,RTL schematics of every module and the top level,done,3,,,T006,,2026-12-15,commit 0c53f3b
+T008,M3,Decoder complete: bitread; huff; pack; ctrl; loopback through quadpix_top,done,1,,,T006,§9.3 p.31-32,2026-12-19,commit 5d3dba9
+T009,DOC,Mid-project presentation,done,2,,,T008,,2026-12-19,commit be6cec1
+T010,DOC,quadpix_pkg.sv: every item cites spec section and page,done,2,,,,§9.4.1 p.32,2026-12-21,commit 6ce1257
+T011,DOC,Spec v0.3.1: fix Figure 33 step-4 formula and Figure 21 FIFO_DEPTH status (HTML),done,1,,,,§9.2.2 p.28; §8.5 p.21,2026-12-21,commit 09c88c5
+T012,M3,Merge rtl-skeleton into main; tidy repo root,done,1,,,T008,,2026-12-21,commits 6932101 45fa66c
+T013,M4,All tests compile and pass under Xcelium (make SIM=xcelium),done,1,,,T012,,2026-12-21,commit 4eed30b; fixed tb_enc_front and tb_ctrl T8/T9
+T014,TOOL,Claude session summaries (CLAUDE.md + claude/),done,2,,,,,2026-12-21,commit b5a7587
+T015,TOOL,Claude skills and subagents (.claude/),done,2,,,T014,,2026-12-21,8 agents + 12 skills; spec docs/claude_tooling_spec.md
+T016,TOOL,Tracker database + daily status report (GitHub Actions),done,2,,,,,2026-12-21,
+T017,DOC,Re-print arch_spec.pdf and uarch_plan.pdf from HTML in Edge,todo,2,,,T011,,,PDFs still show the v0.3 figures
+T018,M4,Confirm the regression passes under Icarus (partner setup),todo,1,,,T013,,,The daily GitHub Action runs make with Icarus: check its first report
+T019,M4,Test error code 11 DEC_BAD_CODE (no valid code word within 15 bits),todo,1,,,T013,Table 8 p.13,,tb_quadpix_dec covers 8-10 12 13 but not 11
+T020,M4,tb_pkg_arith prints PASS/FAIL (self-checking),todo,2,,,T013,§9.2.2 p.28,,Python comparison script is not in the repo
+T021,M4,tb_quadpix_top: driver-style full-chip test (APB; streams; IRQ; corrupt streams; SRST; throttle),todo,1,,,T013,§7 p.10-14,,rtl/README.md Order of work step 4
+T022,M4,Protocol assertions (AXI-Stream; APB) + random back-pressure on all four ports,todo,2,,,T013,§8.1-8.2 p.15-19; §12 p.33,,rtl/README.md Order of work step 5
+T023,M4,Export full-image vectors from the MATLAB golden model,todo,2,,,,§12 p.33,,needed by T024
+T024,M4,210-image regression through the RTL,todo,2,,,T023 T021,§12 p.33,,rtl/README.md Order of work step 6
+T025,DEC,Implementation target: ASIC library or FPGA board (decision 24),blocked,1,supervisor,,,§13 p.34; decision 24 p.4,,Blocks synthesis (M5)
+T026,DEC,Confirm decisions 9 (register map); 29 (step-4 rounding); 30 (stream CRC); 31 (drain after error),todo,2,supervisor,,,§13 p.34,,
+T027,DEC,Confirm the 5 RTL choices in rtl/README.md Decisions to confirm,todo,2,supervisor,,,,,reset value of EN; CFG_IGNORED clear; START rules; drain; clock gating default
+T028,DEC,Re-measure worst detail kept and the per-image mode rule (closed-loop quantizer),todo,3,,,,§13 p.34; Table 6 p.8,,
+T029,M5,Synthesis of quadpix_top for the chosen target,todo,2,,,T025 T021,,,code already Yosys-friendly
+T030,M5,Timing at 200 MHz; critical paths predict/quantize loop and Huffman decoder,todo,2,,,T029,decision 16 p.4; §9.2.2 p.28,,
+T031,TOOL,Run the daily-status workflow once by hand and check the issue and e-mail,todo,1,,,T016,,,needs gh workflow scope to push the workflow file
+T032,TOOL,First end-to-end use of the agents (/qp-verify then /qp-review),todo,2,,,T015,,,
+T033,DOC,Set milestone due dates in tracker/milestones.csv,todo,1,team,,,,,dates unknown to Claude; enables overdue alerts

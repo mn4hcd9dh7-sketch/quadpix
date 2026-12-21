@@ -1,0 +1,71 @@
+# Daily QuadPix status report.
+# Every morning: run the RTL regression with Icarus Verilog, build the status
+# report from the tracker database (tracker/*.csv), and post it as a GitHub
+# issue that mentions the repository owner, so GitHub e-mails it to them. The
+# previous day's report issue is closed.
+# Run it by hand: Actions tab → "Daily status" → Run workflow
+#   (or: gh workflow run daily-status.yml)
+name: Daily status
+
+on:
+  schedule:
+    - cron: "0 5 * * *"        # 05:00 UTC = 07:00 Israel (winter), 08:00 (summer)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: daily-status
+  cancel-in-progress: false
+
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                       # full history for "commits since yesterday"
+
+      - name: Install Icarus Verilog
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq iverilog && iverilog -V 2>&1 | head -1
+
+      - name: RTL regression (lint + every test)
+        id: tests
+        continue-on-error: true                # a failing test must still produce a report
+        working-directory: rtl
+        run: make -k SIM=icarus 2>&1 | tee build-output.txt
+
+      - name: Check the tracker database
+        run: python3 tools/tracker.py check
+
+      - name: Build the report
+        run: |
+          python3 tools/tracker.py report --tests rtl/build --since 1 --out report.md
+          {
+            echo
+            echo "Simulator on the runner: $(iverilog -V 2>&1 | head -1)"
+            echo "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo "@${{ github.repository_owner }}: daily status report."
+          } >> report.md
+
+      - name: Post the report as an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          gh label create status-report --color 0E8A16 --description "Daily status report" --force
+          for n in $(gh issue list --label status-report --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Superseded by today's report." || true
+          done
+          gh issue create --title "QuadPix status $(date -u +%Y-%m-%d)" \
+            --label status-report --assignee "$OWNER" --body-file report.md
+
+      - name: Fail the run if the regression failed
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "The RTL regression failed: see the report issue and rtl/build-output.txt in the log above."
+          exit 1

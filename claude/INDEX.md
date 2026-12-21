@@ -6,27 +6,22 @@ changing what it touched.
 
 | Date | Summary | Topics |
 |---|---|---|
-| 2026-12-21 | [GitHub setup, package docs, spec v0.3.1, merge, Xcelium](sessions/2026-12-21_github-merge-spec-xcelium.md) | gh login, `quadpix_pkg` spec references, spec figure fixes, merged `rtl-skeleton`, root tidy-up, `make SIM=xcelium` all PASS |
+| 2026-12-21 | [GitHub setup, package docs, spec v0.3.1, merge, Xcelium, skills, tracker](sessions/2026-12-21_github-merge-spec-xcelium.md) | gh login, `quadpix_pkg` spec references, spec figure fixes, merged `rtl-skeleton`, `make` all PASS on Xcelium, 12 skills + 8 agents (`docs/claude_tooling_spec.md`), tracker + daily report |
 
 ## Current state and next steps
 
-*Keep this section current: update it at the end of every session.*
+*Keep this section current: update it at the end of every session (`/qp-summary`).*
 
-**State (2026-12-21):** `main` has the complete encoder and decoder RTL.
-Every test passes under Xcelium (`cd rtl && make SIM=xcelium`). Spec is
-v0.3.1 in HTML; the PDFs still show v0.3 figures.
+**State (2026-12-21):** `main` has the complete encoder and decoder RTL;
+`cd rtl && make` passes 13/13 on Xcelium. Spec is v0.3.1 in HTML (PDFs still
+v0.3). Tooling: 12 skills (`/qp-…`), 8 agents, tracker (`tracker/`), and a daily
+GitHub report, specified in `docs/claude_tooling_spec.md`.
 
-**Next steps, in order:**
-1. Re-print `docs/arch_spec.pdf` and `docs/uarch_plan.pdf` from the HTML in Edge.
-2. Run `make` under Icarus once (the partner's setup) to confirm both simulators agree.
-3. Test error code 11 `DEC_BAD_CODE`: `tb_quadpix_dec` covers 8–10, 12 and 13 but not 11.
-4. Make `tb_pkg_arith` check its own results (PASS/FAIL). Its Python
-   comparison script is not in the repo.
-5. M4: `tb_quadpix_top.sv` (driver-style full-chip test), protocol assertions
-   with random back-pressure on all four ports, then the 210-image regression
-   (`rtl/README.md` "Order of work").
-6. Supervisor decisions: implementation target ASIC/FPGA (decision 24, which
-   blocks synthesis), decisions 9, 29, 30 and 31 (spec §13), and the 5 items in
-   `rtl/README.md` "Decisions to confirm".
-7. Then synthesis (Yosys-ready code) and timing at 200 MHz. Critical paths:
-   the predict/quantize loop and the Huffman decoder.
+**Next steps:** the live list is the tracker. Run `python3 tools/tracker.py next`
+or `/qp-track`. Top items on 2026-12-21:
+1. T031: run the daily-status workflow once by hand (pushing it needs the `workflow` scope).
+2. T033: set milestone due dates (ask the user).
+3. T018: check that the Icarus regression passes (first daily report).
+4. T019: test error code 11 `DEC_BAD_CODE`.
+5. T021: `tb_quadpix_top`, the driver-style full-chip test (M4).
+6. T025: implementation target ASIC/FPGA, blocked on the supervisor; it blocks synthesis.

@@ -1,8 +1,8 @@
-# Session 2026-12-21: GitHub setup, package docs, spec v0.3.1, merge, Xcelium
+# Session 2026-12-21: GitHub setup, package docs, spec v0.3.1, merge, Xcelium, skills, tracker
 
 Machine: Technion server, `/users/prj11093` (no sudo, Linux RHEL 8, Cadence tools).
 Commits from this session: `6ce1257`, `09c88c5`, `6932101`, `45fa66c`, `4eed30b`,
-plus the commit that added this summary.
+`b5a7587`, `66e161a`, and the commit that added the skills, tracker and daily report.
 
 ## What was done
 
@@ -46,6 +46,31 @@ plus the commit that added this summary.
      racing the FIFO (9/10, 5/6 words). Moved to the falling edge, as the TB
      convention says.
    Not re-run under Icarus since then.
+
+8. **Session log (`b5a7587`).** `CLAUDE.md` imports `claude/INDEX.md`; one
+   summary per session in `claude/sessions/`.
+9. **Skills, agents, tracker, daily report.**
+   - 8 agents in `.claude/agents/`, 12 skills in `.claude/skills/`. The spec
+     for them is `docs/claude_tooling_spec.md`, with rules R1–R10. The user
+     wants subagents for doing, verifying, reviewing, summarising, pushing
+     and finding conflicts.
+   - Tracker: `tracker/tasks.csv` and `milestones.csv` through
+     `tools/tracker.py` (Python 3.6-compatible: the server has 3.6). Seeded
+     with 30 tasks from git history and the next steps, plus 3 added after.
+   - Daily report: `.github/workflows/daily-status.yml` at 05:00 UTC
+     installs Icarus, runs `make -k`, builds the tracker report and posts it as
+     an issue (label `status-report`) assigned to and mentioning the repo
+     owner, so GitHub e-mails it. No e-mail address in the repo.
+   - `rtl/Makefile` picks the simulator automatically; lint now writes its
+     PASS line to `build/lint.log`.
+
+## Decisions the user made
+
+- Every value traces to the spec (no code "in the air").
+- Session summaries live in git so every future session sees them.
+- A project tracker with a daily status report, with the database in git.
+- Skills based on subagents (doing, verifying, reviewing, summarising,
+  pushing, conflict finding), plus a spec for the tooling itself.
 
 ## Facts worth knowing next time
 
