@@ -21,6 +21,7 @@ image; `docs/arch_spec.pdf` Table 6, p.8).
 | `results/` | Per-image metrics (CSV) and charts |
 | `explainers/` | Interactive results page and the architecture decision form |
 | `images/` | Test-set source lists only (the 210 PNGs are not in the repo) |
+| `claude/` | Summaries of Claude Code sessions (`INDEX.md` + `sessions/`), loaded through `CLAUDE.md` |
 
 Quick checks:
 
