@@ -5,6 +5,8 @@ images/**/*.jpg
 
 # Exported decks (the live versions are the claude.ai Slides artifacts)
 *.pptx
+# ...except the mid-project deck, which is generated here (tools/mid_deck.py) and has no artifact version
+!QuadPix Mid-Project Presentation.pptx
 
 # Build / editor / OS junk
 __pycache__/
@@ -17,7 +19,10 @@ desktop.ini
 Thumbs.db
 .DS_Store
 ~$*
+*.swp
 
 # Robustness test images (third-party wallpapers, generated noise)
 images_random/
-*.swp
+
+# RTL simulation output
+rtl/build/

@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>QuadPix Microarchitecture Specification v0.2</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+:root { --ink:#16202B; --muted:#55626F; --line:#C9D2DA; --blue:#2560C9; --orange:#C25A1C; --green:#1D7A55; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.42; margin: 0; }
+h1 { font-size: 24pt; margin: 0 0 4pt; line-height: 1.1; }
+h2 { font-size: 15pt; margin: 16pt 0 6pt; border-bottom: 1.5px solid var(--ink); padding-bottom: 3pt; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; page-break-after: avoid; }
+p { margin: 0 0 6pt; }
+.eyebrow { font-family: Consolas, monospace; font-size: 9pt; letter-spacing: .1em; color: var(--blue); text-transform: uppercase; }
+.sub { color: var(--muted); font-size: 11pt; margin-bottom: 10pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; font-size: 8.8pt; }
+th, td { border: 1px solid var(--line); padding: 3pt 5pt; vertical-align: top; text-align: left; }
+th { background: #EEF2F5; font-weight: 600; }
+tr { page-break-inside: avoid; }
+code, pre { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; }
+pre { background: #F7F9FB; border: 1px solid var(--line); padding: 6pt 8pt; white-space: pre-wrap; margin: 4pt 0 8pt; page-break-inside: avoid; }
+.cap { font-size: 8.8pt; color: var(--muted); margin: 2pt 0 10pt; text-align: center; }
+.cap b { color: var(--ink); }
+figure { margin: 6pt 0 2pt; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; }
+.box { border: 1px solid var(--line); border-left: 4px solid var(--blue); background: #F3F7FD; padding: 6pt 8pt; margin: 6pt 0 8pt; page-break-inside: avoid; }
+.box.warn { border-left-color: var(--orange); background: #FBF7F2; }
+ul, ol { margin: 0 0 6pt 16pt; padding: 0; } li { margin: 1pt 0; }
+.pb { page-break-before: always; }
+table.tr { font-family: Consolas, monospace; font-size: 7.6pt; } table.tr td, table.tr th { padding: 1pt 3pt; text-align: center; }
+.ok { white-space: nowrap; color: var(--green); font-weight: 700; } .todo { white-space: nowrap; color: var(--orange); font-weight: 700; } .part { white-space: nowrap; color: var(--blue); font-weight: 700; }
+td:first-child { white-space: nowrap; } table.wrap td:first-child { white-space: normal; }
+</style>
+</head>
+<body>
+<p class="eyebrow">VLSI Lab · Project 11093 · QuadPix-UARCH-001 · v0.3 · 15 December 2026</p>
+<h1>QuadPix Microarchitecture Specification</h1>
+<p class="sub">Huseen-Mohammad Agbaria, Faleh Falah · Supervisor: Mohammad Boshnak<br>Every block at register level: what it stores, what it computes each clock, and how to check the RTL against the Architecture Specification (QuadPix-ARCH-001 v0.3). Replaces the microarchitecture plan v0.1. v0.3: findings R1–R9 fixed in the RTL and tested (§6.1).</p>
+
+<div class="box"><b>How far to trust this document.</b> The equations in §3 and §4 were run as a cycle-accurate model (<code>tools/uarch_model.py</code>). Over the 56 golden vectors, each once at full speed and three times with random stalls and throttle, the encoder is byte-exact in 224 of 224 runs and the decoder pixel-exact in 224 of 224. 3,000 damaged streams all end in DONE or ERROR; none hangs. The control path (§5) is described from the RTL and has not been modelled.</div>
+
+<h3>Where to look</h3>
+<table class="wrap">
+<tr><th style="width:34%">You want to…</th><th>Go to</th></tr>
+<tr><td>Check spec against RTL</td><td><b>§6</b> lists every mismatch found. <b>§7</b> maps each spec section to its block, file and test.</td></tr>
+<tr><td>Write one of the 7 missing blocks</td><td>Its part of §3 or §4: registers, equations, corner cases. Then compare waveforms with the traces in §3.7 and §4.7.</td></tr>
+<tr><td>Know what limits speed</td><td>§2.4</td></tr>
+</table>
+
+<h2>1. Status of the blocks</h2>
+<table>
+<tr><th>Block</th><th>Stage</th><th>File (rtl/)</th><th>RTL</th><th>Checked by</th></tr>
+<tr><td>enc_unpack</td><td>E0</td><td>enc/enc_unpack.sv</td><td class="ok">done</td><td>tb_quadpix_enc, tb_top_enc</td></tr>
+<tr><td>enc_predq</td><td>E1</td><td>enc/enc_predq.sv</td><td class="ok">done</td><td>tb_enc_front, 56 vectors</td></tr>
+<tr><td>enc_rle</td><td>E2</td><td>enc/enc_rle.sv</td><td class="ok">done</td><td>tb_enc_front</td></tr>
+<tr><td>enc_huff + huff_rom</td><td>E3</td><td>enc/enc_huff.sv, mem/huff_rom.sv</td><td class="ok">done</td><td>tb_enc_front</td></tr>
+<tr><td>enc_pack</td><td>E4, E5</td><td>enc/enc_pack.sv</td><td class="ok">done</td><td>tb_enc_pack, 56 vectors, every byte</td></tr>
+<tr><td>enc_ctrl</td><td>–</td><td>enc/enc_ctrl.sv</td><td class="ok">done</td><td>tb_quadpix_enc, tb_top_enc</td></tr>
+<tr><td>dec_bitread</td><td>D0</td><td>dec/dec_bitread.sv</td><td class="todo">to write</td><td>model only</td></tr>
+<tr><td>dec_huff</td><td>D1</td><td>dec/dec_huff.sv</td><td class="todo">to write</td><td>model only</td></tr>
+<tr><td>dec_runexp</td><td>D2</td><td>dec/dec_runexp.sv</td><td class="ok">done</td><td>tb_dec_back, 56 vectors</td></tr>
+<tr><td>dec_invpq</td><td>D3</td><td>dec/dec_invpq.sv</td><td class="ok">done</td><td>tb_dec_back</td></tr>
+<tr><td>dec_pack</td><td>D4</td><td>dec/dec_pack.sv</td><td class="todo">to write</td><td>model only</td></tr>
+<tr><td>dec_ctrl</td><td>–</td><td>dec/dec_ctrl.sv</td><td class="todo">to write</td><td>–</td></tr>
+<tr><td>quadpix_apb_regs, quadpix_cdc</td><td>–</td><td>ctrl/</td><td class="ok">done</td><td>tb_top_smoke, tb_ctrl</td></tr>
+<tr><td>quadpix_clk_ctrl</td><td>–</td><td>ctrl/quadpix_clk_ctrl.sv</td><td class="ok">done</td><td>tb_ctrl, 3 builds</td></tr>
+<tr><td>stream_fifo</td><td>–</td><td>common/stream_fifo.sv</td><td class="ok">done</td><td>tb_stream_fifo, 4 × 4,000 words</td></tr>
+</table>
+
+<h2>2. Rules shared by every block</h2>
+<h3>2.1 Pipeline register (spec §8.4)</h3>
+<pre>advance  = ce && (!out_valid || out_ready)      // may this stage load?
+in_ready = advance
+on clk, if (advance): out_valid &lt;= in_valid; if (in_valid) out_data &lt;= f(in_data)</pre>
+<p>Between two stages this is enough, because the next stage's <code>in_ready</code> already contains <code>ce</code>. <b>At the FIFO it is not:</b> the FIFO takes a word on every clock, so the engine must send <code>wr_valid = out_valid && ce</code>. Without it a throttled engine writes each word several times (finding R1).</p>
+<h3>2.2 Clocks, resets, enables</h3>
+<ul>
+<li>Core logic runs on <code>cclk</code> (= <code>aclk</code> today). <code>ce = ce_throttle && EN</code> in the default build.</li>
+<li><code>start</code> is a one-clock pulse and ignores <code>ce</code>: the control FSM must store it in <code>start_pend</code>, or a throttled engine misses it.</li>
+<li>Engine reset: asserted at once, released two clocks later. It must also clear both FIFOs of that engine, on both sides (finding R2).</li>
+</ul>
+<h3>2.3 Configuration</h3>
+<p>MODE and SIZE are sampled once, in SETUP, and the engine then uses only its own copies (<code>step_q, pred_q, width_q, height_q, npix_q</code>). <code>npix = W·H</code> is computed in one place per engine and passed to every block that needs it.</p>
+<h3>2.4 Critical paths</h3>
+<table>
+<tr><th>#</th><th>Path (all within one clock)</th><th>Why it cannot be pipelined</th><th>If it misses 200 MHz</th></tr>
+<tr><td>1</td><td>E1: p_reg → subtract → ×171 → ×3 → add → clip → p_reg</td><td>The next pixel needs x̂</td><td>Look-up table for ÷3; or run step 3 at half speed</td></tr>
+<tr><td>2</td><td>D1: win → 15 range compares → priority → window shift and refill → win</td><td>The next code starts where this one ends</td><td>Register the symbol look-up (only the length is in the loop)</td></tr>
+<tr><td>3</td><td>E5: fill → fill' → 64-bit shift → OR → acc</td><td>The next bits go after these ones</td><td>Pre-compute fill' for both cases (word leaves or not)</td></tr>
+</table>
+<p>No synthesis has been run yet, so no path has a measured delay.</p>
+
+<h2 class="pb">3. Encoder</h2>
+<figure><img src="figs/ua_enc.svg"></figure>
+<p class="cap"><b>Figure 1.</b> Encoder pipeline. Every arrow is a valid/ready handshake.</p>
+
+<h3>3.1 E0 enc_unpack (spec §9.2.1)</h3>
+<figure><img src="figs/ua_unpack.svg" style="width:82%"></figure>
+<table>
+<tr><th>Register</th><th>Width</th><th>Meaning</th></tr>
+<tr><td><code>b_valid, b_data, b_keep, b_last</code></td><td>1+32+4+1</td><td>current beat</td></tr>
+<tr><td><code>lane</code></td><td>2</td><td>which byte goes out next</td></tr>
+<tr><td><code>col, cnt</code></td><td>16, 32</td><td>position of that byte</td></tr>
+<tr><td><code>active, first</code></td><td>1, 1</td><td>frame open (set by frame_start, cleared when the TLAST beat is loaded); no beat seen yet</td></tr>
+</table>
+<pre>out_valid     = b_valid                 out_px   = b_data[8*lane +: 8]
+out_first_col = (col == 0)              out_last = (cnt == npix-1)
+lane_last     = (lane == 3) || !b_keep[lane+1]
+take          = out_valid && out_ready                       // out_ready already contains ce
+in_ready      = ce && active && (!b_valid || (take && lane_last))   // no bubble between beats
+err_no_sof    = first beat loaded with tuser = 0                                  -> code 2
+err_size      = take && ((b_last && lane_last) != out_last)                       -> code 1</pre>
+<p>Corner cases: before START, <code>active = 0</code>, so early pixels wait in the FIFO. One equation catches TLAST both too early and too late.</p>
+
+<h3>3.2 E1 enc_predq (spec §5, §9.2.2)</h3>
+<figure><img src="figs/ua_predq.svg" style="width:84%"></figure>
+<pre>p = (pred && step != RAW && !first_col) ? p_reg : 0
+r = x - p ;  q = quantize(r, step) ;  xh = reconstruct(p, q, step)
+on advance && in_valid:  out_sym &lt;= q[7:0] ;  p_reg &lt;= xh</pre>
+<p>Widths: r and q are signed 10 and 9 bits. Step 4 rounds a tie towards zero, <code>(|r|+1)&gt;&gt;2</code>; the figure in the spec still shows the old <code>+2</code> (S4).</p>
+
+<h3>3.3 E2 enc_rle (spec §9.2.3)</h3>
+<table>
+<tr><th>New symbol is…</th><th>Action</th></tr>
+<tr><td>first of a run</td><td>run = (sym, 1). If it is also the last pixel: emit (sym, 1, last)</td></tr>
+<tr><td>equal, and run_len &lt; 256</td><td>run_len + 1. If last: emit (run_val, run_len + 1, last)</td></tr>
+<tr><td>different, or run_len = 256</td><td>emit the old run; run = (sym, 1). If last: set <code>flush_pend</code>, emit the new run one cycle later</td></tr>
+<tr><td>any, raw mode</td><td>emit (sym, 1) at once, no merging</td></tr>
+</table>
+<p><code>in_ready = ce && (!out_valid || out_ready) && !flush_pend</code>. Runs continue over row ends.</p>
+
+<h3>3.4 E3 enc_huff (spec §9.2.4, §8.6)</h3>
+<p>Four synchronous ROMs, 256 × 19 bits. The V address is <code>run_val</code>, the C address <code>run_len − 1</code>. The ROM output register is the pipeline register, so a stall holds the read enable at 0. <code>pred_q</code> selects the table pair. Raw mode: <code>lenV = 8, codeV = sym, lenC = 0</code>.</p>
+
+<h3>3.5 E4 + E5 enc_pack (spec §8.9, §9.2.5)</h3>
+<figure><img src="figs/ua_pack.svg" style="width:92%"></figure>
+<table>
+<tr><th>Register</th><th>Width</th><th>Meaning</th></tr>
+<tr><td><code>e4_valid, e4_bits, e4_n, e4_last</code></td><td>1+30+5+1</td><td>one pair, concatenated, right-aligned</td></tr>
+<tr><td><code>acc, fill</code></td><td>64, 7</td><td>bits waiting, first bit in acc[63]</td></tr>
+<tr><td><code>hdr_cnt</code></td><td>2</td><td>0, 1: header word to send; 2: payload</td></tr>
+<tr><td><code>last_seen, out_bytes, expanded</code></td><td>1, 32, 1</td><td>final pair is in acc; byte counter; sticky flag</td></tr>
+</table>
+<pre>word_valid = (hdr_cnt &lt; 2) || (fill &gt;= 32) || (last_seen && fill &gt; 0)
+word_last  = (hdr_cnt == 2) && last_seen && (fill &lt;= 32)
+nbytes     = word_last ? (fill+7)/8 : 4            tkeep = (1 &lt;&lt; nbytes) - 1
+word       = header, or {acc[39:32], acc[47:40], acc[55:48], acc[63:56]}   // first byte in lane 0
+wr_valid   = word_valid && ce                      pop   = wr_valid && wr_ready
+e4_take    = ce && (hdr_cnt == 2) && !last_seen && (fill &lt; 32 || wr_ready)
+fill'      = pop ? max(fill-32, 0) : fill          acc'  = pop ? acc &lt;&lt; 32 : acc
+on e4_take && e4_valid:  acc &lt;= acc' | (e4_bits &lt;&lt; (64 - fill' - e4_n)) ;  fill &lt;= fill' + e4_n
+header word 0 = {W[15:8], 8'd2, 8'h50, 8'h51}      word 1 = {mode, H[7:0], H[15:8], W[7:0]}
+expanded  |= (out_bytes &gt; npix + 8)                done  = pop && word_last</pre>
+<ul>
+<li><b>It never overflows:</b> a pair is added only when fill' ≤ 31, and a pair has at most 30 bits, so fill ≤ 61.</li>
+<li><b>fill = 32 exactly at the end</b> gives a full last word with TLAST, not an empty extra word.</li>
+<li><b><code>expanded</code> must be sticky:</b> on the largest images a noisy stream can pass 4 GB and <code>out_bytes</code> wraps. The flag is set long before that.</li>
+</ul>
+
+<h3>3.6 enc_ctrl (spec §9.2.7, §7.9)</h3>
+<figure><img src="figs/ua_enc_fsm.svg" style="width:88%"></figure>
+<table>
+<tr><th>State</th><th>Outputs</th><th>Leaves when</th></tr>
+<tr><td>IDLE</td><td>busy = done = err = 0</td><td>start_pend → SETUP</td></tr>
+<tr><td>SETUP</td><td>busy = 1; latch the configuration; npix = W·H; cycles = 0</td><td>W = 0 or H = 0 → ERROR (3), else frame_start → RUN</td></tr>
+<tr><td>RUN</td><td>busy = 1; cycles + 1 on each ce</td><td>enc_pack done → DONE; err_no_sof → ERROR (2); err_size → ERROR (1)</td></tr>
+<tr><td>DONE</td><td>done = 1; results held</td><td>start_pend → SETUP</td></tr>
+<tr><td>ERROR</td><td>err = 1; code held; in_ready = 0</td><td>engine reset only</td></tr>
+</table>
+<p>In the RTL the FSM runs on every clock, not only when ce = 1, so the one-clock START pulse is never missed; this replaces a separate start_pend register. The spec's HEADER, STREAM and FLUSH states are all inside RUN: <code>hdr_cnt</code> and <code>last_seen</code> of enc_pack tell them apart. ERROR needs a soft reset because the pipeline still holds half a frame; a plain START would mix it into the next image.</p>
+
+<h3>3.7 Encoder trace, clock by clock</h3>
+<p>Vector <code>ex6x2_s1_p0</code> (6 × 2 pixels, lossless, predictor off), no stalls, clock 0 = first clock after frame_start. Each column shows the register before the clock edge. "L" marks TLAST. The RTL should give the same table. A frame takes W·H + 6 to 8 clocks, plus SETUP and frame_start: 10.4 ms for 1920 × 1080 at 200 MHz.</p>
+<table class='tr'><tr><th>clk</th><th>FIFO in</th><th>E0 px</th><th>E1 sym</th><th>E2 run</th><th>E2 pair</th><th>E3 codes</th><th>E4 bits</th><th>E5 fill</th><th>word out</th></tr><tr><td>0</td><td>beat</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>0</td><td>00025051</td></tr><tr><td>1</td><td>·</td><td>100</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>0</td><td>00020006</td></tr><tr><td>2</td><td>·</td><td>100</td><td>100</td><td>·</td><td>·</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>3</td><td>·</td><td>100</td><td>100</td><td>100 × 1</td><td>·</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>4</td><td>beat</td><td>102</td><td>100</td><td>100 × 2</td><td>·</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>5</td><td>·</td><td>102</td><td>102</td><td>100 × 3</td><td>·</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>6</td><td>·</td><td>102</td><td>102</td><td>102 × 1</td><td>(100, 3)</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>7</td><td>·</td><td>50</td><td>102</td><td>102 × 2</td><td>·</td><td>110011110 1100</td><td>·</td><td>0</td><td>·</td></tr><tr><td>8</td><td>beat</td><td>50</td><td>50</td><td>102 × 3</td><td>·</td><td>·</td><td>13</td><td>0</td><td>·</td></tr><tr><td>9</td><td>·</td><td>50</td><td>50</td><td>50 × 1</td><td>(102, 3)</td><td>·</td><td>·</td><td>13</td><td>·</td></tr><tr><td>10</td><td>·</td><td>50</td><td>50</td><td>50 × 2</td><td>·</td><td>110100000 1100</td><td>·</td><td>13</td><td>·</td></tr><tr><td>11</td><td>·</td><td>51</td><td>50</td><td>50 × 3</td><td>·</td><td>·</td><td>13</td><td>13</td><td>·</td></tr><tr><td>12</td><td>·</td><td>51</td><td>51</td><td>50 × 4</td><td>·</td><td>·</td><td>·</td><td>26</td><td>·</td></tr><tr><td>13</td><td>·</td><td>·</td><td>51</td><td>51 × 1</td><td>(50, 4)</td><td>·</td><td>·</td><td>26</td><td>·</td></tr><tr><td>14</td><td>·</td><td>·</td><td>·</td><td>·</td><td>(51, 2)</td><td>1010000 11010</td><td>·</td><td>26</td><td>·</td></tr><tr><td>15</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>1010001 10</td><td>12</td><td>26</td><td>·</td></tr><tr><td>16</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>9</td><td>38</td><td>288366cf</td></tr><tr><td>17</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>15</td><td>00008c6a L</td></tr></table>
+
+<h2>4. Decoder</h2>
+<figure><img src="figs/ua_dec.svg"></figure>
+<p class="cap"><b>Figure 2.</b> Decoder pipeline. D1 tells D0 how many bits it used, in the same clock.</p>
+
+<h3>4.1 D0 dec_bitread (spec §9.3.2)</h3>
+<figure><img src="figs/ua_bitread.svg" style="width:88%"></figure>
+<table>
+<tr><th>Register</th><th>Width</th><th>Meaning</th></tr>
+<tr><td><code>hdr_cnt, width, height, mode</code></td><td>2, 16, 16, 8</td><td>header words received, and the fields</td></tr>
+<tr><td><code>win, avail</code></td><td>64, 7</td><td>next bits, first one in win[63]; how many are valid</td></tr>
+<tr><td><code>active, stream_end</code></td><td>1, 1</td><td>frame open; the TLAST word has been loaded</td></tr>
+</table>
+<pre>be        = {d[7:0], d[15:8], d[23:16], d[31:24]}             // first byte on top
+in_ready  = ce && active && !stream_end && (hdr_cnt &lt; 2 || (go && avail &lt;= 32))
+peek      = win[63:49]        peek_bits = min(avail, 15)
+win       &lt;= (win &lt;&lt; n) | (load ? be &lt;&lt; (32 - (avail - n)) : 0)     // n = bits used by D1 (0..15)
+avail     &lt;= avail - n + (load ? 8*popcount(keep) : 0)
+checks    : 'Q','P' -&gt; 8 ; version == 2 -&gt; 9 ; mode[7:3] == 0, W != 0, H != 0 -&gt; 10
+truncated : stream_end while hdr_cnt &lt; 2 -&gt; 13</pre>
+
+<h3>4.2 D1 dec_huff (spec §9.3.3)</h3>
+<table>
+<tr><th>Register / constant</th><th>Width</th><th>Meaning</th></tr>
+<tr><td><code>phase, val</code></td><td>1, 8</td><td>V or C word next; the value already decoded</td></tr>
+<tr><td><code>rem</code></td><td>32</td><td>pixels not yet covered by a decoded run; loaded with npix</td></tr>
+<tr><td><code>pair_valid, pair_val, pair_len</code></td><td>1+8+9</td><td>output register</td></tr>
+<tr><td><code>count[l], first[l], base[l], sym[i]</code></td><td>9, 15, 8, 8</td><td>constants per table, l = 1…15, from the encoder's ROM files</td></tr>
+</table>
+<pre>for l = 1..15:  k_l = peek[14 -: l] - first[l] ;  match_l = (0 &lt;= k_l &lt; count[l])
+l   = shortest match ;  symbol = sym[base[l] + k_l]        // no match -&gt; code 11
+ok  = go && ce && (rem != 0) && (l &lt;= peek_bits)
+V   : if ok: val &lt;= symbol ; phase &lt;= C ; n = l
+C   : if ok && (!pair_valid || pair_ready): pair &lt;= (val, symbol+1) ; rem &lt;= rem - (symbol+1) ; n = l
+      symbol+1 &gt; rem -&gt; code 12
+raw : if 8 bits available and pair free: pair &lt;= (peek[14:7], 1) ; rem &lt;= rem-1 ; n = 8
+more bits needed but stream_end -&gt; code 13   (Huffman AND raw)</pre>
+<div class="box warn"><b>Two rules that are easy to miss.</b> (1) Decoding stops when <code>rem = 0</code>. The zero padding at the end of the stream looks like valid code words; without this stop, 48 of the 56 good vectors end in an error. (2) The end-of-stream check is also needed in the header and in raw mode, or a cut stream leaves the decoder waiting for ever.</div>
+<p>With today's ROMs every bit pattern is a valid code, so code 11 cannot occur. Damage appears as code 12 or 13, or not at all: in the damaged-stream test, 831 of 1,481 single-bit payload errors (56%) finished with DONE and a wrong image (82 more hit only padding bits, which is harmless). This is the case for the optional CRC (decision 30).</p>
+
+<h3>4.3 D2 dec_runexp (spec §9.3.4)</h3>
+<pre>emit     = advance && (left != 0)
+in_ready = ce && !err && (left == 0 || (left == 1 && emit))     // next run starts without a gap
+on emit: out_sym &lt;= cur_val ; first_col = (col==0) ; first = (cnt==0) ; last = (cnt==npix-1) ; left-1, cnt+1</pre>
+<h3>4.4 D3 dec_invpq (spec §9.3.5)</h3>
+<pre>p  = (pred && step != RAW && !first_col) ? p_reg : 0
+xh = lossless/raw: (p + sym) mod 256      step 3/4: reconstruct(p, signed(sym), step)</pre>
+<h3>4.5 D4 dec_pack (spec §9.3.6)</h3>
+<table>
+<tr><th>Register</th><th>Width</th><th>Meaning</th></tr>
+<tr><td><code>part, n, first_q</code></td><td>24, 2, 1</td><td>pixels collected; how many; the next beat is the first</td></tr>
+<tr><td><code>out_valid, out_data, out_keep, out_last, out_user</code></td><td>1+32+4+1+1</td><td>finished beat</td></tr>
+</table>
+<pre>in_ready = ce && (!out_valid || out_ready)                  wr_valid = out_valid && ce
+on a pixel: lane n gets px ; if (n == 3 || in_last): beat moves to the output register,
+            keep = (1 &lt;&lt; (n+1)) - 1 ; last = in_last ; user = first_q ; n &lt;= 0</pre>
+
+<h3>4.6 dec_ctrl (spec §9.3.7)</h3>
+<figure><img src="figs/ua_dec_fsm.svg" style="width:88%"></figure>
+<p>HEADER waits for <code>hdr_valid</code>, then one clock latches W, H, mode and npix. <code>go = 1</code> in DECODE only. DONE is set when the beat with TLAST enters the output FIFO. If several errors arrive together, the first in pipeline order (D0, D1, D2) is stored. ERROR is left by engine reset only. Draining the rest of the input after an error is decision 31, still to be confirmed; it would be one more state here.</p>
+
+<h3>4.7 Decoder trace, clock by clock</h3>
+<p>The same 6 × 2 image, read back from the stream produced in §3.7.</p>
+<table class='tr'><tr><th>clk</th><th>FIFO in</th><th>hdr words</th><th>avail</th><th>phase</th><th>rem</th><th>D1 pair</th><th>D2 left</th><th>D2 sym</th><th>D3 px</th><th>D4 lanes</th><th>beat out</th></tr><tr><td>0</td><td>word</td><td>0</td><td>0</td><td>·</td><td>·</td><td>·</td><td>0</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>1</td><td>word</td><td>1</td><td>0</td><td>·</td><td>·</td><td>·</td><td>0</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>2</td><td>·</td><td>2</td><td>0</td><td>·</td><td>·</td><td>·</td><td>0</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>3</td><td>word</td><td>·</td><td>0</td><td>V</td><td>12</td><td>·</td><td>0</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>4</td><td>word</td><td>·</td><td>32</td><td>V</td><td>12</td><td>·</td><td>0</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>5</td><td>·</td><td>·</td><td>39</td><td>C</td><td>12</td><td>·</td><td>0</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>6</td><td>·</td><td>·</td><td>35</td><td>V</td><td>9</td><td>(100, 3)</td><td>0</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>7</td><td>·</td><td>·</td><td>26</td><td>C</td><td>9</td><td>·</td><td>3</td><td>·</td><td>·</td><td>0</td><td>·</td></tr><tr><td>8</td><td>·</td><td>·</td><td>22</td><td>V</td><td>6</td><td>(102, 3)</td><td>2</td><td>100</td><td>·</td><td>0</td><td>·</td></tr><tr><td>9</td><td>·</td><td>·</td><td>15</td><td>C</td><td>6</td><td>(102, 3)</td><td>1</td><td>100</td><td>100</td><td>0</td><td>·</td></tr><tr><td>10</td><td>·</td><td>·</td><td>10</td><td>V</td><td>2</td><td>(50, 4)</td><td>3</td><td>100</td><td>100</td><td>1</td><td>·</td></tr><tr><td>11</td><td>·</td><td>·</td><td>3</td><td>C</td><td>2</td><td>(50, 4)</td><td>2</td><td>102</td><td>100</td><td>2</td><td>·</td></tr><tr><td>12</td><td>·</td><td>·</td><td>3</td><td>C</td><td>2</td><td>(50, 4)</td><td>1</td><td>102</td><td>102</td><td>3</td><td>·</td></tr><tr><td>13</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>(51, 2)</td><td>4</td><td>102</td><td>102</td><td>0</td><td>66646464</td></tr><tr><td>14</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>(51, 2)</td><td>3</td><td>50</td><td>102</td><td>1</td><td>·</td></tr><tr><td>15</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>(51, 2)</td><td>2</td><td>50</td><td>50</td><td>2</td><td>·</td></tr><tr><td>16</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>(51, 2)</td><td>1</td><td>50</td><td>50</td><td>3</td><td>·</td></tr><tr><td>17</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>·</td><td>2</td><td>50</td><td>50</td><td>0</td><td>32326666</td></tr><tr><td>18</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>·</td><td>1</td><td>51</td><td>50</td><td>1</td><td>·</td></tr><tr><td>19</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>·</td><td>0</td><td>51</td><td>51</td><td>2</td><td>·</td></tr><tr><td>20</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>·</td><td>0</td><td>·</td><td>51</td><td>3</td><td>·</td></tr><tr><td>21</td><td>·</td><td>·</td><td>1</td><td>·</td><td>0</td><td>·</td><td>0</td><td>·</td><td>·</td><td>0</td><td>33333232 L</td></tr></table>
+<p class="cap">"avail" counts the bits in the window. "rem" reaches 0 and D1 stops, although padding bits remain.</p>
+<p><b>Decoding time.</b> A run costs two clocks to decode and <i>len</i> clocks to write, and only one pair is buffered between D1 and D2. The time is therefore close to Σ max(2, len) over all runs, not max(pixels, 2 × runs) as in spec Table 12. On 63 dataset images (9 from each category: 3 images × steps 1, 3, 4) the average is <b>14.1 ms</b> per 1080p frame against 13.5 ms from the spec's formula. The worst case stays 20.7 ms. A deeper pair buffer does not help much (4 pairs: 14.06 ms).</p>
+
+<h2 class="pb">5. Control path and shared blocks</h2>
+<figure><img src="figs/ua_start.svg" style="width:92%"></figure>
+<p class="cap"><b>Figure 3.</b> From a CTRL write to a running frame, and back to the interrupt.</p>
+<h3>5.1 quadpix_apb_regs (spec §6, §8.1, §9.1.2)</h3>
+<pre>write  = psel && penable && pwrite && mapped && writable            // in the ACCESS cycle, PREADY = 1
+pslverr= access && (!mapped || paddr[1:0] != 0 || write to a read-only register)
+lock   = busy_sync || start_pend     ENC_MODE, ENC_SIZE: encoder lock ; CLK_DIV: either engine's lock
+locked write -&gt; value unchanged, CFG_IGNORED = 1, IRQ_STATUS[4] = 1
+START accepted = EN (after this write) && !lock && !err_sync && !SRST in the same write, else as a locked write
+start_pend     : set by an accepted START; cleared by busy_sync, a done/err EVENT, or an SRST write
+STATUS.BUSY = lock ;  STATUS.DONE = done_sync && !lock          // never the previous frame's DONE
+IRQ_STATUS: set by the done/err EVENTS from quadpix_cdc, cleared by writing 1; a set in the same clock wins
+irq    &lt;= |(IRQ_STATUS & IRQ_EN)                                     // registered: one pclk later</pre>
+<h3>5.2 quadpix_cdc (spec §8.7)</h3>
+<table>
+<tr><th>Signal</th><th>Direction</th><th>How</th></tr>
+<tr><td>ENC/DEC START, SRST</td><td>pclk → cclk</td><td>toggle_sync, 3 clocks</td></tr>
+<tr><td>ENC_EN, DEC_EN</td><td>pclk → cclk</td><td>sync_2ff</td></tr>
+<tr><td>busy, done, err, gated, expanded</td><td>cclk → pclk</td><td>sync_2ff (levels for STATUS)</td></tr>
+<tr><td>done rose, err rose (each engine)</td><td>cclk → pclk</td><td>edge detect + toggle_sync (events for IRQ_STATUS and start_pend)</td></tr>
+<tr><td>MODE, SIZE, CLK_DIV; error codes, byte count, cycles, DEC_SIZE, DEC_MODE</td><td>both</td><td>none: stable while they are read (spec §8.7.3)</td></tr>
+</table>
+<h3>5.3 quadpix_clk_ctrl (spec §8.8, §9.1.4)</h3>
+<pre>cnt &lt;= (cnt &gt;= CLK_DIV) ? 0 : cnt + 1 ;   ce_throttle = (cnt == 0)
+every build     : ce = ce_throttle && EN ; stream FIFOs on the ungated cclk, moving data only when ce = 1
+QPX_GATE_CLOCKS : engine clock = ICG(cclk, EN), opening on the same edge as EN
+engine reset    : low immediately on SRST or aresetn, released after 2 cclk (ungated); it also resets
+                  both sides of the engine's two FIFOs (stream side through its own reset_sync)
+START hand-over : start_out = (start | hold) && rst_n ; hold = (start | hold) && !rst_n
+                  a START that arrives during the reset is delivered on the first clock after it</pre>
+<h3>5.4 stream_fifo (spec §8.5, §8.7.4)</h3>
+<table>
+<tr><th></th><th>ASYNC = 0</th><th>ASYNC = 1</th></tr>
+<tr><td>Pointers</td><td>6 bits each + 7-bit count</td><td>7 bits, binary and Gray, crossed with 2-FF per bit</td></tr>
+<tr><td>Full / empty</td><td>count = 64 / 0</td><td>Gray compare in the local clock; may stay set a few clocks too long, never too short</td></tr>
+<tr><td>Output</td><td colspan="2">first word falls through: data valid with rd_valid</td></tr>
+</table>
+<p>Four instances: encoder input and decoder output are 38 bits wide {user, last, keep, data}; the other two are 37 bits. Total 9.6 kbit.</p>
+
+<h2 class="pb">6. Spec against RTL: what does not match</h2>
+<p>The spec v0.3 text, the RTL (commit 5186a13) and the model were compared section by section. The RTL findings R1–R9 are fixed in v0.3 of this document; the spec text (S1–S15) is not updated yet.</p>
+<h3>6.1 RTL findings, now fixed</h3>
+<p>Every fix is checked by <code>tb_ctrl</code> (test numbers T1–T9 below) in three builds, or by the skeleton notes. The same testbench run on commit 5186a13 fails 14 checks.</p>
+<table>
+<tr><th>#</th><th style="width:33%">Problem</th><th style="width:30%">Evidence</th><th>Fix</th></tr>
+<tr><td>R1</td><td>The FIFO write is not gated with ce. A throttled engine writes each word several times.</td><td>Simulated with ce on 1 clock in 3: 20 symbols in, 60 words out. With <code>&& ce</code>: 20.</td><td><b>Fixed:</b> <code>m_valid = out_valid & ce</code> in quadpix_enc and quadpix_dec. T8: 10 words for 10 enabled clocks (old RTL: 31).</td></tr>
+<tr><td>R2</td><td>Soft reset does not clear the engine's input FIFO (spec §7.5, §7.7).</td><td>Simulated: 5 beats before the reset, 5 after. The next image starts with old pixels → ENC_NO_SOF.</td><td><b>Fixed:</b> engine reset clears both FIFOs; a FIFO refuses writes in reset. T7.</td></tr>
+<tr><td>R3</td><td>With ASYNC = 1, resetting one side of a FIFO breaks it. The engine reset does exactly that.</td><td>Simulated: an empty FIFO delivers 27 words that were never written.</td><td><b>Fixed:</b> both sides reset, stream side through its own reset_sync. T7 with ASYNC = 1.</td></tr>
+<tr><td>R4</td><td>START while EN = 0 locks ENC_MODE, ENC_SIZE and CLK_DIV until another frame runs, or a hardware reset.</td><td>Simulated: mode writes are still ignored after a soft reset.</td><td><b>Fixed:</b> START rejected and flagged when off, busy, in ERROR or with SRST; SRST clears the pending START; a START during the reset is held. T1, T2, T4, T5, T6.</td></tr>
+<tr><td>R5</td><td>dec_huff has no port for npix and no enable, so it cannot stop at the last pixel.</td><td>Model: 48 of 56 good streams fail without the stop.</td><td><b>Fixed:</b> ports added; dec_ctrl drives <code>go</code>. Logic still to write.</td></tr>
+<tr><td>R6</td><td>enc_pack has width and height, but needs W·H for ENC_EXPANDED.</td><td>By inspection: a second 16 × 16 multiplier</td><td><b>Fixed:</b> <code>npix</code> port added; <code>expanded</code> sticky in the notes.</td></tr>
+<tr><td>R7</td><td>done and err cross as levels. If a tiny frame runs while pclk is slow, the low time of done can fall between two pclk edges: no interrupt, and the lock of R4.</td><td>Analysis: a 1 × 1 frame keeps done low for about 10 core clocks (50 ns), so pclk below about 20 MHz is at risk.</td><td><b>Fixed:</b> done/err events through toggle_sync; IRQ_STATUS and start_pend use them. T3: 5 tiny frames at pclk = 10 MHz, all interrupt (old RTL: none).</td></tr>
+<tr><td>R8</td><td>With QPX_GATE_CLOCKS, switching an engine off also stops its output FIFO; unread words stay stuck.</td><td>By inspection of quadpix_top</td><td><b>Fixed:</b> FIFOs on the ungated cclk; ce includes EN in every build. T9 with gated clocks (old RTL: 60 words for 6).</td></tr>
+<tr><td>R9</td><td>The notes in enc_ctrl.sv let START leave ERROR; spec Figure 36 requires a soft reset.</td><td>By inspection</td><td><b>Fixed:</b> notes in enc_ctrl and dec_ctrl; the register file rejects START in ERROR.</td></tr>
+</table>
+<h3>6.2 Spec text to update</h3>
+<table>
+<tr><th>#</th><th>Spec says</th><th>The design does</th></tr>
+<tr><td>S1</td><td>§7.6, §8.8.2, Figure 9: stream TREADY follows ce</td><td>TREADY comes from the port FIFO; only the core side follows ce</td></tr>
+<tr><td>S2</td><td>§9.1.4: soft reset is a one-cycle synchronous reset</td><td>Asynchronous assert, synchronous release</td></tr>
+<tr><td>S3</td><td>§8.8.1, §9.1.4: a clock gate per engine</td><td>Clock enables by default, clock gate behind QPX_GATE_CLOCKS</td></tr>
+<tr><td>S4</td><td>Figure 33: step 4 = (|r|+2)&gt;&gt;2</td><td>(|r|+1)&gt;&gt;2, as the spec's own text says</td></tr>
+<tr><td>S5</td><td>Figure 2, §9.2.6, §9.3.1: sync_fifo, one per engine; Table 13: 8 kbit; Figure 21: depth OPEN</td><td>stream_fifo, four instances, 37/38 bits, 9.6 kbit; depth agreed</td></tr>
+<tr><td>S6</td><td>Table 2: no scan input</td><td>quadpix_top has <code>test_en</code></td></tr>
+<tr><td>S7</td><td>Figure 23: error codes through 2-FF</td><td>Codes are quasi-static, as §8.7.3 says</td></tr>
+<tr><td>S8</td><td>Table 12: decode = max(pixels, 2 × runs)</td><td>Σ max(2, len): 14.1 ms on average on the same images, not 13.5</td></tr>
+<tr><td>S9</td><td>Table 8, code 3: also for reserved mode bits</td><td>Cannot happen: the register keeps only bits [2:0]</td></tr>
+<tr><td>S10</td><td>Table 8, code 10: reserved mode bits only</td><td>Also W = 0 or H = 0 (golden model)</td></tr>
+<tr><td>S11</td><td>§9.3.4: dec_runexp detects DEC_TRUNCATED</td><td>D0 and D1 do; D2 cannot see the end of the stream</td></tr>
+<tr><td>S12</td><td>§7.9 counts enabled cycles; Table 7 says aclk cycles</td><td>Decide: enabled cycles do not show the effect of CLK_DIV</td></tr>
+<tr><td>S13</td><td>§7.7: after an error TREADY = 0</td><td>The port still accepts beats until its FIFO (64) is full</td></tr>
+<tr><td>S14</td><td>DONE: nothing about data still in the FIFO</td><td>Up to 64 words may still wait in the FIFO: software must also wait for the DMA</td></tr>
+<tr><td>S15</td><td>§8.1.3: PSLVERR for unmapped and read-only</td><td>Also for a misaligned address</td></tr>
+</table>
+
+<h2>7. Check list: spec section → block → RTL → test</h2>
+<table class="wrap">
+<tr><th>Spec</th><th>Requirement</th><th>Here</th><th>RTL</th><th>Test</th><th>Result</th></tr>
+<tr><td>§4.1</td><td>Ports, TKEEP on all four streams</td><td>§5</td><td>quadpix_top</td><td>lint, tb_top_smoke</td><td class="ok">match (S6)</td></tr>
+<tr><td>§5</td><td>Quantizer, error ≤ 0 / 1 / 2</td><td>§3.2</td><td>quadpix_pkg, enc_predq</td><td>tb_pkg_arith, tb_enc_front</td><td class="ok">match</td></tr>
+<tr><td>§5, §9.2.3</td><td>Runs 1–256, across rows</td><td>§3.3</td><td>enc_rle</td><td>tb_enc_front</td><td class="ok">match</td></tr>
+<tr><td>§8.6, §9.2.4</td><td>ROM look-up, 1 clock</td><td>§3.4</td><td>enc_huff, huff_rom</td><td>tb_enc_front, byte-exact</td><td class="ok">match</td></tr>
+<tr><td>§6</td><td>13 registers, access types, PSTRB, PSLVERR</td><td>§5.1</td><td>quadpix_apb_regs</td><td>tb_top_smoke</td><td class="part">partly tested</td></tr>
+<tr><td>§7.3</td><td>Writes while busy ignored and flagged</td><td>§5.1</td><td>quadpix_apb_regs</td><td>tb_ctrl T1, T2, T4</td><td class="ok">match</td></tr>
+<tr><td>§7.4, §8.3</td><td>Sticky status, W1C, level irq</td><td>§5.1</td><td>quadpix_apb_regs</td><td>tb_ctrl T2, T3</td><td class="ok">match</td></tr>
+<tr><td>§7.5</td><td>On/off, soft reset</td><td>§5.3</td><td>quadpix_clk_ctrl</td><td>tb_ctrl T5–T7, T9</td><td class="ok">match (S2, S3)</td></tr>
+<tr><td>§7.6, §8.8.2</td><td>Throttle 1 of N+1</td><td>§2.1, §5.3</td><td>quadpix_clk_ctrl</td><td>tb_ctrl T8; random ce in tb_enc_front, tb_dec_back</td><td class="ok">match (S1)</td></tr>
+<tr><td>§7.7</td><td>Codes 1–3, 8–13, never hang</td><td>§3.1, §4.1, §4.2</td><td>encoder done; decoder to write</td><td>tb_quadpix_enc: codes 1–3; model: 8–10, 12, 13, 3,000 damaged streams</td><td class="part">encoder match</td></tr>
+<tr><td>§7.8</td><td>ENC_EXPANDED, raw mode</td><td>§3.5</td><td>enc_pack</td><td>tb_enc_pack (EXPANDED, raw streams)</td><td class="ok">match</td></tr>
+<tr><td>§8.5, §8.7.4</td><td>FIFO, sync and async</td><td>§5.4</td><td>stream_fifo</td><td>tb_stream_fifo, tb_ctrl T7</td><td class="ok">match</td></tr>
+<tr><td>§8.7</td><td>Toggle and 2-FF synchronizers</td><td>§5.2</td><td>quadpix_cdc</td><td>tb_ctrl at pclk 10, 71, 167 MHz</td><td class="ok">match (S7)</td></tr>
+<tr><td>§8.9</td><td>Header v2, MSB first, padding</td><td>§3.5, §4.1</td><td>enc_pack (encoder side)</td><td>tb_enc_pack, byte-exact</td><td class="ok">match (encoder)</td></tr>
+<tr><td>§9.3.3</td><td>Canonical decode, 1 code per clock</td><td>§4.2</td><td>to write (ports fixed)</td><td>model, 224 runs</td><td class="part">model only</td></tr>
+<tr><td>§9.3.4–5</td><td>Run expansion, inverse predictor</td><td>§4.3–4.4</td><td>dec_runexp, dec_invpq</td><td>tb_dec_back, pixel-exact</td><td class="ok">match (S11)</td></tr>
+<tr><td>§10</td><td>1 pixel per clock in the encoder</td><td>§3.7</td><td>quadpix_enc</td><td>tb_quadpix_enc: 1,536 pixels in 1,545 clocks</td><td class="ok">match</td></tr>
+<tr><td>§7.1</td><td>Encode a frame, software view</td><td>§3, §5</td><td>quadpix_top</td><td>tb_top_enc: 56 images through APB, DMA, irq</td><td class="ok">match</td></tr>
+</table>
+<p>To repeat the checks: <code>make</code> in <code>rtl/</code> (8 checks); <code>python tools/uarch_model.py</code>, also with <code>fuzz</code> and <code>nostop</code>.</p>
+</body></html>
