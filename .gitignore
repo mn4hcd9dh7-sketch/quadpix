@@ -20,3 +20,4 @@ Thumbs.db
 
 # Robustness test images (third-party wallpapers, generated noise)
 images_random/
+*.swp
