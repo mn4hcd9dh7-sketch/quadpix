@@ -6,7 +6,7 @@ images/**/*.jpg
 # Exported decks (the live versions are the claude.ai Slides artifacts)
 *.pptx
 # ...except the mid-project deck, which is generated here (tools/mid_deck.py) and has no artifact version
-!QuadPix Mid-Project Presentation.pptx
+!docs/presentations/QuadPix Mid-Project Presentation.pptx
 
 # Build / editor / OS junk
 __pycache__/

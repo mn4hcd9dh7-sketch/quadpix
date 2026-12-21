@@ -3,7 +3,7 @@ logo band on top, 'SECTION n · ...' kicker, title, tinted cards, outline, 'curr
 end-to-end workflow with 'we are here', summary, references. Speaker notes on every slide.
 
 Run from the project root:  ~/.venvs/vlsi/bin/python tools/mid_deck.py
-Output: 'QuadPix Mid-Project Presentation.pptx'. Assets: docs/deck_assets/.
+Output: 'docs/presentations/QuadPix Mid-Project Presentation.pptx'. Assets: docs/deck_assets/.
 Every number below comes from results/*.csv, rtl/ test logs or the cycle model (sources on each slide).
 """
 from pptx import Presentation
@@ -18,7 +18,7 @@ from lxml import etree
 import os
 
 A = "docs/deck_assets"
-OUT = "QuadPix Mid-Project Presentation.pptx"
+OUT = "docs/presentations/QuadPix Mid-Project Presentation.pptx"
 
 NAVY = RGBColor(0x14, 0x30, 0x6B)
 BLUE = RGBColor(0x24, 0x56, 0xC8)
