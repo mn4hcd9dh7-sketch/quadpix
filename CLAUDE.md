@@ -21,6 +21,11 @@ Open a session summary in `claude/sessions/` before you change something it touc
    "Current state and next steps" section.
 3. Commit both. Push only when the user says so.
 
+## Project skills and subagents
+
+`.claude/skills/` holds the project's skills and `.claude/agents/` its
+subagents. The plan and status are in `.claude/skills/README.md`.
+
 ## Working rules from the user
 
 - **No code "in the air":** every parameter, value or behaviour must trace to
