@@ -16,7 +16,7 @@ T014,TOOL,Claude session summaries (CLAUDE.md + claude/),done,2,,,,,2026-12-21,c
 T015,TOOL,Claude skills and subagents (.claude/),done,2,,,T014,,2026-12-21,8 agents + 12 skills; spec docs/claude_tooling_spec.md
 T016,TOOL,Tracker database + daily status report (GitHub Actions),done,2,,,,,2026-12-21,
 T017,DOC,Re-print arch_spec.pdf and uarch_plan.pdf from HTML in Edge,todo,2,,,T011,,,PDFs still show the v0.3 figures
-T018,M4,Confirm the regression passes under Icarus (partner setup),todo,1,,,T013,,,The daily GitHub Action runs make with Icarus: check its first report
+T018,M4,Confirm the regression passes under Icarus (partner setup),done,1,,,T013,,2026-12-21,The daily GitHub Action runs make with Icarus: check its first report; first daily run 50853750222: 13/13 PASS on Icarus 12
 T019,M4,Test error code 11 DEC_BAD_CODE (no valid code word within 15 bits),todo,1,,,T013,Table 8 p.13,,tb_quadpix_dec covers 8-10 12 13 but not 11
 T020,M4,tb_pkg_arith prints PASS/FAIL (self-checking),todo,2,,,T013,§9.2.2 p.28,,Python comparison script is not in the repo
 T021,M4,tb_quadpix_top: driver-style full-chip test (APB; streams; IRQ; corrupt streams; SRST; throttle),todo,1,,,T013,§7 p.10-14,,rtl/README.md Order of work step 4
@@ -29,6 +29,6 @@ T027,DEC,Confirm the 5 RTL choices in rtl/README.md Decisions to confirm,todo,2,
 T028,DEC,Re-measure worst detail kept and the per-image mode rule (closed-loop quantizer),todo,3,,,,§13 p.34; Table 6 p.8,,
 T029,M5,Synthesis of quadpix_top for the chosen target,todo,2,,,T025 T021,,,code already Yosys-friendly
 T030,M5,Timing at 200 MHz; critical paths predict/quantize loop and Huffman decoder,todo,2,,,T029,decision 16 p.4; §9.2.2 p.28,,
-T031,TOOL,Run the daily-status workflow once by hand and check the issue and e-mail,todo,1,,,T016,,,needs gh workflow scope to push the workflow file
+T031,TOOL,Run the daily-status workflow once by hand and check the issue and e-mail,done,1,,,T016,,2026-12-21,needs gh workflow scope to push the workflow file; run 50853750222 posted issue #1
 T032,TOOL,First end-to-end use of the agents (/qp-verify then /qp-review),todo,2,,,T015,,,
 T033,DOC,Set milestone due dates in tracker/milestones.csv,todo,1,team,,,,,dates unknown to Claude; enables overdue alerts

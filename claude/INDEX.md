@@ -19,9 +19,8 @@ GitHub report, specified in `docs/claude_tooling_spec.md`.
 
 **Next steps:** the live list is the tracker. Run `python3 tools/tracker.py next`
 or `/qp-track`. Top items on 2026-12-21:
-1. T031: run the daily-status workflow once by hand (pushing it needs the `workflow` scope).
-2. T033: set milestone due dates (ask the user).
-3. T018: check that the Icarus regression passes (first daily report).
-4. T019: test error code 11 `DEC_BAD_CODE`.
-5. T021: `tb_quadpix_top`, the driver-style full-chip test (M4).
-6. T025: implementation target ASIC/FPGA, blocked on the supervisor; it blocks synthesis.
+1. T033: set milestone due dates (ask the user).
+2. T032: first real use of the agents (`/qp-verify`, then `/qp-review`).
+3. T019: test error code 11 `DEC_BAD_CODE`.
+4. T021: `tb_quadpix_top`, the driver-style full-chip test (M4).
+5. T025: implementation target ASIC/FPGA, blocked on the supervisor; it blocks synthesis.
