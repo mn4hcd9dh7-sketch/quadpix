@@ -33,3 +33,7 @@ screen come from the RTL, the spec, the golden model or Icarus runs of the real 
 | [v50_quadpix_dec](v50_quadpix_dec.mp4) | `rtl/dec/quadpix_dec.sv` | 6:15 | 0:00 Hook · 0:26 Ports · 0:58 Figure · 1:52 Wiring · 2:38 Handshake · 3:29 Trace · 4:56 Backpressure · 5:37 Recap |
 | [v51_dec_ctrl](v51_dec_ctrl.mp4) | `rtl/dec/dec_ctrl.sv` | 5:42 | 0:00 Hook · 0:32 Ports · 1:10 FSM · 1:56 Code · 2:45 Latch · 3:24 Timing · 4:00 Guard · 4:39 Errors · 5:18 Recap |
 | [v52_dec_bitread](v52_dec_bitread.mp4) | `rtl/dec/dec_bitread.sv` | 6:17 | 0:00 Hook · 0:37 Ports · 1:12 ByteOrder · 1:53 Header · 2:39 Equations · 3:14 Window · 4:19 SameClock · 5:06 Stalls · 5:48 Recap |
+| [v53_dec_huff](v53_dec_huff.mp4) | `rtl/dec/dec_huff.sv` | 7:30 | 0:00 Hook · 0:34 Ports · 1:13 Tables · 2:00 DecodeCode · 2:41 Compare · 3:27 Control · 4:28 Trace · 5:27 CriticalPath · 6:21 Errors · 6:56 Recap |
+| [v54_dec_runexp](v54_dec_runexp.mp4) | `rtl/dec/dec_runexp.sv` | 5:57 | 0:00 Hook · 0:32 Ports · 1:04 Registers · 1:39 Code · 2:20 Trace · 3:12 NoGap · 3:57 Stalls · 4:48 Checks · 5:26 Recap |
+| [v55_dec_invpq](v55_dec_invpq.mp4) | `rtl/dec/dec_invpq.sv` | 5:15 | 0:00 Hook · 0:29 Ports · 0:53 Schematic · 1:37 Code · 2:17 ExampleA · 2:37 ExampleB · 3:20 Clip · 3:55 Wrap · 4:42 Recap |
+| [v56_dec_pack](v56_dec_pack.mp4) | `rtl/dec/dec_pack.sv` | 4:42 | 0:00 Hook · 0:35 Ports · 0:55 Lanes · 1:49 Code · 2:28 Trace · 2:58 Partial · 3:37 Backpressure · 4:14 Recap |
