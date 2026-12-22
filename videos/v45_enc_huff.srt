@@ -1,0 +1,331 @@
+1
+00:00:00,000 --> 00:00:05,535
+Stage E three receives one run at a time from the
+run counter: a value and a length.
+
+2
+00:00:05,900 --> 00:00:11,115
+It answers with two Huffman code words, one for
+the value, one for the length. For
+
+3
+00:00:11,115 --> 00:00:15,312
+the run one hundred, three times, that
+is nine bits and four bits.
+
+4
+00:00:15,667 --> 00:00:21,147
+The tables are ROMs, and video twenty five
+showed how one ROM works. This video is
+
+5
+00:00:21,147 --> 00:00:24,221
+about the stage wrapped around
+them, enc huff.
+
+6
+00:00:24,567 --> 00:00:29,197
+Sixty seven lines that pick the right table,
+compute the address, and keep the
+
+7
+00:00:29,197 --> 00:00:30,741
+pipeline handshake honest.
+
+8
+00:00:31,500 --> 00:00:37,868
+The ports. One parameter, the folder with the
+four ROM files. Then clock, reset and
+
+9
+00:00:37,868 --> 00:00:38,865
+clock enable.
+
+10
+00:00:39,200 --> 00:00:45,165
+Two mode inputs: pred picks the table set, and
+raw bypasses the tables altogether.
+
+11
+00:00:45,500 --> 00:00:50,670
+The pair comes in with valid and ready: an eight
+bit value, a nine bit length, and
+
+12
+00:00:50,670 --> 00:00:51,553
+the last flag.
+
+13
+00:00:51,900 --> 00:00:57,205
+Out go two code words. Each is a four bit
+length and a fifteen bit code, right
+
+14
+00:00:57,205 --> 00:01:00,605
+aligned, because the longest
+code is fifteen bits.
+
+15
+00:01:00,967 --> 00:01:05,869
+For example the nine bit code of the value one
+hundred sits in the low nine bits.
+
+16
+00:01:05,869 --> 00:01:09,016
+The length field says how many of
+the fifteen count.
+
+17
+00:01:09,767 --> 00:01:15,465
+Inside, there are four ROM instances: value and
+length tables, for predictor off and
+
+18
+00:01:15,465 --> 00:01:16,347
+predictor on.
+
+19
+00:01:16,700 --> 00:01:20,485
+The value goes straight to both V
+tables as the address.
+
+20
+00:01:20,834 --> 00:01:26,664
+The length first loses one, so lengths one to two
+fifty six become addresses zero to
+
+21
+00:01:26,664 --> 00:01:29,580
+two fifty five, and goes to both C tables.
+
+22
+00:01:29,934 --> 00:01:35,654
+All four share one read enable. Every accepted
+pair is looked up in all four tables
+
+23
+00:01:35,654 --> 00:01:37,515
+at once, in the same clock.
+
+24
+00:01:37,867 --> 00:01:42,940
+After the clock edge, a multiplexer picks one
+value code and one length code.
+
+25
+00:01:43,300 --> 00:01:49,236
+It is steered by pred and by raw q. And raw q
+lives in a small side register, next
+
+26
+00:01:49,236 --> 00:01:51,625
+to val q, out valid and out last.
+
+27
+00:01:51,967 --> 00:01:56,678
+There is no separate pipeline register for the
+codes. The ROMs' own output registers
+
+28
+00:01:56,678 --> 00:01:57,071
+are it.
+
+29
+00:01:57,833 --> 00:02:03,917
+Now the code. Advance is the usual stage rule: c
+e is high, and the output is empty
+
+30
+00:02:03,917 --> 00:02:06,922
+or being taken. In ready is just advance.
+
+31
+00:02:07,266 --> 00:02:12,824
+The ROM enable adds in valid: read only
+when a real pair is accepted.
+
+32
+00:02:13,166 --> 00:02:19,179
+Line thirty six is the address of the C tables:
+the nine bit length minus one, cut
+
+33
+00:02:19,179 --> 00:02:23,871
+to eight bits. Two fifty six becomes
+two fifty five, which fits.
+
+34
+00:02:24,233 --> 00:02:30,369
+Then the four instances. Same clock, same
+enable. The V tables get the value, the C
+
+35
+00:02:30,369 --> 00:02:31,921
+tables get address C.
+
+36
+00:02:32,567 --> 00:02:39,070
+Next to the ROMs sits one small always f f block.
+On an advance, out valid copies in
+
+37
+00:02:39,070 --> 00:02:39,535
+valid.
+
+38
+00:02:39,900 --> 00:02:45,291
+And with a real pair, it captures the last flag,
+the value itself, and the raw mode
+
+39
+00:02:45,291 --> 00:02:50,487
+bit. They have to wait one clock, exactly like
+the ROM data, so everything stays
+
+40
+00:02:50,487 --> 00:02:51,072
+lined up.
+
+41
+00:02:51,434 --> 00:02:57,125
+Then the output mux, as always comb. Raw q has
+priority: the code word is the eight
+
+42
+00:02:57,125 --> 00:03:00,691
+bit value itself, and the length
+code has zero bits.
+
+43
+00:03:01,034 --> 00:03:06,970
+Otherwise pred picks the D P C M set, the
+tables trained for residuals, or the no
+
+44
+00:03:06,970 --> 00:03:09,535
+pred set, trained for plain pixels.
+
+45
+00:03:09,900 --> 00:03:15,251
+Pred is not registered. It is latched once per
+frame by the controller, so it cannot
+
+46
+00:03:15,251 --> 00:03:17,545
+change between the read and the mux.
+
+47
+00:03:18,200 --> 00:03:23,292
+Let us clock the reference vector through. The
+run counter delivers its four pairs
+
+48
+00:03:23,292 --> 00:03:27,950
+in clocks nine, twelve, sixteen and
+seventeen, and en is high exactly then.
+
+49
+00:03:28,300 --> 00:03:33,703
+Each one is read on the edge at the end of its
+clock, so the codes appear one clock
+
+50
+00:03:33,703 --> 00:03:36,827
+later, in ten, thirteen,
+seventeen and eighteen.
+
+51
+00:03:37,167 --> 00:03:43,229
+Between reads, en is low and the codes simply
+hold. Out valid is high for one clock
+
+52
+00:03:43,229 --> 00:03:47,173
+each time, so the packer takes
+each pair exactly once.
+
+53
+00:03:47,533 --> 00:03:53,414
+Thirteen, thirteen, twelve and nine bits.
+Forty seven bits for twelve pixels,
+
+54
+00:03:53,414 --> 00:03:55,094
+instead of ninety six.
+
+55
+00:03:55,833 --> 00:04:01,187
+Switch the predictor on, and the same stage
+reads the D P C M tables. In this
+
+56
+00:04:01,187 --> 00:04:06,958
+lossless vector the first pixel is a hundred, a
+rare residual, so it costs fourteen
+
+57
+00:04:06,958 --> 00:04:07,305
+bits.
+
+58
+00:04:07,666 --> 00:04:12,643
+But a residual of zero costs two bits, and
+that is what most pixels become.
+
+59
+00:04:13,000 --> 00:04:17,901
+In raw mode the ROMs are still read, but
+ignored. The value goes out as its own
+
+60
+00:04:17,901 --> 00:04:21,808
+eight bits, one hundred in binary,
+with a zero bit length code.
+
+61
+00:04:22,166 --> 00:04:28,067
+And when the packer stalls, advance drops, en
+drops, and both the ROM registers and
+
+62
+00:04:28,067 --> 00:04:32,617
+the side registers hold. Nothing is
+lost, nothing is read twice.
+
+63
+00:04:32,966 --> 00:04:38,206
+The front end test runs all fifty six golden
+vectors through stages one to three
+
+64
+00:04:38,206 --> 00:04:40,891
+with random stalls, and checks every bit.
+
+65
+00:04:41,633 --> 00:04:42,472
+So, enc huff.
+
+66
+00:04:42,833 --> 00:04:48,206
+Four tables share one enable, so every pair
+is looked up everywhere at once.
+
+67
+00:04:48,566 --> 00:04:51,588
+The length table is addressed by
+length minus one.
+
+68
+00:04:51,933 --> 00:04:56,107
+The read takes one clock, and the small
+side registers keep pace with it.
+
+69
+00:04:56,466 --> 00:05:00,903
+Then a mux picks the raw literal, or the
+table set chosen by pred.
+
+70
+00:05:01,266 --> 00:05:05,734
+Next, stages four and five, where these
+code words become bytes.

@@ -1,0 +1,400 @@
+1
+00:00:00,000 --> 00:00:04,887
+Between the control crossing and the two engines
+sits a small block: clock control.
+
+2
+00:00:05,233 --> 00:00:08,729
+It does four jobs for each engine.
+Switch it on or off,
+
+3
+00:00:09,067 --> 00:00:11,609
+set its speed from the clock
+divide register,
+
+4
+00:00:11,967 --> 00:00:14,555
+reset it without touching the registers,
+
+5
+00:00:14,900 --> 00:00:16,715
+and make sure a START is never lost.
+
+6
+00:00:17,067 --> 00:00:20,407
+All of it in eighty six lines,
+all on the core clock.
+
+7
+00:00:21,167 --> 00:00:25,747
+The ports. The clock is named A clock here,
+but the top level connects the core
+
+8
+00:00:25,747 --> 00:00:26,443
+clock to it.
+
+9
+00:00:26,800 --> 00:00:32,018
+Inputs: test enable, the two enable bits, the
+four bit divider, and soft reset and
+
+10
+00:00:32,018 --> 00:00:35,519
+START pulses for each engine, all
+already synchronized.
+
+11
+00:00:35,867 --> 00:00:42,095
+Outputs, for each engine: the START it should
+obey, its clock, its clock enable, its
+
+12
+00:00:42,095 --> 00:00:44,320
+reset, and a gated status bit.
+
+13
+00:00:45,067 --> 00:00:50,923
+Speed first. The engines never get a slower
+clock. Instead, a four bit counter
+
+14
+00:00:50,923 --> 00:00:55,278
+counts from zero up to N, the value
+of CLK_DIV, and wraps.
+
+15
+00:00:55,634 --> 00:00:58,735
+The throttle enable is one only
+when the count is zero.
+
+16
+00:00:59,100 --> 00:01:02,793
+And each engine's clock enable is the
+throttle and its enable bit.
+
+17
+00:01:03,634 --> 00:01:09,208
+Clock it with CLK_DIV set to two. The counter
+goes zero, one, two, zero, one, two.
+
+18
+00:01:09,567 --> 00:01:13,003
+So the clock enable is high in one
+cycle out of three.
+
+19
+00:01:13,367 --> 00:01:18,735
+The engine's registers load only on the edges at
+the end of those cycles: edges one,
+
+20
+00:01:18,735 --> 00:01:19,694
+four and seven.
+
+21
+00:01:20,034 --> 00:01:25,652
+In general, one of every N plus one clocks.
+With N equal to zero, the count is
+
+22
+00:01:25,652 --> 00:01:29,037
+always zero, and the engine
+runs at full speed.
+
+23
+00:01:29,900 --> 00:01:32,505
+Why a clock enable, and not a
+divided clock?
+
+24
+00:01:33,233 --> 00:01:39,438
+A divided clock is a new clock domain, with its
+own skew, and new crossings to every
+
+25
+00:01:39,438 --> 00:01:39,807
+FIFO.
+
+26
+00:01:40,167 --> 00:01:46,066
+A clock enable keeps a single clock. Timing
+analysis and the FIFOs stay exactly the
+
+27
+00:01:46,066 --> 00:01:46,421
+same.
+
+28
+00:01:46,767 --> 00:01:52,506
+There is one trap. The FIFOs take a word on every
+clock, but a throttled stage holds
+
+29
+00:01:52,506 --> 00:01:57,903
+its word for three. So the engines gate their
+FIFO write with the clock enable.
+
+30
+00:01:58,267 --> 00:02:03,346
+The control testbench checks it: with the
+divider at two, one word per enabled
+
+31
+00:02:03,346 --> 00:02:06,992
+clock. The first version wrote
+thirty one words for ten.
+
+32
+00:02:07,333 --> 00:02:12,669
+And START is a one clock pulse, so the engine
+state machines run on every clock, not
+
+33
+00:02:12,669 --> 00:02:15,019
+only enabled ones, and never miss it.
+
+34
+00:02:15,367 --> 00:02:20,347
+Finally, the register file only lets CLK_DIV
+change while the engines are idle, so
+
+35
+00:02:20,347 --> 00:02:22,897
+the counter never sees a change mid frame.
+
+36
+00:02:23,633 --> 00:02:29,124
+On and off. The gated status bit is simply the
+inverted enable, reported back in the
+
+37
+00:02:29,124 --> 00:02:30,170
+status register.
+
+38
+00:02:30,533 --> 00:02:35,379
+The clocks depend on a define. Without it, the
+default, both engine clocks are the
+
+39
+00:02:35,379 --> 00:02:39,101
+core clock itself, and off just means
+the clock enable is zero.
+
+40
+00:02:39,466 --> 00:02:44,655
+With QPX_GATE_CLOCKS, each engine gets a real
+clock gate, the latch and AND cell
+
+41
+00:02:44,655 --> 00:02:48,222
+from the clock gate video, to save
+power on an A S I C.
+
+42
+00:02:48,566 --> 00:02:53,862
+Either way the clock enable already contains the
+enable bit. The gate saves power;
+
+43
+00:02:53,862 --> 00:02:55,928
+correctness never depends on it.
+
+44
+00:02:56,266 --> 00:03:01,594
+And the stream FIFOs stay on the ungated core
+clock, so words already in an output
+
+45
+00:03:01,594 --> 00:03:04,842
+FIFO still drain after the
+engine is switched off.
+
+46
+00:03:05,600 --> 00:03:10,602
+Soft reset. The pulse from the clock crossing
+is first registered, so the reset
+
+47
+00:03:10,602 --> 00:03:13,895
+source is a clean flop output,
+never a glitchy gate.
+
+48
+00:03:14,233 --> 00:03:19,530
+Then it is ANDed with the hardware reset and fed
+to a reset synchronizer: asserted
+
+49
+00:03:19,530 --> 00:03:21,532
+at once, released on the clock.
+
+50
+00:03:22,367 --> 00:03:27,696
+Here is the timing. The soft reset pulse arrives
+after edge two and is registered at
+
+51
+00:03:27,696 --> 00:03:28,394
+edge three.
+
+52
+00:03:28,733 --> 00:03:32,692
+The engine reset drops right away,
+without waiting for an edge.
+
+53
+00:03:33,033 --> 00:03:38,680
+The registered pulse ends after edge four. The
+synchronizer then needs edges five
+
+54
+00:03:38,680 --> 00:03:42,515
+and six, and the reset is released
+just after edge six.
+
+55
+00:03:42,867 --> 00:03:47,442
+The synchronizer runs on the ungated clock, so
+the release happens even while the
+
+56
+00:03:47,442 --> 00:03:48,741
+engine is switched off.
+
+57
+00:03:49,100 --> 00:03:54,147
+The same reset also empties both of the
+engine's FIFOs, while the register file
+
+58
+00:03:54,147 --> 00:03:55,616
+keeps all its settings.
+
+59
+00:03:56,367 --> 00:04:01,708
+Last job: START. Software may write soft reset
+and then START right away. The START
+
+60
+00:04:01,708 --> 00:04:05,183
+can reach the core while the
+engine is still in reset.
+
+61
+00:04:05,534 --> 00:04:10,675
+An engine in reset ignores it, so it would be
+lost. The fix is a hold flop per
+
+62
+00:04:10,675 --> 00:04:11,137
+engine.
+
+63
+00:04:11,500 --> 00:04:15,934
+The START that goes out is the input or the hold,
+but only when the engine is out of
+
+64
+00:04:15,934 --> 00:04:16,251
+reset.
+
+65
+00:04:17,100 --> 00:04:22,315
+Take the soft reset from before: the engine is
+in reset from edge three to just
+
+66
+00:04:22,315 --> 00:04:23,306
+after edge six.
+
+67
+00:04:23,667 --> 00:04:27,594
+A START pulse arrives in the middle of
+it, sampled at edge five.
+
+68
+00:04:27,934 --> 00:04:33,079
+Since reset is active, the hold flop captures
+it, and keeps it while the reset
+
+69
+00:04:33,079 --> 00:04:33,475
+lasts.
+
+70
+00:04:33,834 --> 00:04:38,939
+When the reset is released after edge six, the
+held START goes out for exactly one
+
+71
+00:04:38,939 --> 00:04:41,741
+cycle, and the engine takes
+it at edge seven.
+
+72
+00:04:42,100 --> 00:04:48,026
+At that same edge the hold clears itself,
+because the reset is now high. One START
+
+73
+00:04:48,026 --> 00:04:49,905
+in, exactly one START out.
+
+74
+00:04:50,267 --> 00:04:54,701
+Test six in the control testbench
+checks exactly this case.
+
+75
+00:04:55,467 --> 00:05:00,840
+All of this is tested through the top level, in
+three builds: one clock, separate
+
+76
+00:05:00,840 --> 00:05:03,029
+core clock, and real clock gates.
+
+77
+00:05:03,367 --> 00:05:08,456
+The tests for this file: START after soft
+reset, soft reset emptying the FIFOs,
+
+78
+00:05:08,456 --> 00:05:11,742
+throttled writes, and draining
+with the engine off.
+
+79
+00:05:12,100 --> 00:05:17,434
+All three builds pass. The same testbench on
+the first version of the R T L fails
+
+80
+00:05:17,434 --> 00:05:18,488
+fourteen checks.
+
+81
+00:05:19,233 --> 00:05:21,025
+So, four jobs, one clock.
+
+82
+00:05:21,366 --> 00:05:25,446
+Speed with a counter and a clock
+enable, never a divided clock.
+
+83
+00:05:25,800 --> 00:05:30,373
+On and off through the same enable, with a
+real clock gate only as an option.
+
+84
+00:05:30,733 --> 00:05:34,582
+Soft reset that starts at once and
+ends on the ungated clock.
+
+85
+00:05:34,933 --> 00:05:36,932
+And a START that survives a reset.

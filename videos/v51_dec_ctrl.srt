@@ -1,0 +1,379 @@
+1
+00:00:00,000 --> 00:00:05,539
+When the decoder starts, it knows nothing: not
+the image size, not the step, not
+
+2
+00:00:05,539 --> 00:00:07,477
+whether prediction was used.
+
+3
+00:00:07,833 --> 00:00:13,298
+All of that is in the first eight bytes of the
+stream: the magic letters Q P, the
+
+4
+00:00:13,298 --> 00:00:16,267
+version, the width, the
+height and the mode.
+
+5
+00:00:16,600 --> 00:00:22,469
+dec ctrl is the decoder's controller: ninety
+lines, one clocked block, and five
+
+6
+00:00:22,469 --> 00:00:22,989
+states.
+
+7
+00:00:23,333 --> 00:00:28,632
+It answers three questions. When may decoding
+begin? When is the frame finished? And
+
+8
+00:00:28,632 --> 00:00:31,470
+if something breaks, which
+error is reported?
+
+9
+00:00:32,600 --> 00:00:38,778
+The ports. Clock, reset, enable and start come
+in, and frame start goes out: start
+
+10
+00:00:38,778 --> 00:00:42,319
+delayed by one clock, which
+clears every stage.
+
+11
+00:00:42,667 --> 00:00:45,681
+The header fields come in from
+D0, the bit reader.
+
+12
+00:00:46,033 --> 00:00:52,197
+The frame settings go out to the datapath: step,
+predictor, width, pixel count, and
+
+13
+00:00:52,197 --> 00:00:54,054
+go, which lets D1 decode.
+
+14
+00:00:54,400 --> 00:00:59,950
+Then the events: an error from each of three
+stages, and last out, the final beat
+
+15
+00:00:59,950 --> 00:01:01,663
+entering the output FIFO.
+
+16
+00:01:02,000 --> 00:01:08,239
+And the status that software reads: busy, done,
+error, the code, the header values,
+
+17
+00:01:08,239 --> 00:01:09,592
+and a cycle count.
+
+18
+00:01:10,333 --> 00:01:14,256
+Here is the state machine. After
+reset it sits in idle.
+
+19
+00:01:14,600 --> 00:01:18,913
+Start moves it to header, where D0
+reads the first eight bytes.
+
+20
+00:01:19,266 --> 00:01:23,740
+When the header is valid, the settings are
+latched and the state becomes decode.
+
+21
+00:01:24,100 --> 00:01:28,357
+The last beat entering the output
+FIFO ends the frame: done.
+
+22
+00:01:28,700 --> 00:01:31,971
+From done, a new start begins the
+next frame straight away.
+
+23
+00:01:32,333 --> 00:01:38,551
+Any error, in header or in decode, leads to
+error. And from error, only the engine
+
+24
+00:01:38,551 --> 00:01:39,688
+reset gets out.
+
+25
+00:01:40,033 --> 00:01:45,985
+The outputs are just decodes of the state. Busy
+in header and decode, done, error,
+
+26
+00:01:45,985 --> 00:01:47,582
+and go only in decode.
+
+27
+00:01:47,933 --> 00:01:53,465
+Go is what keeps D1 quiet in header, while the
+settings it needs do not exist yet.
+
+28
+00:01:53,465 --> 00:01:55,961
+That port was added after finding R5.
+
+29
+00:01:56,700 --> 00:01:59,581
+Now the clocked block, which is the
+whole state machine.
+
+30
+00:01:59,933 --> 00:02:04,748
+frame start is a pulse: cleared every
+clock, set only on start.
+
+31
+00:02:05,100 --> 00:02:08,607
+cycles counts while busy, and
+only on enabled clocks.
+
+32
+00:02:08,967 --> 00:02:14,567
+In idle or done, start sets frame start, clears
+the error code and the counter, and
+
+33
+00:02:14,567 --> 00:02:15,512
+enters header.
+
+34
+00:02:15,867 --> 00:02:21,862
+In header, an error wins. Otherwise, once the
+header is valid, one clock latches
+
+35
+00:02:21,862 --> 00:02:26,134
+width, height, mode, the pixel
+count, step and predictor.
+
+36
+00:02:26,500 --> 00:02:30,803
+In decode, an error wins again;
+else last out means done.
+
+37
+00:02:31,167 --> 00:02:34,692
+And error has no case at all. Nothing
+but the reset leaves it.
+
+38
+00:02:35,033 --> 00:02:39,656
+Notice there is no clock enable around the
+case. The state machine runs on every
+
+39
+00:02:39,656 --> 00:02:44,510
+clock, so a one clock start pulse can never be
+missed while the engine is throttled.
+
+40
+00:02:45,266 --> 00:02:48,800
+Let us latch the header of our test
+stream, the six by two image.
+
+41
+00:02:49,166 --> 00:02:56,059
+Width is bytes three and four, big endian: six.
+Height is bytes five and six: two.
+
+42
+00:02:56,399 --> 00:03:02,487
+The pixel count is their product, twelve. D1
+uses it to stop decoding, and D2 to
+
+43
+00:03:02,487 --> 00:03:04,008
+mark the last pixel.
+
+44
+00:03:04,366 --> 00:03:09,441
+The mode byte is zero. Bits seven to three
+are reserved and must be zero.
+
+45
+00:03:09,799 --> 00:03:16,330
+Bit two is the predictor flag: off. Bits one and
+zero are the step code: zero, which
+
+46
+00:03:16,330 --> 00:03:18,273
+means lossless, step one.
+
+47
+00:03:18,633 --> 00:03:23,642
+In the code that is three lines: a
+multiply, and two bit slices.
+
+48
+00:03:24,400 --> 00:03:29,334
+Here is the controller on the test stream,
+from the simulation of the real RTL.
+
+49
+00:03:29,334 --> 00:03:31,208
+Clock zero is the start pulse.
+
+50
+00:03:31,567 --> 00:03:35,109
+One clock later, frame start, and
+the state is header.
+
+51
+00:03:35,467 --> 00:03:41,523
+D0 reads two words. Header valid rises in clock
+four, the settings are latched on
+
+52
+00:03:41,523 --> 00:03:44,738
+that edge, and decode begins
+in clock five.
+
+53
+00:03:45,100 --> 00:03:50,141
+The last beat enters the output FIFO in clock
+twenty three, and from clock twenty
+
+54
+00:03:50,141 --> 00:03:52,008
+four the controller says done.
+
+55
+00:03:52,367 --> 00:03:58,570
+Cycles counted every busy clock, one to twenty
+three, and now holds twenty three for
+
+56
+00:03:58,570 --> 00:03:59,826
+software to read.
+
+57
+00:04:00,566 --> 00:04:05,750
+One condition looks odd: header valid, and not
+frame start. Why the second part?
+
+58
+00:04:06,466 --> 00:04:11,607
+Here are two frames back to back, from the RTL.
+Frame one is done, and start comes
+
+59
+00:04:11,607 --> 00:04:12,860
+in clock twenty six.
+
+60
+00:04:13,199 --> 00:04:18,790
+In clock twenty seven the state is header, but
+D0 has not cleared yet: its header
+
+61
+00:04:18,790 --> 00:04:21,274
+valid is still high, from frame one.
+
+62
+00:04:21,633 --> 00:04:25,915
+Without the guard, the controller would latch
+the old width and height and start
+
+63
+00:04:25,915 --> 00:04:27,734
+decoding a stream it has not read.
+
+64
+00:04:28,099 --> 00:04:33,234
+With it, the controller waits. D0 clears in
+clock twenty eight, reads the new
+
+65
+00:04:33,234 --> 00:04:38,569
+header, and decode starts in clock thirty one,
+the same four clocks as the first
+
+66
+00:04:38,569 --> 00:04:38,969
+frame.
+
+67
+00:04:39,733 --> 00:04:44,048
+Errors come from three stages, as one
+clock pulses with a code.
+
+68
+00:04:44,400 --> 00:04:51,016
+If two arrive in the same clock, the earliest
+stage wins: D0, then D1, then D2. Only
+
+69
+00:04:51,016 --> 00:04:52,906
+the first error is kept.
+
+70
+00:04:53,266 --> 00:04:58,111
+Here is a real one. Change the first byte of our
+stream from Q to R, and simulate.
+
+71
+00:04:58,466 --> 00:05:04,109
+D0 checks the magic on the second header word
+and pulses error code eight in clock
+
+72
+00:05:04,109 --> 00:05:08,307
+four. In clock five the state is
+error, with code eight held.
+
+73
+00:05:08,666 --> 00:05:14,054
+The input still offers words, but ready stays
+low. Draining the rest of the stream
+
+74
+00:05:14,054 --> 00:05:17,339
+after an error is decision
+thirty one, still open.
+
+75
+00:05:18,100 --> 00:05:20,854
+So the decoder's controller
+is five states.
+
+76
+00:05:21,200 --> 00:05:25,478
+In header it waits for a valid header, never
+trusting the clock of frame start.
+
+77
+00:05:25,833 --> 00:05:30,108
+One clock latches the size and mode, and go
+lets the Huffman decoder run.
+
+78
+00:05:30,467 --> 00:05:35,500
+Done comes with the last beat into the FIFO, and
+an error stays until the engine is
+
+79
+00:05:35,500 --> 00:05:35,864
+reset.
+
+80
+00:05:36,200 --> 00:05:40,570
+Next, the bit reader, which turns
+words into a window of bits.

@@ -1,0 +1,436 @@
+1
+00:00:00,000 --> 00:00:05,173
+The QuadPix encoder is a six stage pipeline.
+Stage E one is the first one that
+
+2
+00:00:05,173 --> 00:00:06,499
+actually compresses.
+
+3
+00:00:06,833 --> 00:00:11,505
+Neighbouring pixels are usually close. So
+instead of a pixel, E one sends the
+
+4
+00:00:11,505 --> 00:00:14,175
+difference from a guess, the
+previous pixel.
+
+5
+00:00:14,533 --> 00:00:19,444
+Small numbers, mostly zeros. That is what the
+run counter and the Huffman tables
+
+6
+00:00:19,444 --> 00:00:20,304
+after it love.
+
+7
+00:00:20,667 --> 00:00:26,212
+This file, enc pred q, does it: predict,
+quantize, and reconstruct. And the whole
+
+8
+00:00:26,212 --> 00:00:31,551
+loop must finish inside one clock. It is
+critical path number one of the chip.
+
+9
+00:00:32,300 --> 00:00:36,313
+Here is the port list, sixty seven
+lines of file in total.
+
+10
+00:00:36,667 --> 00:00:41,964
+First the clock, an asynchronous reset, and
+the clock enable c e. Then two
+
+11
+00:00:41,964 --> 00:00:47,976
+configuration inputs: the quantizer step, and
+pred, which switches the predictor on.
+
+12
+00:00:48,333 --> 00:00:53,482
+One pixel comes in per transfer, with a valid
+and ready handshake, and two flags
+
+13
+00:00:53,482 --> 00:00:57,408
+from the unpacker: first column, and
+last pixel of the frame.
+
+14
+00:00:57,767 --> 00:01:03,415
+Out goes one symbol per transfer, with the
+reconstructed pixel x hat next to it, and
+
+15
+00:01:03,415 --> 00:01:05,836
+the last flag, delayed by one stage.
+
+16
+00:01:06,200 --> 00:01:11,514
+x hat is exactly the pixel the decoder will
+rebuild later. Keep it in mind: it is
+
+17
+00:01:11,514 --> 00:01:13,088
+the heart of this stage.
+
+18
+00:01:13,833 --> 00:01:19,448
+Here is the datapath inside. The pixel x comes in
+on the left and meets a prediction
+
+19
+00:01:19,448 --> 00:01:22,923
+p in a subtractor. The difference
+is the residual r.
+
+20
+00:01:23,266 --> 00:01:28,277
+The quantizer divides r by the step and rounds.
+That gives q, the number that is
+
+21
+00:01:28,277 --> 00:01:29,154
+actually sent.
+
+22
+00:01:29,500 --> 00:01:35,368
+Then the encoder does the decoder's job too. It
+multiplies q back by the step, adds
+
+23
+00:01:35,368 --> 00:01:38,691
+p, and clips to the pixel
+range. That is x hat.
+
+24
+00:01:39,033 --> 00:01:43,827
+x hat is stored in p reg, and on the next clock
+it becomes the prediction for the
+
+25
+00:01:43,827 --> 00:01:44,478
+next pixel.
+
+26
+00:01:44,833 --> 00:01:49,814
+A multiplexer forces p to zero at the first
+column of each row, and whenever the
+
+27
+00:01:49,814 --> 00:01:50,872
+predictor is off.
+
+28
+00:01:51,233 --> 00:01:56,085
+Now follow the orange path. From p reg,
+through the mux, the subtractor, the
+
+29
+00:01:56,085 --> 00:02:01,192
+quantizer and the reconstruction, back into p
+reg. There is only one register in
+
+30
+00:02:01,192 --> 00:02:01,830
+this loop.
+
+31
+00:02:02,767 --> 00:02:08,494
+Now the code. One register, p reg, and one
+helper wire: use pred is true when the
+
+32
+00:02:08,494 --> 00:02:11,322
+predictor is on and the mode is not raw.
+
+33
+00:02:11,667 --> 00:02:16,384
+Then the datapath, four continuous
+assignments, one per box of the schematic.
+
+34
+00:02:16,734 --> 00:02:21,336
+Line forty three is the
+multiplexer: p reg, or zero.
+
+35
+00:02:21,700 --> 00:02:27,158
+Line forty four subtracts. Both sides are widened
+to ten signed bits, because r runs
+
+36
+00:02:27,158 --> 00:02:30,343
+from minus two fifty five to
+plus two fifty five.
+
+37
+00:02:30,700 --> 00:02:36,295
+Lines forty five and forty six call quantize and
+reconstruct. They are functions in
+
+38
+00:02:36,295 --> 00:02:41,755
+the package, shared with the decoder, so both
+sides compute x hat bit for bit the
+
+39
+00:02:41,755 --> 00:02:42,092
+same.
+
+40
+00:02:42,434 --> 00:02:48,338
+Inside, step three multiplies the magnitude by
+one seventy one and shifts by nine, a
+
+41
+00:02:48,338 --> 00:02:53,820
+cheap divide by three. Step four is a shift by
+two. Step one passes r through.
+
+42
+00:02:54,167 --> 00:02:59,467
+Reconstruct multiplies back by the step and
+clips to zero to two fifty five.
+
+43
+00:02:59,834 --> 00:03:05,592
+Last, the handshake. The stage advances when c e
+is high and the output register is
+
+44
+00:03:05,592 --> 00:03:08,922
+empty or being read. In ready
+is simply advance.
+
+45
+00:03:09,667 --> 00:03:17,003
+The registers are one always f f block. Reset
+clears everything, including p reg.
+
+46
+00:03:17,367 --> 00:03:22,821
+On an advance, out valid copies in valid. If a
+pixel is really there, the symbol, x
+
+47
+00:03:22,821 --> 00:03:25,121
+hat and the last flag are captured.
+
+48
+00:03:25,467 --> 00:03:31,381
+The symbol is just the low eight bits of q: q
+modulo two fifty six. Minus one
+
+49
+00:03:31,381 --> 00:03:33,148
+becomes two fifty five.
+
+50
+00:03:33,500 --> 00:03:39,916
+And p reg takes x hat, every pixel. On a first
+column it is simply ignored by the
+
+51
+00:03:39,916 --> 00:03:40,233
+mux.
+
+52
+00:03:40,567 --> 00:03:46,297
+Here is the reference test vector, six by two,
+lossless with the predictor off. In
+
+53
+00:03:46,297 --> 00:03:51,120
+the R T L simulation the pixels enter one
+per clock, from clock four.
+
+54
+00:03:51,467 --> 00:03:57,839
+With p forced to zero and step one, r equals x,
+q equals x, and the symbol is the
+
+55
+00:03:57,839 --> 00:04:00,200
+pixel itself, one clock later.
+
+56
+00:04:00,534 --> 00:04:05,761
+So in this mode E one is just a pipeline
+register. The interesting case is the
+
+57
+00:04:05,761 --> 00:04:06,432
+predictor.
+
+58
+00:04:07,167 --> 00:04:13,267
+Same image, now with step four and the predictor
+on. This is the test vector ex six
+
+59
+00:04:13,267 --> 00:04:17,384
+by two, step four, predictor on.
+Here is its second row.
+
+60
+00:04:17,734 --> 00:04:24,280
+The first pixel is a first column, so p is zero.
+The residual is fifty. Divided by
+
+61
+00:04:24,280 --> 00:04:26,676
+four and rounded, q is twelve.
+
+62
+00:04:27,034 --> 00:04:33,172
+Reconstruct: twelve times four is forty eight.
+So the decoder will see forty eight,
+
+63
+00:04:33,172 --> 00:04:33,912
+not fifty.
+
+64
+00:04:34,267 --> 00:04:39,842
+Now the key step. The next prediction is forty
+eight, x hat, not the true fifty. The
+
+65
+00:04:39,842 --> 00:04:43,094
+encoder predicts from what the
+decoder will have.
+
+66
+00:04:43,434 --> 00:04:49,020
+So the residual is two, which rounds to zero,
+and x hat stays forty eight. Three
+
+67
+00:04:49,020 --> 00:04:50,068
+times in a row.
+
+68
+00:04:50,400 --> 00:04:56,673
+Then the pixel rises to fifty one. The residual
+is three, the loop sends a one, and
+
+69
+00:04:56,673 --> 00:04:58,563
+x hat jumps to fifty two.
+
+70
+00:04:58,900 --> 00:05:04,477
+The last pixel predicts fifty two, residual
+minus one, which rounds to zero.
+
+71
+00:05:04,834 --> 00:05:10,507
+Now imagine predicting from the true pixel
+instead. Every residual after the first
+
+72
+00:05:10,507 --> 00:05:16,043
+is zero or one, all of them round to zero, and
+the decoder stays at forty eight.
+
+73
+00:05:16,400 --> 00:05:21,118
+Error three. Step four promises at most two.
+The small rounding errors added up,
+
+74
+00:05:21,118 --> 00:05:23,183
+because the encoder never saw them.
+
+75
+00:05:23,534 --> 00:05:29,254
+Closed loop, the error is re-measured on every
+pixel, so it can never pile up. That
+
+76
+00:05:29,254 --> 00:05:30,977
+is why p reg holds x hat.
+
+77
+00:05:31,933 --> 00:05:38,222
+Unrolled, the step three loop is a long chain:
+mux, subtract, absolute value, a
+
+78
+00:05:38,222 --> 00:05:44,351
+multiply by one seventy one, an add, a
+multiply by three, an add, and a clip.
+
+79
+00:05:44,700 --> 00:05:50,034
+All of it sits between two edges of the same
+register, inside one clock. At the two
+
+80
+00:05:50,034 --> 00:05:53,311
+hundred megahertz target, that
+is five nanoseconds.
+
+81
+00:05:53,666 --> 00:05:58,495
+Can we add a pipeline register in the middle? No.
+The next pixel needs this x hat in
+
+82
+00:05:58,495 --> 00:06:02,634
+the very next clock. A second register
+would give it a stale prediction.
+
+83
+00:06:03,000 --> 00:06:08,260
+The micro architecture spec lists two escape
+routes if synthesis misses the target:
+
+84
+00:06:08,260 --> 00:06:12,633
+a table for the divide by three, or
+running step three at half speed.
+
+85
+00:06:13,000 --> 00:06:17,950
+That is why the code is written as plain
+continuous assignments, with nothing extra
+
+86
+00:06:17,950 --> 00:06:18,665
+in the loop.
+
+87
+00:06:19,400 --> 00:06:22,009
+So, enc pred q in four lines.
+
+88
+00:06:22,367 --> 00:06:26,883
+Predict from x hat of the previous pixel, or
+from zero at the start of a row.
+
+89
+00:06:27,233 --> 00:06:30,245
+Quantize the residual, and
+send it as one byte.
+
+90
+00:06:30,600 --> 00:06:35,394
+Reconstruct exactly what the decoder will
+rebuild, so errors never pile up.
+
+91
+00:06:35,733 --> 00:06:40,292
+And close that loop in one clock, because the
+next pixel is already waiting.
+
+92
+00:06:40,633 --> 00:06:44,772
+Next, stage E two, which turns
+these symbols into runs.

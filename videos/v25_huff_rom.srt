@@ -1,0 +1,410 @@
+1
+00:00:00,000 --> 00:00:06,106
+Here is the encoder pipeline. Pixels become
+symbols, symbols become runs, and runs
+
+2
+00:00:06,106 --> 00:00:07,000
+become bits.
+
+3
+00:00:07,367 --> 00:00:13,131
+Stage E three gets one run at a time, a value
+and a length, for example the value
+
+4
+00:00:13,131 --> 00:00:14,910
+one hundred, three times.
+
+5
+00:00:15,267 --> 00:00:20,061
+And it must answer with two Huffman code
+words: one for the value, one for the
+
+6
+00:00:20,061 --> 00:00:20,491
+length.
+
+7
+00:00:20,833 --> 00:00:26,397
+The answer is read from a ROM, and this file
+is that ROM: forty one lines, one
+
+8
+00:00:26,397 --> 00:00:29,107
+table. The encoder uses it four times.
+
+9
+00:00:29,467 --> 00:00:34,820
+The interesting part is timing. The read takes
+one full clock. We will see why that
+
+10
+00:00:34,820 --> 00:00:37,078
+is exactly what the pipeline wants.
+
+11
+00:00:37,833 --> 00:00:42,938
+The interface is tiny. Two parameters: the
+folder and the name of the file that
+
+12
+00:00:42,938 --> 00:00:43,971
+fills the table.
+
+13
+00:00:44,333 --> 00:00:49,982
+Then a clock, an enable, and an eight bit
+address: two hundred fifty six entries.
+
+14
+00:00:50,333 --> 00:00:55,782
+Out come two fields: a four bit length, from one
+to fifteen, and a fifteen bit code
+
+15
+00:00:55,782 --> 00:00:57,094
+word, right aligned.
+
+16
+00:00:57,433 --> 00:01:02,257
+Notice there is no reset. A table of
+constants has nothing to reset.
+
+17
+00:01:03,000 --> 00:01:08,386
+The table lives in a text file with two hundred
+fifty six lines, one per address.
+
+18
+00:01:08,386 --> 00:01:09,783
+Here are six of them.
+
+19
+00:01:10,133 --> 00:01:16,379
+Line one hundred and one is address one hundred.
+It reads zero nine, zero one nine
+
+20
+00:01:16,379 --> 00:01:16,531
+E.
+
+21
+00:01:16,867 --> 00:01:22,040
+The first two hex digits are the length, nine
+bits. The last four are the code word.
+
+22
+00:01:22,400 --> 00:01:29,656
+Written as fifteen bits, only the low nine count,
+because the length is nine. So the
+
+23
+00:01:29,656 --> 00:01:35,530
+value one hundred is sent as one one zero
+zero one one one one zero.
+
+24
+00:01:35,867 --> 00:01:41,317
+In the R T L, each line is read into a twenty
+four bit word. Bits nineteen to
+
+25
+00:01:41,317 --> 00:01:47,191
+sixteen are the length, and bits fourteen to
+zero the code. The other five bits are
+
+26
+00:01:47,191 --> 00:01:48,040
+always zero.
+
+27
+00:01:48,800 --> 00:01:54,089
+There are four such files. Two tables of values,
+and two of run lengths, each in a
+
+28
+00:01:54,089 --> 00:01:56,863
+version for predictor off
+and predictor on.
+
+29
+00:01:57,200 --> 00:02:02,579
+A V table is addressed by the run value. A C
+table by the run length minus one, so
+
+30
+00:02:02,579 --> 00:02:05,990
+lengths one to two hundred fifty
+six fit eight bits.
+
+31
+00:02:06,333 --> 00:02:11,804
+Look at the predictor on tables. A residual of
+zero, the most common symbol, costs
+
+32
+00:02:11,804 --> 00:02:12,738
+only two bits.
+
+33
+00:02:13,100 --> 00:02:18,769
+Plus one and minus one cost three. Minus one is
+address two fifty five, because the
+
+34
+00:02:18,769 --> 00:02:22,936
+symbol is the residual as an eight
+bit two's complement byte.
+
+35
+00:02:23,300 --> 00:02:27,396
+And a run of length one, the most
+common run, costs a single bit.
+
+36
+00:02:27,733 --> 00:02:33,382
+Rare symbols get longer codes, up to fifteen
+bits. Every table is prefix free and
+
+37
+00:02:33,382 --> 00:02:37,358
+complete, which the Matlab unit
+test checks for all four.
+
+38
+00:02:38,100 --> 00:02:44,612
+The only user is E three, enc huff. It
+instantiates huff rom four times, one per
+
+39
+00:02:44,612 --> 00:02:45,019
+file.
+
+40
+00:02:45,367 --> 00:02:50,801
+All four share the same enable. Both V tables
+get the value, both C tables get the
+
+41
+00:02:50,801 --> 00:02:55,109
+length minus one. So every pair is
+looked up in all four at once.
+
+42
+00:02:55,467 --> 00:03:00,737
+After the clock edge, the pred input picks which
+pair of answers goes out: predictor
+
+43
+00:03:00,737 --> 00:03:02,054
+off, or predictor on.
+
+44
+00:03:02,400 --> 00:03:07,670
+In raw mode the ROMs are ignored: the value goes
+out as its own eight bits, with no
+
+45
+00:03:07,670 --> 00:03:08,432
+length code.
+
+46
+00:03:09,167 --> 00:03:14,479
+Now the body of huff rom. One array, two
+hundred fifty six words of twenty four
+
+47
+00:03:14,479 --> 00:03:14,816
+bits.
+
+48
+00:03:15,167 --> 00:03:21,045
+It is filled once, at time zero, by read mem h.
+There are two versions of that line.
+
+49
+00:03:21,400 --> 00:03:26,266
+For synthesis with Yosys, the folder and file
+name are joined right in the call.
+
+50
+00:03:26,600 --> 00:03:31,238
+For simulation they are joined into a string
+first, because Icarus cannot join
+
+51
+00:03:31,238 --> 00:03:36,055
+string parameters there. And if the first word
+is still unknown, the file was not
+
+52
+00:03:36,055 --> 00:03:39,445
+found, and simulation stops at once
+with a clear message.
+
+53
+00:03:39,800 --> 00:03:45,274
+Then the whole logic of the module is one line.
+On a clock edge, if enable is high,
+
+54
+00:03:45,274 --> 00:03:47,979
+register q takes the word at the address.
+
+55
+00:03:48,334 --> 00:03:53,554
+Length and code are just slices of q. So the
+outputs come straight from a flip flop.
+
+56
+00:03:54,300 --> 00:03:59,539
+Let us clock the real six by two test image
+through it. These are clocks six to
+
+57
+00:03:59,539 --> 00:04:03,518
+fifteen of the encoder trace in the
+micro architecture spec.
+
+58
+00:04:03,867 --> 00:04:09,902
+The run counter hands over the four runs in
+clocks six, nine, thirteen and fourteen.
+
+59
+00:04:09,902 --> 00:04:14,356
+Enable is high exactly then, and the
+address is the run value.
+
+60
+00:04:14,700 --> 00:04:20,223
+Address one hundred is presented in clock six.
+At the rising edge that ends clock
+
+61
+00:04:20,223 --> 00:04:25,815
+six, q loads the word, so the answer appears in
+clock seven. One cycle of latency.
+
+62
+00:04:26,167 --> 00:04:31,979
+In clocks seven and eight enable is low, and q
+simply holds its value. Nothing is
+
+63
+00:04:31,979 --> 00:04:33,557
+read, nothing toggles.
+
+64
+00:04:33,900 --> 00:04:39,570
+The same happens for one hundred two, fifty and
+fifty one. The last two arrive back
+
+65
+00:04:39,570 --> 00:04:41,825
+to back, and so do their answers.
+
+66
+00:04:42,167 --> 00:04:47,028
+But a held word looks just like a new one. That
+is what out valid is for. enc huff
+
+67
+00:04:47,028 --> 00:04:51,711
+registers it on the same edge, so it is high
+only in the cycle after each read.
+
+68
+00:04:52,067 --> 00:04:57,603
+In clock seven, the value code from this ROM and
+the length code from its C partner
+
+69
+00:04:57,603 --> 00:05:03,205
+go to E four. They become the first stream bytes,
+C F and six six, exactly as in the
+
+70
+00:05:03,205 --> 00:05:04,139
+golden stream.
+
+71
+00:05:05,000 --> 00:05:11,391
+Why a synchronous read? An F P G A block RAM, or
+a compiled A S I C ROM, can only be
+
+72
+00:05:11,391 --> 00:05:13,369
+read through a clock edge.
+
+73
+00:05:13,733 --> 00:05:18,594
+An asynchronous table would become a large logic
+array, and you would still want a
+
+74
+00:05:18,594 --> 00:05:19,661
+register after it.
+
+75
+00:05:20,000 --> 00:05:25,522
+Here the ROM register is the pipeline register
+of stage E three. There is no extra
+
+76
+00:05:25,522 --> 00:05:27,408
+flop, and so no extra cycle.
+
+77
+00:05:27,767 --> 00:05:33,386
+And stalls come for free. When the next stage is
+not ready, advance is low, so en is
+
+78
+00:05:33,386 --> 00:05:36,865
+low, and the ROM holds its answer
+until it is taken.
+
+79
+00:05:37,200 --> 00:05:42,691
+The front end testbench runs stages one to
+three on all fifty six golden vectors,
+
+80
+00:05:42,691 --> 00:05:47,978
+with random stalls, and checks every payload
+byte. A wrong ROM line, or a lost
+
+81
+00:05:47,978 --> 00:05:49,266
+stall, cannot hide.
+
+82
+00:05:50,000 --> 00:05:53,084
+So huff rom is small, but it
+carries the whole code book.
+
+83
+00:05:53,433 --> 00:05:57,566
+Each file line is a symbol: a length and
+a right aligned code word.
+
+84
+00:05:57,900 --> 00:06:02,197
+Four tables answer the value and the length,
+with the predictor off or on.
+
+85
+00:06:02,533 --> 00:06:07,927
+And the read takes one clock: the address in one
+cycle, the code in the next, held
+
+86
+00:06:07,927 --> 00:06:10,032
+for as long as enable stays low.
+
+87
+00:06:10,367 --> 00:06:15,069
+Next, stages four and five, where these
+code words are packed into bytes.

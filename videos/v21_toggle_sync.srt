@@ -1,0 +1,289 @@
+1
+00:00:00,000 --> 00:00:05,443
+Software starts a frame by writing START. In
+the register clock, that is a pulse
+
+2
+00:00:05,443 --> 00:00:07,552
+exactly one p clock cycle long.
+
+3
+00:00:07,900 --> 00:00:13,479
+The core clock is faster. Pass that pulse
+through two flops, and the core sees it
+
+4
+00:00:13,479 --> 00:00:17,405
+for two or three of its cycles,
+here two, instead of one.
+
+5
+00:00:17,767 --> 00:00:23,600
+From fast to slow, as video twelve showed, it
+can be missed entirely. Toggle sync
+
+6
+00:00:23,600 --> 00:00:26,336
+delivers exactly one pulse either way.
+
+7
+00:00:26,700 --> 00:00:32,034
+The ports come in two groups: a clock, reset
+and pulse on the source side, and a
+
+8
+00:00:32,034 --> 00:00:35,167
+clock, reset and pulse on the
+destination side.
+
+9
+00:00:35,533 --> 00:00:41,311
+Step one, in the source clock: each pulse flips
+a single flop, tgl. One pulse, one
+
+10
+00:00:41,311 --> 00:00:42,439
+change of level.
+
+11
+00:00:42,800 --> 00:00:48,209
+Step two: that level crosses with the two flop
+synchronizer from the last video,
+
+12
+00:00:48,209 --> 00:00:49,088
+giving tgl_s.
+
+13
+00:00:49,433 --> 00:00:55,610
+Step three: one more flop keeps a copy one
+cycle older, tgl_d. And the XOR of the
+
+14
+00:00:55,610 --> 00:00:59,499
+two is one exactly when the
+level has just changed.
+
+15
+00:00:59,833 --> 00:01:05,831
+As gates: in the source domain, an enabled flop
+whose output, inverted, feeds back
+
+16
+00:01:05,831 --> 00:01:10,805
+into its own input. The pulse is its
+enable, so each pulse flips it.
+
+17
+00:01:11,166 --> 00:01:18,245
+Across the border, the sync_2ff instance:
+meta, then tgl_s, on the destination
+
+18
+00:01:18,245 --> 00:01:18,789
+clock.
+
+19
+00:01:19,133 --> 00:01:22,988
+Then tgl_d, and an XOR gate
+comparing the two.
+
+20
+00:01:23,333 --> 00:01:28,632
+Clock one pulse through. The toggle flop goes
+from zero to one, and that edge walks
+
+21
+00:01:28,632 --> 00:01:31,696
+along the chain, one flop per
+destination clock.
+
+22
+00:01:32,000 --> 00:01:38,476
+While tgl_s is already one but tgl_d is still
+zero, they differ, and the XOR outputs
+
+23
+00:01:38,476 --> 00:01:42,484
+a one. That window is exactly one
+destination cycle.
+
+24
+00:01:42,833 --> 00:01:48,409
+Now with real numbers, from simulating the file
+with the clocks of the top level
+
+25
+00:01:48,409 --> 00:01:54,124
+test: p clock thirteen nanoseconds, core clock
+five. START is high for one p clock
+
+26
+00:01:54,124 --> 00:01:54,542
+cycle.
+
+27
+00:01:54,900 --> 00:01:59,965
+At the p clock edge at forty five and a half,
+the toggle flop sees the pulse and
+
+28
+00:01:59,965 --> 00:02:00,344
+flips.
+
+29
+00:02:00,700 --> 00:02:04,842
+Two nanoseconds later a core clock
+edge copies it into meta.
+
+30
+00:02:05,200 --> 00:02:11,784
+At fifty two and a half, tgl_s turns one,
+while tgl_d is still zero: the pulse
+
+31
+00:02:11,784 --> 00:02:12,375
+starts.
+
+32
+00:02:12,733 --> 00:02:18,540
+At fifty seven and a half, tgl_d catches up and
+it ends. Exactly one core cycle, two
+
+33
+00:02:18,540 --> 00:02:21,028
+core edges after the toggle flipped.
+
+34
+00:02:21,366 --> 00:02:26,170
+The next START flips the toggle back to zero.
+The XOR does not care about the
+
+35
+00:02:26,170 --> 00:02:27,979
+direction, so it fires again.
+
+36
+00:02:28,333 --> 00:02:34,141
+The opposite direction carries events.
+quadpix_cdc detects the rising edge of done
+
+37
+00:02:34,141 --> 00:02:38,390
+and of error in the core clock, a
+pulse one core cycle long.
+
+38
+00:02:38,733 --> 00:02:44,439
+Fast to slow: the event lasts five nanoseconds,
+far shorter than a p clock period.
+
+39
+00:02:44,439 --> 00:02:48,196
+But it flips the toggle, and the
+toggle stays flipped.
+
+40
+00:02:48,533 --> 00:02:53,879
+So p clock has all the time it needs. At fifty
+eight and a half the event appears,
+
+41
+00:02:53,879 --> 00:02:58,376
+and it lasts exactly one p clock cycle,
+until seventy one and a half.
+
+42
+00:02:58,733 --> 00:03:04,499
+These events set the interrupt status. A done
+level alone could be missed: a tiny
+
+43
+00:03:04,499 --> 00:03:08,343
+frame keeps done low for less than
+one p clock period.
+
+44
+00:03:08,700 --> 00:03:13,882
+Two rules come with it. First, pulses must be
+a few destination cycles apart.
+
+45
+00:03:14,233 --> 00:03:19,795
+Here, two events on back to back core cycles.
+The toggle goes up and straight back
+
+46
+00:03:19,795 --> 00:03:25,221
+down, between two p clock edges, and p clock
+never sees a change. Both are lost.
+
+47
+00:03:25,567 --> 00:03:30,878
+In QuadPix this never happens. Software writes
+START and soft reset at most once per
+
+48
+00:03:30,878 --> 00:03:35,431
+frame, and done and error each rise once
+per frame, each through its own
+
+49
+00:03:35,431 --> 00:03:36,253
+synchronizer.
+
+50
+00:03:36,600 --> 00:03:42,367
+Second rule, which the header does not state:
+reset both sides together. Here, after
+
+51
+00:03:42,367 --> 00:03:44,358
+one START, the toggle is one.
+
+52
+00:03:44,700 --> 00:03:50,172
+Now reset only the destination side. Its flops go
+to zero, but the toggle stays one.
+
+53
+00:03:50,533 --> 00:03:55,810
+After the release, the synchronizer picks the
+one up again, the XOR sees a change,
+
+54
+00:03:55,810 --> 00:03:58,320
+and out comes a pulse that nobody sent.
+
+55
+00:03:58,667 --> 00:04:04,388
+In QuadPix the two sides are reset from two
+different pins, presetn and aresetn. The
+
+56
+00:04:04,388 --> 00:04:09,427
+tests always drive both together, so
+resetting only one is worth checking.
+
+57
+00:04:09,767 --> 00:04:15,253
+To sum up: turn the pulse into a level, cross the
+level with two flops, and recreate
+
+58
+00:04:15,253 --> 00:04:17,670
+the pulse with an XOR of two samples.
+
+59
+00:04:18,034 --> 00:04:24,243
+Out comes exactly one destination cycle, two to
+three cycles later. QuadPix uses
+
+60
+00:04:24,243 --> 00:04:30,531
+eight: start and soft reset going in, done and
+error events coming out. Next: the
+
+61
+00:04:30,531 --> 00:04:32,006
+reset synchronizer.

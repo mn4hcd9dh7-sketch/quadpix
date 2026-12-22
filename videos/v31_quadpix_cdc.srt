@@ -1,0 +1,406 @@
+1
+00:00:00,000 --> 00:00:05,541
+The register file lives on P clock. The
+engines live on the core clock. The two
+
+2
+00:00:05,541 --> 00:00:07,014
+clocks are unrelated.
+
+3
+00:00:07,367 --> 00:00:13,470
+Every control bit that passes between them goes
+through one small file, quadpix c d
+
+4
+00:00:13,470 --> 00:00:15,235
+c, sixty one lines long.
+
+5
+00:00:15,600 --> 00:00:20,654
+One trap before we start. Inside this file the
+core clock is called A clock, a name
+
+6
+00:00:20,654 --> 00:00:24,490
+left from the first version. The top
+level wires it to C clock.
+
+7
+00:00:24,833 --> 00:00:29,822
+The video about clock crossing explained the
+tools. This one shows which bit uses
+
+8
+00:00:29,822 --> 00:00:31,054
+which tool, and why.
+
+9
+00:00:31,800 --> 00:00:37,245
+Here is the complete list. From P clock to the
+core: four pulses, start and soft
+
+10
+00:00:37,245 --> 00:00:41,193
+reset for each engine, each through
+a toggle synchronizer.
+
+11
+00:00:41,533 --> 00:00:45,789
+And two enable levels, each through a
+plain two flop synchronizer.
+
+12
+00:00:46,133 --> 00:00:52,471
+Back to P clock: nine status levels, busy, done,
+error and gated for both engines,
+
+13
+00:00:52,471 --> 00:00:56,026
+plus expanded for the encoder.
+Two flops each.
+
+14
+00:00:56,367 --> 00:01:02,232
+And four events: done rose and error rose,
+for each engine, carried by toggle
+
+15
+00:01:02,232 --> 00:01:03,298
+synchronizers.
+
+16
+00:01:03,633 --> 00:01:08,375
+Some signals are not synchronized at all: the
+configuration going down, and the
+
+17
+00:01:08,375 --> 00:01:11,136
+results coming up. We will see
+why at the end.
+
+18
+00:01:11,500 --> 00:01:16,885
+In total nineteen synchronizers, fifty eight
+flip flops. That is the whole file.
+
+19
+00:01:17,633 --> 00:01:22,578
+The code for the downward direction is seven
+lines: four toggle synchronizers and
+
+20
+00:01:22,578 --> 00:01:24,226
+two two flop synchronizers.
+
+21
+00:01:24,566 --> 00:01:29,301
+Each toggle synchronizer has its source on P
+clock and its destination on the core
+
+22
+00:01:29,301 --> 00:01:31,264
+clock, with each side's own reset.
+
+23
+00:01:31,600 --> 00:01:36,499
+But wait. The core clock is usually the
+faster one. Why not simply pass start
+
+24
+00:01:36,499 --> 00:01:37,644
+through two flops?
+
+25
+00:01:39,366 --> 00:01:45,131
+Because a pulse one P clock long lasts several
+core clocks. Two flops would hand the
+
+26
+00:01:45,131 --> 00:01:48,013
+core a start several cycles long, not one.
+
+27
+00:01:48,366 --> 00:01:53,950
+The toggle synchronizer gives exactly one core
+clock pulse per write, whichever
+
+28
+00:01:53,950 --> 00:01:55,080
+clock is faster.
+
+29
+00:01:55,933 --> 00:02:00,703
+The enables are different. They are levels that
+software leaves alone for a long
+
+30
+00:02:00,703 --> 00:02:02,909
+time, so two flops are exactly right.
+
+31
+00:02:03,667 --> 00:02:08,414
+Here is a start crossing, simulated on the real
+code, with P clock at twenty five
+
+32
+00:02:08,414 --> 00:02:11,344
+megahertz and the core at one
+hundred twenty five.
+
+33
+00:02:11,700 --> 00:02:15,638
+The register file sends a start
+pulse, one P clock long.
+
+34
+00:02:16,000 --> 00:02:21,668
+At the next P clock edge, the toggle flips. It is
+a level now, and it stays flipped.
+
+35
+00:02:22,034 --> 00:02:28,132
+On the core side it passes two flops. The
+second one, t g l s, changes two core
+
+36
+00:02:28,132 --> 00:02:29,059
+edges later.
+
+37
+00:02:29,400 --> 00:02:31,950
+One more flop delays it by a
+single core clock.
+
+38
+00:02:32,300 --> 00:02:37,944
+Where the two differ, their exclusive or is
+high: exactly one core clock of start,
+
+39
+00:02:37,944 --> 00:02:40,973
+eleven nanoseconds after the
+toggle flipped.
+
+40
+00:02:41,933 --> 00:02:48,343
+Now the way back. Nine status levels, nine two
+flop synchronizers, on P clock with P
+
+41
+00:02:48,343 --> 00:02:48,800
+reset.
+
+42
+00:02:49,166 --> 00:02:55,491
+These are the bits software sees in STATUS:
+busy, done, error, gated and expanded.
+
+43
+00:02:55,833 --> 00:03:01,152
+A level is safe to sample a little late. But
+what if it changes twice, between two
+
+44
+00:03:01,152 --> 00:03:02,254
+edges of P clock?
+
+45
+00:03:03,967 --> 00:03:08,731
+That happens with a tiny frame. Here the engine
+is busy for just two core clocks,
+
+46
+00:03:08,731 --> 00:03:10,614
+and done drops for the same two.
+
+47
+00:03:10,967 --> 00:03:16,519
+P clock samples only at its own edges. The edge
+before the frame and the edge after
+
+48
+00:03:16,519 --> 00:03:17,590
+it both miss it.
+
+49
+00:03:17,934 --> 00:03:23,352
+So on the P clock side, busy never rises and
+done never falls. As far as STATUS can
+
+50
+00:03:23,352 --> 00:03:24,854
+tell, nothing happened.
+
+51
+00:03:25,200 --> 00:03:30,510
+Without help, no interrupt would come, and the
+pending start in the register file
+
+52
+00:03:30,510 --> 00:03:35,230
+would never end. The micro-architecture
+spec lists this as risk R seven.
+
+53
+00:03:35,967 --> 00:03:41,389
+The fix is the last twelve lines of the file.
+Instead of trusting the levels, the
+
+54
+00:03:41,389 --> 00:03:44,468
+core clock side detects the
+moment done rises.
+
+55
+00:03:44,834 --> 00:03:50,519
+A register keeps last cycle's done and error
+bits. Now, and not before, is a rise.
+
+56
+00:03:50,867 --> 00:03:56,661
+Each rise is a pulse, so it crosses with a
+toggle synchronizer, one per event, from
+
+57
+00:03:56,661 --> 00:03:58,476
+the core clock to P clock.
+
+58
+00:03:58,834 --> 00:04:04,560
+And the four outputs become the events that set
+IRQ STATUS and end a pending start.
+
+59
+00:04:05,400 --> 00:04:06,837
+Back to the tiny frame.
+
+60
+00:04:07,200 --> 00:04:13,200
+When done comes back, rise is high for one core
+clock, and the event toggle flips.
+
+61
+00:04:13,200 --> 00:04:14,371
+That flip stays.
+
+62
+00:04:14,734 --> 00:04:20,333
+P clock cannot miss a level that stays. Two P
+clock edges later, it has crossed.
+
+63
+00:04:20,667 --> 00:04:25,455
+And out comes the done event: one P clock long,
+even though STATUS never saw the
+
+64
+00:04:25,455 --> 00:04:26,233
+frame at all.
+
+65
+00:04:27,167 --> 00:04:30,305
+Now the signals that are not
+crossed. The header says why.
+
+66
+00:04:30,667 --> 00:04:35,636
+The configuration cannot change while the engine
+is busy, the register file's lock
+
+67
+00:04:35,636 --> 00:04:38,485
+makes sure, and the engine
+samples it at start.
+
+68
+00:04:38,834 --> 00:04:43,919
+The results hold still while done or error is
+set, which is when software reads
+
+69
+00:04:43,919 --> 00:04:44,241
+them.
+
+70
+00:04:44,600 --> 00:04:49,242
+And they are many bits wide. Bit by bit
+through flops, the bits could arrive in
+
+71
+00:04:49,242 --> 00:04:52,944
+different cycles, which would be worse
+than not syncing at all.
+
+72
+00:04:53,800 --> 00:04:58,522
+One rule comes with the toggle synchronizer:
+two pulses on the same one must be
+
+73
+00:04:58,522 --> 00:05:00,734
+about three destination clocks apart.
+
+74
+00:05:01,100 --> 00:05:05,891
+For start, the lock guarantees it: a second
+start is rejected until the first one
+
+75
+00:05:05,891 --> 00:05:06,719
+has been seen.
+
+76
+00:05:07,067 --> 00:05:12,042
+In synthesis, the synchronizer flops are kept
+side by side, and their inputs are
+
+77
+00:05:12,042 --> 00:05:13,348
+excluded from timing.
+
+78
+00:05:13,700 --> 00:05:19,358
+And the control test runs five tiny frames with
+a slow P clock. With the old level
+
+79
+00:05:19,358 --> 00:05:23,015
+only code, none of them
+interrupted. Now all five do.
+
+80
+00:05:23,767 --> 00:05:25,985
+So, the crossing file in four lines.
+
+81
+00:05:26,334 --> 00:05:31,389
+Levels, the enables down and nine status
+bits up, go through two flops.
+
+82
+00:05:31,734 --> 00:05:36,720
+Pulses, start and soft reset, go through
+toggle synchronizers, so the core gets
+
+83
+00:05:36,720 --> 00:05:37,857
+exactly one pulse.
+
+84
+00:05:38,200 --> 00:05:44,258
+Events, done or error rising, are detected in the
+core clock and carried as toggles,
+
+85
+00:05:44,258 --> 00:05:46,566
+so even a tiny frame interrupts.
+
+86
+00:05:46,900 --> 00:05:51,138
+And the configuration and the results are not
+crossed at all: the protocol holds
+
+87
+00:05:51,138 --> 00:05:52,780
+them still while they are used.

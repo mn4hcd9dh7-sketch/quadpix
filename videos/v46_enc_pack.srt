@@ -1,0 +1,412 @@
+1
+00:00:00,000 --> 00:00:04,833
+The last two stages of the encoder share one
+file. They take the code words from the
+
+2
+00:00:04,833 --> 00:00:07,249
+Huffman stage and build the output stream.
+
+3
+00:00:07,600 --> 00:00:12,428
+For the reference image there are four runs.
+Their code words are thirteen,
+
+4
+00:00:12,428 --> 00:00:14,746
+thirteen, twelve and nine bits long.
+
+5
+00:00:15,100 --> 00:00:20,809
+But the stream speaks in bytes, four per bus
+word. Out come fourteen bytes: an eight
+
+6
+00:00:20,809 --> 00:00:24,955
+byte header, then the forty seven
+bits packed into six bytes.
+
+7
+00:00:25,300 --> 00:00:30,554
+That is enc pack: a bit accumulator, a header,
+and the bookkeeping for the very last
+
+8
+00:00:30,554 --> 00:00:30,867
+word.
+
+9
+00:00:31,633 --> 00:00:37,022
+The ports come in four groups. First, start
+and the frame configuration: step,
+
+10
+00:00:37,022 --> 00:00:40,200
+predictor, width, height, and
+the pixel count.
+
+11
+00:00:40,533 --> 00:00:45,711
+Second, the two code words from E three, each a
+length and a right aligned code.
+
+12
+00:00:46,066 --> 00:00:52,275
+Third, the stream to the output FIFO: thirty two
+bits of data, four keep bits, one
+
+13
+00:00:52,275 --> 00:00:53,713
+per byte, and last.
+
+14
+00:00:54,066 --> 00:00:59,767
+And fourth, status for the controller and the
+registers: a byte count, an expanded
+
+15
+00:00:59,767 --> 00:01:00,809
+flag, and done.
+
+16
+00:01:01,166 --> 00:01:07,040
+Inside, all the state fits in seven lines: one
+pair register for E four, a sixty
+
+17
+00:01:07,040 --> 00:01:11,519
+four bit accumulator, its fill count,
+and three control bits.
+
+18
+00:01:12,167 --> 00:01:16,957
+Stage E four does one thing: it glues
+the two code words into one.
+
+19
+00:01:17,300 --> 00:01:22,780
+Take the first run, one hundred, three times.
+Its value code has nine bits, its
+
+20
+00:01:22,780 --> 00:01:23,960
+length code four.
+
+21
+00:01:24,300 --> 00:01:29,096
+Shift the value code left by the length of the
+length code, and OR the length code
+
+22
+00:01:29,096 --> 00:01:31,728
+in. The value code comes
+first in the stream.
+
+23
+00:01:32,067 --> 00:01:36,986
+The result is stored right aligned in a
+thirty bit register, with its length,
+
+24
+00:01:36,986 --> 00:01:38,328
+thirteen, next to it.
+
+25
+00:01:38,667 --> 00:01:43,311
+Each code is at most fifteen bits, so a pair
+is at most thirty. Remember that
+
+26
+00:01:43,311 --> 00:01:43,734
+number.
+
+27
+00:01:44,400 --> 00:01:50,143
+Stage E five owns a sixty four bit accumulator,
+drawn here as two rows of thirty
+
+28
+00:01:50,143 --> 00:01:55,742
+two. The first bit of the stream always sits
+at the top left, bit sixty three.
+
+29
+00:01:56,100 --> 00:01:59,135
+Fill counts the valid bits. It
+starts at zero.
+
+30
+00:01:59,500 --> 00:02:04,699
+In clock eleven the first pair waits in E four.
+On the edge it is placed right after
+
+31
+00:02:04,699 --> 00:02:07,360
+the filled part, and fill
+becomes thirteen.
+
+32
+00:02:07,700 --> 00:02:13,059
+The second pair follows in clock fourteen,
+right behind it. Fill is twenty six.
+
+33
+00:02:13,400 --> 00:02:17,402
+The third pair arrives in clock eighteen.
+Fill jumps to thirty eight.
+
+34
+00:02:17,767 --> 00:02:23,083
+Now the whole top row is valid: thirty two
+bits, a complete stream word. Fill at
+
+35
+00:02:23,083 --> 00:02:25,342
+least thirty two raises out valid.
+
+36
+00:02:26,100 --> 00:02:32,250
+Clock nineteen is the busiest one. The word is
+leaving, and at the same moment the
+
+37
+00:02:32,250 --> 00:02:35,475
+last pair, nine bits, is
+waiting in E four.
+
+38
+00:02:35,833 --> 00:02:41,608
+The R T L handles both in one edge. First it
+computes the state as if the word had
+
+39
+00:02:41,608 --> 00:02:42,524
+already left.
+
+40
+00:02:42,867 --> 00:02:48,895
+Fill prime is fill minus thirty two, which is
+six. Acc prime is the accumulator
+
+41
+00:02:48,895 --> 00:02:54,542
+shifted left by thirty two: the top row goes
+out, the bottom row moves up.
+
+42
+00:02:54,900 --> 00:03:00,940
+Then the new pair is shifted to sit right after
+those six bits. The shift is sixty
+
+43
+00:03:00,940 --> 00:03:03,887
+four, minus six, minus nine: forty nine.
+
+44
+00:03:04,233 --> 00:03:09,370
+An OR merges them. Fill becomes fifteen, and
+because this pair carried the last
+
+45
+00:03:09,370 --> 00:03:10,866
+flag, last seen is set.
+
+46
+00:03:11,600 --> 00:03:17,771
+Which way round do the bytes go on the bus? The
+stream is a sequence of bytes, and
+
+47
+00:03:17,771 --> 00:03:22,361
+the first one is acc bits sixty three
+down to fifty six, C F.
+
+48
+00:03:22,700 --> 00:03:28,595
+A X I stream puts the first byte in lane zero,
+the low byte of the data bus. So line
+
+49
+00:03:28,595 --> 00:03:31,191
+seventy five reverses the byte order.
+
+50
+00:03:31,533 --> 00:03:37,405
+As a number the word reads two eight, eight
+three, six six, C F. Inside a byte, the
+
+51
+00:03:37,405 --> 00:03:40,093
+first bit is the most significant one.
+
+52
+00:03:40,733 --> 00:03:45,525
+Before any payload, two header words. Start,
+the frame start pulse from the
+
+53
+00:03:45,525 --> 00:03:48,336
+controller, sets the header
+counter to zero.
+
+54
+00:03:48,700 --> 00:03:54,475
+With header count zero, the word is the magic Q
+P, version two, and the high byte of
+
+55
+00:03:54,475 --> 00:03:58,118
+the width. The trace shows it
+leaving in clock three.
+
+56
+00:03:58,466 --> 00:04:03,632
+Then the rest of the width, the height, and the
+mode byte, which holds the predictor
+
+57
+00:04:03,632 --> 00:04:08,243
+bit and the step code. Here six by two, step
+one, predictor off: mode zero.
+
+58
+00:04:08,600 --> 00:04:13,813
+While the header goes out, E five takes no pairs.
+Each pop moves the counter on, and
+
+59
+00:04:13,813 --> 00:04:15,798
+at two the payload phase begins.
+
+60
+00:04:16,433 --> 00:04:21,545
+Back to the end of the frame. In clock twenty,
+fill is fifteen. That is less than a
+
+61
+00:04:21,545 --> 00:04:24,993
+word, but last seen is set, so out
+valid is high anyway.
+
+62
+00:04:25,333 --> 00:04:30,472
+And because fill is at most thirty two, this word
+is the last one. Out last is high.
+
+63
+00:04:30,833 --> 00:04:37,212
+How many bytes are real? Fifteen bits round up
+to two bytes. So keep is zero zero
+
+64
+00:04:37,212 --> 00:04:39,417
+one one: lanes zero and one.
+
+65
+00:04:39,766 --> 00:04:45,702
+The fifteen bits, plus one zero bit of padding,
+give the bytes six A and eight C.
+
+66
+00:04:45,702 --> 00:04:47,827
+The two empty lanes are zero.
+
+67
+00:04:48,166 --> 00:04:53,502
+When that word is taken, fin is set, done pulses
+for one clock, and the byte counter
+
+68
+00:04:53,502 --> 00:04:55,852
+stops at fourteen, the golden length.
+
+69
+00:04:56,200 --> 00:05:01,436
+Note the test is fill at most thirty two, not
+less than. If exactly thirty two bits
+
+70
+00:05:01,436 --> 00:05:05,914
+are left, they go out as one full last
+word, and no empty word follows.
+
+71
+00:05:06,667 --> 00:05:12,341
+Why sixty four bits? E five adds a pair only
+when fill prime is thirty one or less.
+
+72
+00:05:12,341 --> 00:05:17,811
+Plus at most thirty bits, that is sixty one.
+The accumulator can never overflow.
+
+73
+00:05:18,167 --> 00:05:23,864
+That rule is e five take: the fill is below
+thirty two, or a word leaves in this
+
+74
+00:05:23,864 --> 00:05:29,561
+same clock. If the output is stalled with a
+full word, the pair waits in E four.
+
+75
+00:05:29,900 --> 00:05:35,705
+And this is critical path three of the design:
+from fill, through fill prime and the
+
+76
+00:05:35,705 --> 00:05:40,750
+shift amount, a sixty four bit barrel
+shifter, the OR, and back into acc.
+
+77
+00:05:41,100 --> 00:05:46,579
+One more status bit. Expanded is set, and stays
+set, if the stream grows longer than
+
+78
+00:05:46,579 --> 00:05:51,733
+the raw image plus its header. Here fourteen
+bytes is fine. Raw mode would give
+
+79
+00:05:51,733 --> 00:05:54,016
+exactly twenty, still not expanded.
+
+80
+00:05:54,767 --> 00:05:55,644
+So, enc pack.
+
+81
+00:05:56,000 --> 00:05:59,886
+E four glues the two code words of a
+pair into at most thirty bits.
+
+82
+00:06:00,234 --> 00:06:05,317
+E five drops them into a sixty four bit
+accumulator, right behind the bits already
+
+83
+00:06:05,317 --> 00:06:05,689
+there.
+
+84
+00:06:06,034 --> 00:06:11,010
+Words leave from the top, header first, with
+the bytes swapped into stream order.
+
+85
+00:06:11,367 --> 00:06:16,763
+And the last word says how many of its bytes are
+real, carries TLAST, and ends the
+
+86
+00:06:16,763 --> 00:06:17,158
+frame.
+
+87
+00:06:17,500 --> 00:06:21,707
+And those fourteen bytes wait in the
+output FIFO, ready to be read.

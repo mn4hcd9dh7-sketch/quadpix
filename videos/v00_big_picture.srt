@@ -1,0 +1,479 @@
+1
+00:00:00,000 --> 00:00:03,271
+Every pixel of a grayscale image
+costs eight bits.
+
+2
+00:00:03,633 --> 00:00:06,374
+But look closely at a small
+patch of a real image.
+
+3
+00:00:06,733 --> 00:00:11,037
+Neighbours are almost the same gray, so most of
+those bits repeat what we already
+
+4
+00:00:11,037 --> 00:00:11,303
+know.
+
+5
+00:00:11,667 --> 00:00:16,964
+QuadPix is a hardware accelerator that removes
+that repetition, at one pixel per
+
+6
+00:00:16,964 --> 00:00:17,361
+clock.
+
+7
+00:00:17,700 --> 00:00:21,165
+How does it do that, and which file of
+the RTL does each part?
+
+8
+00:00:22,467 --> 00:00:24,850
+Take one row of eight pixels
+from an image.
+
+9
+00:00:25,200 --> 00:00:27,907
+Stored as it is, that is sixty four bits.
+
+10
+00:00:28,267 --> 00:00:33,304
+Instead of sending each pixel, the encoder first
+guesses it from its left neighbour.
+
+11
+00:00:33,667 --> 00:00:37,955
+The first pixel of a row has no left
+neighbour, so its guess is zero.
+
+12
+00:00:38,700 --> 00:00:42,960
+What the encoder keeps is the residual:
+the pixel minus its guess.
+
+13
+00:00:43,300 --> 00:00:44,813
+Look how many zeros appear.
+
+14
+00:00:45,167 --> 00:00:49,280
+The edge in the image gives one large
+residual, minus fifty two.
+
+15
+00:00:49,634 --> 00:00:55,013
+Hardware keeps every symbol in one byte, so
+minus fifty two is stored modulo two
+
+16
+00:00:55,013 --> 00:00:57,905
+hundred fifty six, as two
+hundred and four.
+
+17
+00:00:58,267 --> 00:01:04,905
+In the RTL, this whole step is one stage,
+called E one, in the file enc pred q.
+
+18
+00:01:05,767 --> 00:01:09,780
+Next, equal symbols next to each
+other are merged into runs.
+
+19
+00:01:10,134 --> 00:01:14,686
+Each run becomes a pair: a value, and
+how many times it repeats.
+
+20
+00:01:15,034 --> 00:01:21,194
+Six pairs for eight pixels. That is stage
+E two, in the file enc R L E.
+
+21
+00:01:21,534 --> 00:01:26,742
+Then every value and every length gets a
+Huffman code, read from a fixed table in
+
+22
+00:01:26,742 --> 00:01:27,000
+ROM.
+
+23
+00:01:27,334 --> 00:01:31,250
+Zero, by far the most common
+residual, costs just two bits.
+
+24
+00:01:31,600 --> 00:01:35,550
+The first pixel of the row is a rare
+value, so it costs fourteen.
+
+25
+00:01:35,900 --> 00:01:39,329
+In total, forty five bits
+instead of sixty four.
+
+26
+00:01:40,267 --> 00:01:42,963
+Here are the bytes the chip really
+sends for this row.
+
+27
+00:01:43,300 --> 00:01:49,210
+An eight byte header comes first: the letters Q
+and P, version two, the width, the
+
+28
+00:01:49,210 --> 00:01:50,724
+height, and the mode.
+
+29
+00:01:51,067 --> 00:01:54,597
+Then the forty five payload bits,
+padded to a whole byte.
+
+30
+00:01:54,934 --> 00:01:59,677
+Notice the trap: for such a tiny frame,
+fourteen bytes is more than the eight we
+
+31
+00:01:59,677 --> 00:02:00,448
+started with.
+
+32
+00:02:00,800 --> 00:02:06,010
+The chip reports that as an expanded frame, and
+software can resend it in raw mode
+
+33
+00:02:06,010 --> 00:02:06,519
+instead.
+
+34
+00:02:07,467 --> 00:02:12,285
+On real images it pays off. Over two hundred
+and ten test images, lossless coding
+
+35
+00:02:12,285 --> 00:02:14,665
+shrinks them about two and a half times.
+
+36
+00:02:15,000 --> 00:02:18,290
+And two more modes go further, to
+more than three times.
+
+37
+00:02:19,133 --> 00:02:24,194
+Those two modes use a quantizer: it trades a
+tiny error for many more zeros.
+
+38
+00:02:24,533 --> 00:02:30,375
+Take the edge pixel again. At step three, the
+residual minus fifty two is divided by
+
+39
+00:02:30,375 --> 00:02:33,017
+three and rounded, to minus seventeen.
+
+40
+00:02:33,366 --> 00:02:39,084
+The decoder rebuilds the pixel as the guess, one
+hundred and two, plus three times
+
+41
+00:02:39,084 --> 00:02:40,966
+minus seventeen: fifty one.
+
+42
+00:02:41,300 --> 00:02:46,937
+The true pixel was fifty, so the error is one
+gray level. Step three never makes it
+
+43
+00:02:46,937 --> 00:02:48,091
+larger than that.
+
+44
+00:02:48,433 --> 00:02:53,511
+Now the subtle part. The next pixel is predicted
+from its left neighbour. From the
+
+45
+00:02:53,511 --> 00:02:55,802
+true fifty, or the rebuilt fifty one?
+
+46
+00:02:58,033 --> 00:03:04,009
+From fifty one. The decoder never sees the true
+pixel, so the encoder must guess
+
+47
+00:03:04,009 --> 00:03:06,250
+exactly like the decoder does.
+
+48
+00:03:07,200 --> 00:03:11,081
+So the encoder contains the decoder's
+rebuild step, in a loop.
+
+49
+00:03:11,433 --> 00:03:16,616
+Because both sides predict from the same rebuilt
+pixels, errors never pile up along
+
+50
+00:03:16,616 --> 00:03:16,990
+a row.
+
+51
+00:03:17,333 --> 00:03:22,318
+The trip around this loop must fit in one
+clock. It is the first critical path of
+
+52
+00:03:22,318 --> 00:03:22,995
+the design.
+
+53
+00:03:23,333 --> 00:03:27,959
+Step four is the same loop with a coarser
+step, and an error of at most two.
+
+54
+00:03:28,800 --> 00:03:33,584
+Now the hardware. This is the block diagram
+from the architecture specification.
+
+55
+00:03:33,933 --> 00:03:38,545
+A control band on top, the encoder chain in the
+middle, the decoder chain below.
+
+56
+00:03:39,500 --> 00:03:45,165
+Let us redraw it as a chip. Software talks to it
+over A P B: it writes the mode, the
+
+57
+00:03:45,165 --> 00:03:47,053
+image size, and a start bit.
+
+58
+00:03:47,400 --> 00:03:52,453
+Behind the registers sit the clock crossing and
+the clock control, which start, stop
+
+59
+00:03:52,453 --> 00:03:53,776
+and reset the engines.
+
+60
+00:03:54,133 --> 00:03:59,774
+Pixels arrive on an A X I stream port, four
+pixels in every thirty two bit beat.
+
+61
+00:04:00,133 --> 00:04:05,315
+The encoder takes them from a FIFO, and its
+compressed bytes leave through a second
+
+62
+00:04:05,315 --> 00:04:05,627
+port.
+
+63
+00:04:05,967 --> 00:04:11,234
+The decoder is a separate engine with its own two
+ports, so both can run at the same
+
+64
+00:04:11,234 --> 00:04:11,548
+time.
+
+65
+00:04:11,900 --> 00:04:16,075
+When a frame is finished, the registers
+raise an interrupt line.
+
+66
+00:04:16,433 --> 00:04:21,949
+Each block is one or more R T L files, and the
+file quadpix top wires them all
+
+67
+00:04:21,949 --> 00:04:22,585
+together.
+
+68
+00:04:23,433 --> 00:04:28,347
+Inside, the encoder is a pipeline of six
+stages, E zero to E five.
+
+69
+00:04:28,700 --> 00:04:33,758
+E zero unpacks each thirty two bit beat
+into one pixel per clock.
+
+70
+00:04:34,100 --> 00:04:38,299
+E one predicts and quantizes: the
+feedback loop we just saw.
+
+71
+00:04:38,633 --> 00:04:43,195
+E two counts runs, and E three looks
+the codes up in four ROMs.
+
+72
+00:04:43,533 --> 00:04:48,465
+E four joins the value code and the length code,
+and E five packs bits into thirty
+
+73
+00:04:48,465 --> 00:04:50,449
+two bit words, behind the header.
+
+74
+00:04:50,800 --> 00:04:56,429
+Every arrow between two stages is the same
+handshake: valid forward, ready backward.
+
+75
+00:04:56,766 --> 00:05:01,625
+A stage moves forward when the chip enables it,
+and its output register is empty or
+
+76
+00:05:01,625 --> 00:05:02,444
+being emptied.
+
+77
+00:05:02,800 --> 00:05:08,344
+So the encoder takes one pixel every clock, and
+stalls cleanly, losing nothing, when
+
+78
+00:05:08,344 --> 00:05:09,795
+the output is blocked.
+
+79
+00:05:10,633 --> 00:05:17,015
+The decoder is the mirror image. D zero reads
+the bits and checks the header. D one
+
+80
+00:05:17,015 --> 00:05:19,859
+decodes one Huffman code every cycle.
+
+81
+00:05:20,200 --> 00:05:26,679
+D two expands each run, D three undoes the
+prediction, and D four packs pixels back
+
+82
+00:05:26,679 --> 00:05:27,537
+into beats.
+
+83
+00:05:27,900 --> 00:05:33,410
+Its hardest stage is D one. It tries all fifteen
+code lengths in parallel, and that
+
+84
+00:05:33,410 --> 00:05:35,269
+is the second critical path.
+
+85
+00:05:36,133 --> 00:05:39,843
+One last piece: the chip runs on
+three separate clocks.
+
+86
+00:05:40,200 --> 00:05:45,614
+P clock runs the A P B registers, the core clock
+runs both engines, and A clock runs
+
+87
+00:05:45,614 --> 00:05:47,031
+the four stream ports.
+
+88
+00:05:48,166 --> 00:05:53,145
+Start and reset cross from P clock into the
+core through small synchronizer
+
+89
+00:05:53,145 --> 00:05:55,534
+circuits, in the file quadpix C D C.
+
+90
+00:05:55,900 --> 00:06:02,043
+Image data crosses between the core and A clock
+in only one place: four asynchronous
+
+91
+00:06:02,043 --> 00:06:02,481
+FIFOs.
+
+92
+00:06:02,833 --> 00:06:08,019
+Their read and write pointers cross in Gray
+code, which changes only one bit per
+
+93
+00:06:08,019 --> 00:06:08,343
+step.
+
+94
+00:06:08,700 --> 00:06:13,944
+So a pointer caught in the middle of a change
+reads as the old value or the new one,
+
+95
+00:06:13,944 --> 00:06:15,005
+never as garbage.
+
+96
+00:06:15,366 --> 00:06:20,076
+The tests run the stream clock at a quarter of
+the core clock, and faster than it,
+
+97
+00:06:20,076 --> 00:06:22,258
+and every image still comes out exact.
+
+98
+00:06:23,100 --> 00:06:29,462
+So: predict each pixel, merge equal symbols into
+runs, give them Huffman codes, and
+
+99
+00:06:29,462 --> 00:06:30,535
+pack the bits.
+
+100
+00:06:30,900 --> 00:06:36,398
+In hardware, that is two pipelines at one pixel
+per clock, behind four FIFOs and
+
+101
+00:06:36,398 --> 00:06:37,291
+three clocks.
+
+102
+00:06:37,633 --> 00:06:40,757
+The next videos open these twenty
+five files one by one.
+
+103
+00:06:41,100 --> 00:06:45,208
+We start with the top level, which wires
+everything you saw today together.

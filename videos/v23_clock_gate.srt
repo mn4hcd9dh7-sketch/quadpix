@@ -1,0 +1,464 @@
+1
+00:00:00,000 --> 00:00:03,381
+To switch an engine off, the cheapest
+thing is to stop its clock.
+
+2
+00:00:03,733 --> 00:00:09,604
+Every clock edge charges the clock wires and
+every flip flop's clock pin, even when
+
+3
+00:00:09,604 --> 00:00:12,858
+no data changes. No edges, no
+switching power.
+
+4
+00:00:13,200 --> 00:00:16,752
+This file, clock gate, does exactly
+that, in thirty two lines.
+
+5
+00:00:17,100 --> 00:00:21,879
+Clock control instantiates it twice, once
+per engine, when the define
+
+6
+00:00:21,879 --> 00:00:23,472
+QPX_GATE_CLOCKS is set.
+
+7
+00:00:23,833 --> 00:00:28,940
+The whole difficulty is one word: glitches. How
+do you stop a clock without ever
+
+8
+00:00:28,940 --> 00:00:30,344
+cutting a pulse short?
+
+9
+00:00:31,567 --> 00:00:34,190
+The interface is four one bit wires.
+
+10
+00:00:34,534 --> 00:00:38,680
+Clock in: the free running clock, in
+QuadPix the core clock.
+
+11
+00:00:39,034 --> 00:00:42,826
+Enable: one means let the clock
+through, zero means stop it.
+
+12
+00:00:43,167 --> 00:00:47,992
+Test enable forces the clock on during scan
+test. We will come back to it.
+
+13
+00:00:48,334 --> 00:00:52,517
+And the output, the gated clock, which
+drives the engine's flip flops.
+
+14
+00:00:52,867 --> 00:00:57,512
+No reset and no data. It only decides
+which clock pulses pass.
+
+15
+00:00:58,267 --> 00:01:03,731
+The obvious idea is a single AND gate: gated
+clock equals clock and enable.
+
+16
+00:01:04,067 --> 00:01:08,399
+But where does the enable come from? From a
+flip flop on the same clock, so it
+
+17
+00:01:08,399 --> 00:01:11,621
+changes just after a rising edge,
+while the clock is high.
+
+18
+00:01:11,967 --> 00:01:13,701
+AND them, and look at the output.
+
+19
+00:01:14,067 --> 00:01:19,628
+Here, the enable drops a moment after the edge.
+The output pulse starts, then gets
+
+20
+00:01:19,628 --> 00:01:21,121
+cut off: a runt pulse.
+
+21
+00:01:21,467 --> 00:01:25,618
+And here, when it comes back, the pulse
+starts late and is too short.
+
+22
+00:01:25,967 --> 00:01:31,221
+A runt is the worst case: some flip flops see it
+as an edge and some do not, and the
+
+23
+00:01:31,221 --> 00:01:33,036
+engine's state is torn apart.
+
+24
+00:01:33,900 --> 00:01:36,162
+The fix is to put a latch in
+front of the AND gate.
+
+25
+00:01:36,500 --> 00:01:40,915
+The latch is enabled by the inverted clock.
+While the clock is low, it is
+
+26
+00:01:40,915 --> 00:01:43,516
+transparent: its output
+follows the enable.
+
+27
+00:01:43,867 --> 00:01:48,371
+While the clock is high, the latch is
+closed, and its output is frozen.
+
+28
+00:01:48,733 --> 00:01:53,646
+In front of the latch, an OR gate adds test
+enable. We will come back to it.
+
+29
+00:01:54,800 --> 00:01:58,841
+Here is that circuit in the code: three
+lines in the default branch.
+
+30
+00:01:59,200 --> 00:02:05,356
+always latch: if the clock is low, en lat takes
+enable or test enable. Otherwise
+
+31
+00:02:05,356 --> 00:02:07,896
+nothing is assigned, so it holds.
+
+32
+00:02:08,233 --> 00:02:12,582
+Then a plain AND: gated clock
+equals clock and en lat.
+
+33
+00:02:12,933 --> 00:02:17,684
+The point: the AND gate now sees an enable that
+can only change while the clock is
+
+34
+00:02:17,684 --> 00:02:20,986
+low, which is exactly when the AND
+output is zero anyway.
+
+35
+00:02:21,833 --> 00:02:27,320
+Now clock the same enable through the latch.
+Here are the clock edges, numbered one
+
+36
+00:02:27,320 --> 00:02:27,915
+to eight.
+
+37
+00:02:28,266 --> 00:02:33,263
+The enable falls just after edge three, while
+the clock is high. The latch is
+
+38
+00:02:33,263 --> 00:02:36,183
+closed, so en lat waits for
+the falling edge.
+
+39
+00:02:36,533 --> 00:02:39,284
+So pulse three passes whole,
+at full width.
+
+40
+00:02:39,633 --> 00:02:45,206
+Edges four, five and six simply do not happen.
+The engine's flops hold their values;
+
+41
+00:02:45,206 --> 00:02:46,333
+nothing switches.
+
+42
+00:02:46,700 --> 00:02:52,502
+The enable returns just after edge six. Again the
+latch waits for the low phase, and
+
+43
+00:02:52,502 --> 00:02:55,334
+the clock restarts cleanly at edge seven.
+
+44
+00:02:56,300 --> 00:02:59,623
+What if the enable glitches while the
+clock is low, like this?
+
+45
+00:03:00,333 --> 00:03:03,659
+The latch is transparent, so en
+lat glitches too.
+
+46
+00:03:04,000 --> 00:03:09,231
+But the clock is low, so the AND output stays
+at zero. The gated clock never sees
+
+47
+00:03:09,231 --> 00:03:09,424
+it.
+
+48
+00:03:10,367 --> 00:03:14,854
+Why a latch, and not a flip flop on the
+falling edge? That would also be glitch
+
+49
+00:03:14,854 --> 00:03:15,138
+free.
+
+50
+00:03:15,500 --> 00:03:21,134
+With a falling edge flop, the enable, launched
+at a rising edge, must arrive within
+
+51
+00:03:21,134 --> 00:03:22,017
+half a cycle.
+
+52
+00:03:22,367 --> 00:03:27,403
+With the latch, it may arrive any time during
+the low phase, right up to the next
+
+53
+00:03:27,403 --> 00:03:29,580
+rising edge, which is a full cycle.
+
+54
+00:03:29,934 --> 00:03:32,315
+So enable logic has twice the time.
+
+55
+00:03:32,667 --> 00:03:38,524
+That is why latch plus AND is the standard
+integrated clock gate cell in every A S I
+
+56
+00:03:38,524 --> 00:03:39,222
+C library.
+
+57
+00:03:40,067 --> 00:03:44,794
+The latch is only one of three branches in the
+file, chosen by defines at compile
+
+58
+00:03:44,794 --> 00:03:45,086
+time.
+
+59
+00:03:45,434 --> 00:03:52,532
+With QPX_FPGA, the gated clock is just the
+clock. On an F P G A, logic in a clock
+
+60
+00:03:52,532 --> 00:03:57,264
+path leaves the dedicated clock
+network and adds skew.
+
+61
+00:03:57,600 --> 00:04:02,397
+So the engine is stopped by its clock enable
+instead, which QuadPix uses in every
+
+62
+00:04:02,397 --> 00:04:03,167
+build anyway.
+
+63
+00:04:03,500 --> 00:04:10,859
+QPX_ASIC_ICG is a placeholder for the real
+library cell, with its clock, enable,
+
+64
+00:04:10,859 --> 00:04:13,435
+test enable and output pins.
+
+65
+00:04:13,800 --> 00:04:18,264
+Until someone fills in the cell name, selecting
+it stops the compile with a fatal
+
+66
+00:04:18,264 --> 00:04:20,744
+error, so it can never be
+chosen by accident.
+
+67
+00:04:21,100 --> 00:04:26,111
+And with no define, the behavioural latch
+and AND we just saw. It simulates
+
+68
+00:04:26,111 --> 00:04:30,321
+correctly, and a synthesis tool can
+map it to the library cell.
+
+69
+00:04:30,667 --> 00:04:38,013
+Keeping all three in one tiny wrapper is a
+project rule: the target, A S I C or F P
+
+70
+00:04:38,013 --> 00:04:40,137
+G A, is still undecided.
+
+71
+00:04:40,900 --> 00:04:43,012
+Back to the OR gate in front of the latch.
+
+72
+00:04:43,367 --> 00:04:48,171
+In scan test, all flip flops of the chip are
+chained into one long shift register,
+
+73
+00:04:48,171 --> 00:04:50,690
+and test patterns are
+shifted through them.
+
+74
+00:04:51,033 --> 00:04:55,703
+Shifting needs every flop to get a clock,
+including the engine that software
+
+75
+00:04:55,703 --> 00:04:56,502
+switched off.
+
+76
+00:04:56,867 --> 00:05:03,169
+So test enable is ORed into the latch: with test
+enable high, en lat is one and the
+
+77
+00:05:03,169 --> 00:05:05,068
+gated clock is the clock.
+
+78
+00:05:05,433 --> 00:05:10,901
+It comes from a top level port, test enable,
+which a system without scan simply ties
+
+79
+00:05:10,901 --> 00:05:11,422
+to zero.
+
+80
+00:05:12,166 --> 00:05:14,959
+Finally, how clock control uses the gate.
+
+81
+00:05:15,299 --> 00:05:19,984
+The engine's clock enable is the throttle and
+the enable bit, in every build.
+
+82
+00:05:20,333 --> 00:05:24,843
+With QPX_GATE_CLOCKS, the same enable bit also
+drives a clock gate per engine.
+
+83
+00:05:25,699 --> 00:05:30,766
+Enable comes out of a two flop synchronizer
+clocked by the core clock, so it changes
+
+84
+00:05:30,766 --> 00:05:33,179
+just after a rising edge, here edge two.
+
+85
+00:05:33,533 --> 00:05:38,819
+The clock enable rises at the same moment, and
+the gate opens on the low phase, so
+
+86
+00:05:38,819 --> 00:05:43,524
+the first gated edge and the first enabled
+edge are the same: edge three.
+
+87
+00:05:43,866 --> 00:05:49,355
+Gate and clock enable always agree. The gate
+only saves power; the clock enable
+
+88
+00:05:49,355 --> 00:05:51,439
+alone keeps the logic correct.
+
+89
+00:05:51,799 --> 00:05:56,616
+One fix came from this: the stream FIFOs
+stay on the ungated core clock, so
+
+90
+00:05:56,616 --> 00:06:00,534
+switching an engine off never traps
+words in its output FIFO.
+
+91
+00:06:00,899 --> 00:06:06,545
+The control testbench runs a build with real
+gates, and it passes, including that
+
+92
+00:06:06,545 --> 00:06:07,311
+drain test.
+
+93
+00:06:08,066 --> 00:06:10,595
+So, how do you stop a clock
+without a glitch?
+
+94
+00:06:11,299 --> 00:06:16,836
+Not with an AND alone: an enable that changes
+while the clock is high cuts pulses.
+
+95
+00:06:17,199 --> 00:06:23,077
+Put a latch in front, transparent while the
+clock is low, and every pulse passes
+
+96
+00:06:23,077 --> 00:06:24,546
+whole or not at all.
+
+97
+00:06:24,899 --> 00:06:31,053
+The file wraps that in three branches: a wire
+for F P G A, a library cell slot, and
+
+98
+00:06:31,053 --> 00:06:32,387
+the default latch.
+
+99
+00:06:32,733 --> 00:06:35,987
+And test enable forces the
+clock on for scan.

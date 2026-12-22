@@ -1,0 +1,330 @@
+1
+00:00:00,000 --> 00:00:04,739
+Stage E two sits right after the predictor.
+It gets one symbol per clock.
+
+2
+00:00:05,100 --> 00:00:09,561
+Here are the twelve symbols of the reference
+test image. Notice how they come in
+
+3
+00:00:09,561 --> 00:00:10,843
+groups of equal values.
+
+4
+00:00:11,200 --> 00:00:17,328
+E two replaces each group with one pair: the
+value, and how many times it repeats. A
+
+5
+00:00:17,328 --> 00:00:17,620
+run.
+
+6
+00:00:17,967 --> 00:00:24,089
+Twelve symbols become four pairs. This file,
+enc R L E, does that with two small
+
+7
+00:00:24,089 --> 00:00:29,139
+registers and a few rules. The tricky
+part is the very last pixel.
+
+8
+00:00:29,900 --> 00:00:35,564
+The ports. Clock, reset, the clock enable, and
+raw, which is high in raw mode.
+
+9
+00:00:35,900 --> 00:00:40,771
+Symbols come in with valid, ready, and the last
+flag that marks the final pixel of
+
+10
+00:00:40,771 --> 00:00:41,365
+the frame.
+
+11
+00:00:41,700 --> 00:00:46,678
+Pairs go out the same way: an eight bit
+value, and a nine bit length.
+
+12
+00:00:47,033 --> 00:00:51,971
+Nine bits, because a run can be up to two
+hundred fifty six long. Stage E three
+
+13
+00:00:51,971 --> 00:00:55,972
+looks it up as length minus one, which
+fits in eight bits again.
+
+14
+00:00:56,733 --> 00:00:59,027
+Inside there are only four
+state registers.
+
+15
+00:00:59,366 --> 00:01:04,922
+Run val and run len hold the open run: which
+value, and how many times we have seen
+
+16
+00:01:04,922 --> 00:01:05,123
+it.
+
+17
+00:01:05,466 --> 00:01:10,888
+Have run says whether a run is open at all.
+Flush pend we will need for the last
+
+18
+00:01:10,888 --> 00:01:11,295
+pixel.
+
+19
+00:01:11,633 --> 00:01:17,166
+The output pair sits in its own register. Slot
+free means that register is empty, or
+
+20
+00:01:17,166 --> 00:01:18,747
+is being read right now.
+
+21
+00:01:19,100 --> 00:01:24,757
+So the stage accepts a symbol when c e is high,
+the slot is free, and no flush is
+
+22
+00:01:24,757 --> 00:01:27,830
+pending. Take is a symbol
+actually accepted.
+
+23
+00:01:28,166 --> 00:01:33,858
+Each symbol can close at most one run, so one
+output register is enough to keep up
+
+24
+00:01:33,858 --> 00:01:38,508
+with one symbol per clock. Almost: the
+last pixel is the exception.
+
+25
+00:01:39,266 --> 00:01:45,158
+Here is the whole decision, for every symbol
+that is taken. There are three cases.
+
+26
+00:01:45,499 --> 00:01:50,402
+Case one: no run is open. The symbol
+starts a new run, with length one.
+
+27
+00:01:50,766 --> 00:01:56,405
+Case two: the symbol equals the open run, and
+the run is not yet two hundred fifty
+
+28
+00:01:56,405 --> 00:01:59,292
+six long. Just count it. Nothing goes out.
+
+29
+00:01:59,633 --> 00:02:05,259
+Case three: the value changed. The old run
+leaves as a pair, and the new symbol
+
+30
+00:02:05,259 --> 00:02:07,964
+opens the next run, in the same clock.
+
+31
+00:02:08,299 --> 00:02:13,854
+Every case also checks in last. At the end of
+the frame no run may stay open, so
+
+32
+00:02:13,854 --> 00:02:17,672
+these branches emit at once. We
+will come back to them.
+
+33
+00:02:18,433 --> 00:02:23,305
+Let us run the reference vector through it. The
+simulation shows the first symbol
+
+34
+00:02:23,305 --> 00:02:26,914
+reaching E two in clock five, and the
+run register is empty.
+
+35
+00:02:27,266 --> 00:02:33,282
+Clocks five, six and seven take the three
+hundreds. Case one opens the run, case two
+
+36
+00:02:33,282 --> 00:02:34,643
+counts it to three.
+
+37
+00:02:34,966 --> 00:02:40,213
+In clock eight, a one hundred two arrives. Case
+three. On that edge the pair one
+
+38
+00:02:40,213 --> 00:02:44,476
+hundred, three goes out, and the run
+restarts at one hundred two.
+
+39
+00:02:44,800 --> 00:02:49,641
+The same rhythm for the next groups. A pair
+leaves only when the value changes.
+
+40
+00:02:49,966 --> 00:02:54,817
+Clock fifteen takes the first fifty one, and
+closes the run of four fifties.
+
+41
+00:02:55,166 --> 00:03:00,835
+Clock sixteen takes the last symbol, with in
+last high. It equals the run, so this
+
+42
+00:03:00,835 --> 00:03:06,020
+is extend and close: the pair fifty one, two
+goes out at once, marked last.
+
+43
+00:03:06,366 --> 00:03:11,604
+Twelve clocks in, four pairs out, and out valid
+was high in just four clocks. The
+
+44
+00:03:11,604 --> 00:03:14,708
+Huffman stage after it is idle
+most of the time.
+
+45
+00:03:15,466 --> 00:03:20,883
+Now the hard case. Here is the same image with
+step four and the predictor on. Look
+
+46
+00:03:20,883 --> 00:03:24,472
+at the end: a run of one, then a
+different last symbol.
+
+47
+00:03:24,833 --> 00:03:29,927
+When that last zero arrives, two pairs are due
+at once: the one, one that just
+
+48
+00:03:29,927 --> 00:03:34,367
+ended, and the new zero, one. But there
+is only one output register.
+
+49
+00:03:34,733 --> 00:03:40,368
+Here is what the R T L does, clock by clock.
+In clock sixteen the last zero is
+
+50
+00:03:40,368 --> 00:03:45,353
+taken. Case three: the pair one, one goes
+out, and flush pend is set.
+
+51
+00:03:45,699 --> 00:03:51,475
+In clock seventeen flush pend holds in ready
+low, so nothing new comes in. And as
+
+52
+00:03:51,475 --> 00:03:56,822
+soon as the slot is free, the second pair
+goes out: zero, one, marked last.
+
+53
+00:03:57,166 --> 00:04:02,489
+That is the first branch of the always block. It
+has priority over everything else,
+
+54
+00:04:02,489 --> 00:04:04,028
+and it closes the frame.
+
+55
+00:04:04,766 --> 00:04:10,285
+Three more facts. First, the limit. This test
+image has six hundred zeros in a row.
+
+56
+00:04:10,633 --> 00:04:16,293
+The run counter stops at two hundred fifty six,
+emits, and starts a new run of the
+
+57
+00:04:16,293 --> 00:04:19,330
+same value. So the zeros
+become three pairs.
+
+58
+00:04:19,666 --> 00:04:25,344
+Second, a run does not care about rows. This
+constant image of five rows is one
+
+59
+00:04:25,344 --> 00:04:29,944
+single pair. Only the prediction
+restarts at a row, not the run.
+
+60
+00:04:30,299 --> 00:04:36,545
+Third, in raw mode nothing merges. Every symbol
+is its own pair of length one, and
+
+61
+00:04:36,545 --> 00:04:39,820
+the Huffman stage sends it
+as a plain byte.
+
+62
+00:04:40,566 --> 00:04:43,418
+So, enc R L E.
+
+63
+00:04:43,766 --> 00:04:49,810
+Two registers hold the open run: its value and
+its length, up to two hundred fifty
+
+64
+00:04:49,810 --> 00:04:50,104
+six.
+
+65
+00:04:50,466 --> 00:04:56,136
+Every symbol does one of three things: start a
+run, count it, or close it and start
+
+66
+00:04:56,136 --> 00:04:56,750
+the next.
+
+67
+00:04:57,099 --> 00:05:02,296
+And the last pixel never leaves a run open. If
+two pairs are due, flush pend sends
+
+68
+00:05:02,296 --> 00:05:04,133
+the second one a clock later.
+
+69
+00:05:04,499 --> 00:05:09,612
+Next, stage E three, where every pair
+becomes two Huffman code words.

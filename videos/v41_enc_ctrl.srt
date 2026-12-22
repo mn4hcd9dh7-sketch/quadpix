@@ -1,0 +1,493 @@
+1
+00:00:00,000 --> 00:00:05,690
+The encoder pipeline moves pixels, but it
+never decides anything by itself.
+
+2
+00:00:06,033 --> 00:00:10,684
+When does a frame begin? When is it finished?
+What if the input stream lies about
+
+3
+00:00:10,684 --> 00:00:11,201
+its size?
+
+4
+00:00:11,933 --> 00:00:17,435
+Those answers live in enc ctrl: eighty seven
+lines, one state machine with five
+
+5
+00:00:17,435 --> 00:00:17,922
+states.
+
+6
+00:00:18,267 --> 00:00:24,039
+It latches the configuration, starts the frame,
+notices its end, and catches errors.
+
+7
+00:00:24,800 --> 00:00:29,242
+The ports come in four groups.
+Clock, reset, ce and start.
+
+8
+00:00:29,600 --> 00:00:33,986
+The configuration from the register file, which
+software may only change while the
+
+9
+00:00:33,986 --> 00:00:34,788
+engine is idle.
+
+10
+00:00:35,133 --> 00:00:40,086
+And the same values again, as outputs: the
+copies latched at START, which the
+
+11
+00:00:40,086 --> 00:00:42,273
+datapath uses for the whole frame.
+
+12
+00:00:42,633 --> 00:00:48,390
+Plus n pix, the pixel count, computed here
+once, so no stage needs its own
+
+13
+00:00:48,390 --> 00:00:49,246
+multiplier.
+
+14
+00:00:49,600 --> 00:00:53,941
+Next, frame start, a one clock pulse
+that clears the datapath.
+
+15
+00:00:54,300 --> 00:00:59,235
+Three events from the datapath: two errors from
+unpack, and done from the packer.
+
+16
+00:00:59,600 --> 00:01:04,041
+And the status levels the register file shows,
+with the error code and a clock
+
+17
+00:01:04,041 --> 00:01:04,497
+counter.
+
+18
+00:01:05,233 --> 00:01:09,071
+Here is the state machine. After
+reset it sits in IDLE.
+
+19
+00:01:09,433 --> 00:01:14,326
+A start pulse moves it to SETUP, and the
+following clock to RUN, as long as the
+
+20
+00:01:14,326 --> 00:01:16,184
+width and height are not zero.
+
+21
+00:01:16,533 --> 00:01:19,008
+Entering RUN, it fires frame start.
+
+22
+00:01:19,366 --> 00:01:24,179
+RUN lasts until the packer says the last
+word has left. Then DONE.
+
+23
+00:01:24,533 --> 00:01:29,317
+From DONE, the next start goes straight back to
+SETUP. That is how frames run back
+
+24
+00:01:29,317 --> 00:01:29,783
+to back.
+
+25
+00:01:30,133 --> 00:01:35,618
+Two roads lead to ERROR: a zero size in SETUP,
+and an error reported by unpack
+
+26
+00:01:35,618 --> 00:01:36,391
+during RUN.
+
+27
+00:01:36,733 --> 00:01:39,637
+And ERROR has no way out except
+the engine reset.
+
+28
+00:01:40,000 --> 00:01:46,079
+The outputs depend only on the state. Busy in
+SETUP and RUN, done in DONE, err in
+
+29
+00:01:46,079 --> 00:01:46,529
+ERROR.
+
+30
+00:01:47,266 --> 00:01:52,292
+In the code that is three assigns, straight from
+the state register. No extra flip
+
+31
+00:01:52,292 --> 00:01:55,908
+flops, no glitches to worry about
+inside this clock domain.
+
+32
+00:01:56,667 --> 00:02:03,069
+Now the one always f f block. Its first branch
+is the reset: IDLE, lossless, all
+
+33
+00:02:03,069 --> 00:02:04,350
+latches cleared.
+
+34
+00:02:04,700 --> 00:02:10,152
+Then a default: frame start is zero on every
+clock unless a branch below sets it.
+
+35
+00:02:10,152 --> 00:02:12,306
+That makes it a one clock pulse.
+
+36
+00:02:12,667 --> 00:02:17,530
+The cycle counter counts while busy, but
+only on clocks where ce is high. A
+
+37
+00:02:17,530 --> 00:02:20,384
+throttled engine is not
+charged for waiting.
+
+38
+00:02:20,734 --> 00:02:26,129
+Notice what is missing: the state machine itself
+is not gated by ce. Even with the
+
+39
+00:02:26,129 --> 00:02:29,814
+engine throttled, a one clock start
+pulse is never lost.
+
+40
+00:02:30,167 --> 00:02:35,797
+In IDLE or DONE, a start copies the four
+configuration inputs, clears the error code
+
+41
+00:02:35,797 --> 00:02:38,211
+and the counter, and moves to SETUP.
+
+42
+00:02:38,967 --> 00:02:45,212
+SETUP lasts exactly one clock. It multiplies
+the latched width and height into n
+
+43
+00:02:45,212 --> 00:02:45,525
+pix.
+
+44
+00:02:45,867 --> 00:02:50,735
+Why a separate state? Because width q only holds
+the new value from this clock on.
+
+45
+00:02:50,735 --> 00:02:52,872
+The multiply needs the latched copy.
+
+46
+00:02:53,234 --> 00:02:57,597
+A zero width or height is a
+configuration error, code three.
+
+47
+00:02:57,934 --> 00:03:00,078
+Otherwise, frame start and RUN.
+
+48
+00:03:00,434 --> 00:03:05,882
+In RUN, three events are checked in a fixed
+order: a missing start of frame, then a
+
+49
+00:03:05,882 --> 00:03:08,114
+size mismatch, and only then done.
+
+50
+00:03:08,467 --> 00:03:13,607
+So an error that arrives together with done
+still wins. A broken frame is never
+
+51
+00:03:13,607 --> 00:03:14,974
+reported as finished.
+
+52
+00:03:15,334 --> 00:03:20,151
+And the default branch is ERROR. It does
+nothing, so nothing leaves it.
+
+53
+00:03:20,900 --> 00:03:26,826
+The architecture spec draws more states:
+HEADER, STREAM and FLUSH. Where did they
+
+54
+00:03:26,826 --> 00:03:27,046
+go?
+
+55
+00:03:27,767 --> 00:03:32,413
+They are all inside RUN. The packer already
+knows which phase it is in, from its
+
+56
+00:03:32,413 --> 00:03:34,620
+header counter and its last seen flag.
+
+57
+00:03:34,967 --> 00:03:39,240
+The controller's part is to hand the packer the
+latched values. The packer builds
+
+58
+00:03:39,240 --> 00:03:41,034
+both header words from them alone.
+
+59
+00:03:41,400 --> 00:03:48,071
+For our six by two frame, lossless, predictor
+off: Q, P, version two, then width
+
+60
+00:03:48,071 --> 00:03:51,490
+six, height two, and a mode byte of zero.
+
+61
+00:03:51,833 --> 00:03:56,482
+That is why the latched copies matter. If
+software changed the size mid frame, the
+
+62
+00:03:56,482 --> 00:03:58,524
+header would still match the pixels.
+
+63
+00:03:59,266 --> 00:04:04,477
+Here is the controller during our example
+frame, from the real simulation. START
+
+64
+00:04:04,477 --> 00:04:05,909
+arrives in clock zero.
+
+65
+00:04:06,266 --> 00:04:09,353
+Clock one is SETUP, and busy
+rises at once.
+
+66
+00:04:09,699 --> 00:04:14,105
+Clock two is RUN, and frame start is
+high for just that one clock.
+
+67
+00:04:14,466 --> 00:04:17,854
+The counter counts from SETUP on,
+one per enabled clock.
+
+68
+00:04:18,199 --> 00:04:22,667
+Then nothing happens here for a long time. The
+controller just waits in RUN while
+
+69
+00:04:22,667 --> 00:04:23,715
+the pipeline works.
+
+70
+00:04:24,066 --> 00:04:28,807
+In clock twenty one the packer pulses done,
+together with its last word.
+
+71
+00:04:29,166 --> 00:04:34,824
+One clock later the state is DONE: busy falls,
+done rises, and the counter stops at
+
+72
+00:04:34,824 --> 00:04:35,574
+twenty one.
+
+73
+00:04:35,933 --> 00:04:40,455
+done stays high, with every result held
+still, until the next start.
+
+74
+00:04:41,200 --> 00:04:46,763
+Now the errors, each one forced on our six
+by two frame in simulation.
+
+75
+00:04:47,100 --> 00:04:52,698
+A zero width never starts: SETUP goes to ERROR
+on the very next clock, code three.
+
+76
+00:04:53,033 --> 00:04:58,108
+A first beat without TUSER: unpack flags it the
+clock after it takes the beat, and
+
+77
+00:04:58,108 --> 00:05:00,460
+the controller enters ERROR, code two.
+
+78
+00:05:00,800 --> 00:05:05,645
+TLAST one beat too early: the error comes at the
+pixel where the beat ends but the
+
+79
+00:05:05,645 --> 00:05:07,950
+count says the frame goes on. Code one.
+
+80
+00:05:08,300 --> 00:05:14,395
+And TLAST missing: the error comes at the last
+pixel, whose beat has no TLAST. Also
+
+81
+00:05:14,395 --> 00:05:15,056
+code one.
+
+82
+00:05:15,800 --> 00:05:19,862
+Why can't a new start leave ERROR? The
+comment gives the reason.
+
+83
+00:05:20,200 --> 00:05:24,869
+After an error, the pipeline still holds part
+of the bad frame. A new frame would
+
+84
+00:05:24,869 --> 00:05:26,368
+start behind that garbage.
+
+85
+00:05:26,733 --> 00:05:31,871
+So two layers say no. The register file never
+sends a start while the status shows
+
+86
+00:05:31,871 --> 00:05:32,435
+an error.
+
+87
+00:05:32,800 --> 00:05:38,174
+And the controller ignores one even if it came.
+The only way out is the engine's
+
+88
+00:05:38,174 --> 00:05:41,198
+soft reset, which clears
+every stage at once.
+
+89
+00:05:41,533 --> 00:05:47,101
+The engine test checks both: a start in ERROR
+changes nothing, and after a reset the
+
+90
+00:05:47,101 --> 00:05:49,156
+next frame is byte exact again.
+
+91
+00:05:49,900 --> 00:05:54,377
+How does software learn that a frame is done?
+done is a level in the core clock
+
+92
+00:05:54,377 --> 00:05:54,774
+domain.
+
+93
+00:05:55,133 --> 00:06:00,936
+The C D C turns each rise of done into one
+event in the A P B clock domain.
+
+94
+00:06:01,300 --> 00:06:06,605
+Why an event, not the level? With back to back
+tiny frames, done can drop and rise
+
+95
+00:06:06,605 --> 00:06:11,910
+again between two A P B clock edges, and a
+synchronized level would never show it.
+
+96
+00:06:12,267 --> 00:06:17,169
+The event sets the done bit in the interrupt
+status register. Software clears it by
+
+97
+00:06:17,169 --> 00:06:17,996
+writing a one.
+
+98
+00:06:18,333 --> 00:06:22,745
+The pin is the or of the status bits that are
+enabled, through one more flip flop.
+
+99
+00:06:23,100 --> 00:06:27,620
+Software reads the results while done holds
+them, and writes the next start. The
+
+100
+00:06:27,620 --> 00:06:31,124
+controller clears the code and the
+counter, and goes to SETUP.
+
+101
+00:06:31,866 --> 00:06:35,755
+So the encoder controller is five states
+and a handful of latches.
+
+102
+00:06:36,099 --> 00:06:40,703
+One start makes one frame, with the
+configuration frozen and the pixel count
+
+103
+00:06:40,703 --> 00:06:41,793
+computed in SETUP.
+
+104
+00:06:42,133 --> 00:06:46,163
+Errors win over done, and ERROR
+waits for the engine reset.
+
+105
+00:06:46,499 --> 00:06:51,058
+And it runs on every clock, while its
+counter counts only the enabled ones.
+
+106
+00:06:51,399 --> 00:06:54,963
+Next: unpack, where those two
+error events are born.

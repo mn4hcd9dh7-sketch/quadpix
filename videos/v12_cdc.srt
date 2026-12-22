@@ -1,0 +1,373 @@
+1
+00:00:00,000 --> 00:00:03,292
+Our chip has three clocks that know
+nothing about each other.
+
+2
+00:00:03,633 --> 00:00:08,366
+Every bit that travels from one of them to
+another is a clock domain crossing.
+
+3
+00:00:08,700 --> 00:00:14,243
+Done carelessly, it makes a chip that fails
+rarely, randomly, and never in
+
+4
+00:00:14,243 --> 00:00:20,087
+simulation. This video is about why, and about
+the tools QuadPix uses to cross
+
+5
+00:00:20,087 --> 00:00:20,611
+safely.
+
+6
+00:00:20,967 --> 00:00:26,008
+A flip flop needs its input to stay still for a
+short window around the clock edge:
+
+7
+00:00:26,008 --> 00:00:27,527
+the setup and hold times.
+
+8
+00:00:27,867 --> 00:00:32,865
+From the same clock domain, timing analysis
+guarantees that. From another domain,
+
+9
+00:00:32,865 --> 00:00:36,383
+nothing stops the input changing
+right inside the window.
+
+10
+00:00:36,734 --> 00:00:41,493
+Then the flop can hang between zero and one,
+like a ball balanced on top of a hill.
+
+11
+00:00:41,834 --> 00:00:46,354
+Sooner or later it rolls off, to either
+side, but nobody can say when.
+
+12
+00:00:46,700 --> 00:00:51,867
+The chance that it is still undecided falls
+exponentially with the time we give it
+
+13
+00:00:51,867 --> 00:00:52,812
+to settle, t r.
+
+14
+00:00:53,167 --> 00:00:57,724
+Give it one whole extra clock period, and
+the mean time between failures is
+
+15
+00:00:57,724 --> 00:01:01,734
+multiplied by a huge factor, typically
+from minutes to many years.
+
+16
+00:01:02,100 --> 00:01:08,018
+That is the two flip flop synchronizer. The first
+flop may go metastable; the second
+
+17
+00:01:08,018 --> 00:01:13,935
+samples it one clock later, when it has almost
+surely settled. In our RTL it is sync
+
+18
+00:01:13,935 --> 00:01:14,499
+two f f.
+
+19
+00:01:14,833 --> 00:01:20,519
+It is the right tool for a single bit level that
+stays put for a few cycles, such as
+
+20
+00:01:20,519 --> 00:01:22,211
+busy, done, or an enable.
+
+21
+00:01:22,567 --> 00:01:27,837
+But a pulse is different. A one cycle pulse
+from a fast clock can fall entirely
+
+22
+00:01:27,837 --> 00:01:30,239
+between two edges of a slower clock.
+
+23
+00:01:30,600 --> 00:01:36,092
+Neither edge sees it, and two flops simply
+output nothing. The pulse is lost.
+
+24
+00:01:36,434 --> 00:01:41,845
+The fix is the toggle synchronizer. The source
+does not send the pulse: it flips a
+
+25
+00:01:41,845 --> 00:01:44,089
+level, t g l, which stays flipped.
+
+26
+00:01:44,434 --> 00:01:49,731
+A level is safe to cross with two flops.
+Then the destination compares two
+
+27
+00:01:49,731 --> 00:01:55,529
+successive samples, and their exclusive or is
+exactly one pulse in its own clock.
+
+28
+00:01:55,867 --> 00:02:01,621
+The one condition: pulses must be a few
+destination cycles apart. Start and soft
+
+29
+00:02:01,621 --> 00:02:06,081
+reset, written by software at most
+once per frame, easily are.
+
+30
+00:02:06,433 --> 00:02:11,509
+A number is harder still. Take a counter going
+from seven to eight. In binary, all
+
+31
+00:02:11,509 --> 00:02:13,056
+four bits change at once.
+
+32
+00:02:13,400 --> 00:02:18,881
+Sample it while it changes, and each bit may
+land on a different side of the edge.
+
+33
+00:02:18,881 --> 00:02:22,757
+The other domain could read fifteen,
+or zero, or anything.
+
+34
+00:02:23,100 --> 00:02:28,056
+Gray code fixes this: neighbouring
+numbers differ in exactly one bit.
+
+35
+00:02:28,400 --> 00:02:33,379
+From seven to eight only the top bit changes. A
+late sample gives the old value or
+
+36
+00:02:33,379 --> 00:02:35,018
+the new one, never garbage.
+
+37
+00:02:35,367 --> 00:02:40,415
+That is how the asynchronous FIFO works. The
+writer, on the stream clock, and the
+
+38
+00:02:40,415 --> 00:02:44,653
+reader, on the core clock, each keep a
+pointer counted in Gray code.
+
+39
+00:02:45,000 --> 00:02:49,681
+Each pointer crosses to the other side through
+two flops. That is safe, because a
+
+40
+00:02:49,681 --> 00:02:51,936
+Gray pointer changes one bit at a time.
+
+41
+00:02:52,300 --> 00:02:57,164
+The reader compares the copy of the write
+pointer with its own to know if the FIFO
+
+42
+00:02:57,164 --> 00:03:00,545
+is empty; the writer does the same
+to know if it is full.
+
+43
+00:03:00,900 --> 00:03:06,409
+The copies are a little late, so the flags are
+pessimistic: the FIFO may look full
+
+44
+00:03:06,409 --> 00:03:12,053
+or empty a few cycles too long, but never too
+short. Safe, and only slightly slower.
+
+45
+00:03:12,400 --> 00:03:17,249
+Reset is a crossing too. Asserting it at any
+moment is fine: the flops are forced,
+
+46
+00:03:17,249 --> 00:03:18,787
+the clock does not matter.
+
+47
+00:03:19,133 --> 00:03:24,018
+But releasing it close to a clock edge is the
+same timing hazard, and some flops
+
+48
+00:03:24,018 --> 00:03:26,461
+would start one cycle later than others.
+
+49
+00:03:26,800 --> 00:03:32,017
+So every domain gets a reset synchronizer: it
+asserts at once, and releases two
+
+50
+00:03:32,017 --> 00:03:34,658
+clocks later, on that domain's own edge.
+
+51
+00:03:35,000 --> 00:03:38,687
+In QuadPix that is reset sync,
+one per clock domain.
+
+52
+00:03:39,033 --> 00:03:43,903
+Now every crossing in QuadPix. Three domains: p
+clock for the registers, the core
+
+53
+00:03:43,903 --> 00:03:47,390
+clock for the engines, and the
+stream clock for the ports.
+
+54
+00:03:47,733 --> 00:03:53,462
+From p clock to the core, the start and soft
+reset bits are pulses, so they use
+
+55
+00:03:53,462 --> 00:03:59,480
+toggle synchronizers. The enable bits are levels
+and use two flops. All of it lives
+
+56
+00:03:59,480 --> 00:04:01,438
+in one file, quadpix C D C.
+
+57
+00:04:01,800 --> 00:04:07,216
+Back to p clock, the status levels cross with
+two flops. But done and error also
+
+58
+00:04:07,216 --> 00:04:12,698
+cross as events, with toggles: a tiny frame can
+finish before p clock notices the
+
+59
+00:04:12,698 --> 00:04:13,578
+level at all.
+
+60
+00:04:13,933 --> 00:04:18,771
+Mode, size and the clock divider are not
+synchronized at all. Software may change
+
+61
+00:04:18,771 --> 00:04:23,788
+them only while the engine is idle, so they are
+stable whenever the core reads them.
+
+62
+00:04:23,788 --> 00:04:26,893
+The results work the same way,
+read only after done.
+
+63
+00:04:27,233 --> 00:04:32,494
+Between the stream clock and the core clock, the
+four FIFOs are asynchronous, with
+
+64
+00:04:32,494 --> 00:04:33,392
+Gray pointers.
+
+65
+00:04:33,733 --> 00:04:39,370
+And the single reset pin, a reset n, gets its
+own synchronizer in each of the two
+
+66
+00:04:39,370 --> 00:04:39,857
+clocks.
+
+67
+00:04:40,200 --> 00:04:46,086
+Simulation cannot show metastability; a simulated
+flop is always zero or one. So the
+
+68
+00:04:46,086 --> 00:04:48,469
+tests check the structure instead.
+
+69
+00:04:48,833 --> 00:04:53,920
+They run the stream clock much slower and much
+faster than the core clock, fifty and
+
+70
+00:04:53,920 --> 00:04:58,826
+two hundred sixty three megahertz against two
+hundred, and every image comes back
+
+71
+00:04:58,826 --> 00:04:59,189
+exact.
+
+72
+00:04:59,533 --> 00:05:04,487
+And when we deliberately swapped in
+synchronous FIFOs, with the same unrelated
+
+73
+00:05:04,487 --> 00:05:09,378
+clocks, the encoder test hung. So the tests
+really do depend on the crossing.
+
+74
+00:05:09,733 --> 00:05:15,954
+To sum up. Levels cross with two flops. Pulses
+become toggles. Numbers cross as Gray
+
+75
+00:05:15,954 --> 00:05:18,768
+code, or through an asynchronous FIFO.
+
+76
+00:05:19,133 --> 00:05:24,607
+Resets assert at once and release on the local
+clock. And settings that only change
+
+77
+00:05:24,607 --> 00:05:27,311
+while idle need no synchronizer, by rule.
+
+78
+00:05:27,666 --> 00:05:32,985
+Most importantly, QuadPix keeps every crossing
+in a few named places, so it can be
+
+79
+00:05:32,985 --> 00:05:36,746
+reviewed and constrained, and
+nothing crosses by accident.

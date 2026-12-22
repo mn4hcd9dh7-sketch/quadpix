@@ -1,0 +1,508 @@
+1
+00:00:00,000 --> 00:00:07,347
+Twelve pixels go in: the six by two test image
+ex6x2, lossless, predictor off.
+
+2
+00:00:07,700 --> 00:00:12,063
+Fourteen bytes come out: an eight byte
+header and six bytes of codes.
+
+3
+00:00:12,400 --> 00:00:16,935
+The header says what the decoder needs; the
+payload is the compressed image.
+
+4
+00:00:17,300 --> 00:00:22,006
+quadpix enc, the encoder engine, does
+none of the arithmetic itself.
+
+5
+00:00:22,367 --> 00:00:28,361
+It wires six stages and a controller so that,
+without stalls, a new pixel enters on
+
+6
+00:00:28,361 --> 00:00:29,228
+every clock.
+
+7
+00:00:29,567 --> 00:00:33,193
+We will follow these twelve pixels
+through it, clock by clock.
+
+8
+00:00:33,933 --> 00:00:38,982
+The ports first. The engine clock, its
+reset, and a clock enable called ce.
+
+9
+00:00:39,333 --> 00:00:44,878
+ce is how software throttles the engine or
+turns it off: while it is low, nothing
+
+10
+00:00:44,878 --> 00:00:45,288
+moves.
+
+11
+00:00:45,633 --> 00:00:50,552
+Start is a one clock pulse, and the four
+configuration inputs are copied into the
+
+12
+00:00:50,552 --> 00:00:52,191
+controller when it arrives.
+
+13
+00:00:52,933 --> 00:00:59,844
+Then two streams. s in front: thirty two bit
+beats from the input FIFO, with keep,
+
+14
+00:00:59,844 --> 00:01:01,024
+last and user.
+
+15
+00:01:01,366 --> 00:01:06,132
+m: compressed words to the output FIFO.
+No user bit on that side.
+
+16
+00:01:06,966 --> 00:01:12,394
+Last, the status the register file shows:
+busy, done, error and its code.
+
+17
+00:01:12,733 --> 00:01:17,519
+Plus three results: whether the stream came out
+longer than the raw image, the byte
+
+18
+00:01:17,519 --> 00:01:19,075
+count, and a clock counter.
+
+19
+00:01:19,833 --> 00:01:25,013
+Here is the engine as a block diagram, left
+to right in the order data flows.
+
+20
+00:01:25,366 --> 00:01:30,721
+Beats come from the input FIFO, four pixels
+each. The FIFOs are drawn for context
+
+21
+00:01:30,721 --> 00:01:33,960
+only: they live in quadpix top,
+not in this file.
+
+22
+00:01:34,300 --> 00:01:40,065
+E0, unpack, cuts each beat into single
+pixels and checks the frame size.
+
+23
+00:01:40,400 --> 00:01:45,225
+E1 predicts each pixel and quantizes the
+difference into a symbol.
+
+24
+00:01:45,566 --> 00:01:50,247
+E2 counts runs of equal symbols and
+emits value and length pairs.
+
+25
+00:01:50,600 --> 00:01:53,165
+E3 looks both up in fixed Huffman ROMs.
+
+26
+00:01:53,500 --> 00:01:59,335
+E4 joins the two codes, and E5 packs bits into
+thirty two bit words, after a two
+
+27
+00:01:59,335 --> 00:02:00,210
+word header.
+
+28
+00:02:00,566 --> 00:02:05,921
+Underneath, enc ctrl runs the state machine and
+holds the latched configuration.
+
+29
+00:02:06,266 --> 00:02:11,779
+The figure is older than the code: the dashed
+boxes are all real, tested RTL today.
+
+30
+00:02:12,533 --> 00:02:17,130
+Now the code. It is almost only instances.
+The controller comes first.
+
+31
+00:02:17,466 --> 00:02:22,275
+A port written with just its name, like dot
+clk, connects to the wire of the same
+
+32
+00:02:22,275 --> 00:02:22,572
+name.
+
+33
+00:02:22,933 --> 00:02:27,415
+The controller hands out the latched
+configuration and the frame start pulse.
+
+34
+00:02:27,766 --> 00:02:32,102
+And unpack takes them: frame start, the
+latched width, and the pixel count.
+
+35
+00:02:32,466 --> 00:02:37,902
+Its input side is the s stream from the port,
+renamed in, and its output side is a
+
+36
+00:02:37,902 --> 00:02:40,355
+new group of wires starting with p x.
+
+37
+00:02:41,200 --> 00:02:47,217
+Every link between two stages gets its
+own prefix: p x, q, r and h.
+
+38
+00:02:47,566 --> 00:02:52,700
+Each link has the same shape: a valid, a
+ready, and the payload for that stage.
+
+39
+00:02:53,066 --> 00:02:58,570
+A pixel with its column flag, a symbol, a value
+and length pair, and finally two
+
+40
+00:02:58,570 --> 00:03:00,290
+codes with their lengths.
+
+41
+00:03:00,600 --> 00:03:06,688
+x hat, the reconstructed pixel, goes nowhere.
+The last line of the file marks it as
+
+42
+00:03:06,688 --> 00:03:08,448
+unused, for traces only.
+
+43
+00:03:09,200 --> 00:03:14,009
+How does a stall travel? Every stage uses
+the same rule. Here it is in the
+
+44
+00:03:14,009 --> 00:03:14,659
+predictor.
+
+45
+00:03:15,000 --> 00:03:20,583
+The stage advances when ce is high and its
+output register is empty, or is being
+
+46
+00:03:20,583 --> 00:03:22,328
+taken in this very clock.
+
+47
+00:03:22,667 --> 00:03:28,065
+And advance is its ready. So when the stage
+after it says not ready while holding a
+
+48
+00:03:28,065 --> 00:03:30,341
+value, this stage stops taking too.
+
+49
+00:03:31,100 --> 00:03:34,995
+There is one exception, at the very end.
+Look at these four lines.
+
+50
+00:03:35,333 --> 00:03:40,673
+The output FIFO does not know ce. It writes a
+word on every clock where it sees
+
+51
+00:03:40,673 --> 00:03:41,755
+valid and ready.
+
+52
+00:03:42,100 --> 00:03:47,293
+Without a gate, a clock with ce low would push
+the same word a second time, because
+
+53
+00:03:47,293 --> 00:03:49,045
+the packer does not move on.
+
+54
+00:03:49,400 --> 00:03:56,268
+So m valid is the packer's valid and ce. Inside
+the engine ce is already part of
+
+55
+00:03:56,268 --> 00:03:57,298
+every ready.
+
+56
+00:03:58,033 --> 00:04:03,266
+Here is the whole engine as six registers in a
+row, with the three input beats
+
+57
+00:04:03,266 --> 00:04:04,607
+waiting in the FIFO.
+
+58
+00:04:04,966 --> 00:04:10,345
+Clock one. START has moved the controller to
+SETUP, where it latches the size and
+
+59
+00:04:10,345 --> 00:04:11,805
+multiplies six by two.
+
+60
+00:04:12,133 --> 00:04:17,995
+Clock two: RUN, and a one clock frame start
+pulse clears unpack and the packer.
+
+61
+00:04:18,300 --> 00:04:23,063
+Clock three: the first header word is already
+out. The header needs only the
+
+62
+00:04:23,063 --> 00:04:25,193
+configuration, not a single pixel.
+
+63
+00:04:25,500 --> 00:04:30,917
+In the same clock unpack takes the first beat, so
+in clock four the first pixel, one
+
+64
+00:04:30,917 --> 00:04:34,077
+hundred, appears, next to the
+second header word.
+
+65
+00:04:34,400 --> 00:04:39,332
+From here on, one pixel per clock. The next
+beat is taken in the very clock its
+
+66
+00:04:39,332 --> 00:04:42,890
+predecessor's last pixel leaves, so
+there is never a gap.
+
+67
+00:04:43,200 --> 00:04:49,185
+Clock nine: the symbol changes, so the run stage
+closes its first pair: one hundred,
+
+68
+00:04:49,185 --> 00:04:50,040
+three times.
+
+69
+00:04:50,366 --> 00:04:55,437
+One clock later the Huffman ROMs answer: a nine
+bit value code and a four bit length
+
+70
+00:04:55,437 --> 00:04:55,738
+code.
+
+71
+00:04:56,066 --> 00:05:01,242
+E four joins them into thirteen bits, and E
+five adds them to its accumulator.
+
+72
+00:05:01,566 --> 00:05:06,821
+The second run, one hundred and two three times,
+follows the same path. Twenty six
+
+73
+00:05:06,821 --> 00:05:08,167
+bits are waiting now.
+
+74
+00:05:08,500 --> 00:05:13,880
+The last two runs, fifty four times and fifty one
+twice, leave the run stage back to
+
+75
+00:05:13,880 --> 00:05:14,200
+back.
+
+76
+00:05:14,500 --> 00:05:20,307
+Clock nineteen: thirty eight bits, enough for a
+full word. C F, sixty six, eighty
+
+77
+00:05:20,307 --> 00:05:22,386
+three, twenty eight goes out.
+
+78
+00:05:22,700 --> 00:05:28,494
+Clock twenty: the last fifteen bits fill two
+bytes, sent with keep zero zero one one
+
+79
+00:05:28,494 --> 00:05:29,183
+and TLAST.
+
+80
+00:05:29,500 --> 00:05:34,643
+The packer reports done, and from clock twenty
+two the controller shows DONE. Twenty
+
+81
+00:05:34,643 --> 00:05:36,418
+one clocks for twelve pixels.
+
+82
+00:05:36,766 --> 00:05:42,036
+The fixed cost is the header and the pipeline
+depth; a big image runs at one pixel
+
+83
+00:05:42,036 --> 00:05:42,678
+per clock.
+
+84
+00:05:43,633 --> 00:05:48,948
+Now make the output FIFO refuse words for
+twelve clocks, from clock three to
+
+85
+00:05:48,948 --> 00:05:49,577
+fourteen.
+
+86
+00:05:49,933 --> 00:05:52,913
+The first header word just sits
+there, valid, waiting.
+
+87
+00:05:53,266 --> 00:05:58,944
+Yet pixels keep flowing. Every stage still has
+room in its own output register.
+
+88
+00:05:59,300 --> 00:06:04,284
+At clock eleven the first code pair reaches E
+four, which cannot pass it on during
+
+89
+00:06:04,284 --> 00:06:06,532
+the header. The packer's ready drops.
+
+90
+00:06:06,866 --> 00:06:11,425
+Two clocks later the Huffman stage is
+full too, and its ready drops.
+
+91
+00:06:11,766 --> 00:06:16,549
+The wave reaches the run stage at clock sixteen,
+but by then all twelve pixels are
+
+92
+00:06:16,549 --> 00:06:17,424
+already inside.
+
+93
+00:06:17,766 --> 00:06:23,032
+Runs shrink the data, so the pipeline's few
+registers absorb the stall. DONE comes
+
+94
+00:06:23,032 --> 00:06:24,380
+just one clock later.
+
+95
+00:06:25,233 --> 00:06:30,105
+The other kind of stall is ce. Here ce is low
+for two clocks in the middle of the
+
+96
+00:06:30,105 --> 00:06:30,766
+same frame.
+
+97
+00:06:31,100 --> 00:06:36,279
+Every stage freezes: the third pixel simply
+stays on the wire for three clocks
+
+98
+00:06:36,279 --> 00:06:37,275
+instead of one.
+
+99
+00:06:37,633 --> 00:06:42,037
+And the cycle counter freezes with it,
+because it counts only enabled clocks.
+
+100
+00:06:42,400 --> 00:06:46,443
+DONE arrives two clocks later, and
+cycles still reads twenty one.
+
+101
+00:06:47,200 --> 00:06:50,704
+So quadpix enc is a pipeline you
+can read off its wires.
+
+102
+00:06:51,067 --> 00:06:55,566
+A controller and six stages, joined by
+four valid and ready links.
+
+103
+00:06:55,900 --> 00:07:00,700
+The header leaves before the first pixel, and
+then one pixel enters per clock.
+
+104
+00:07:01,033 --> 00:07:06,526
+Back-pressure climbs one stage at a time, and
+the output valid is gated with ce, so
+
+105
+00:07:06,526 --> 00:07:08,180
+no word is written twice.
+
+106
+00:07:08,533 --> 00:07:13,416
+The engine test sends every vector back to
+back with random stalls and compares
+
+107
+00:07:13,416 --> 00:07:16,259
+every byte, then forces the
+three error codes.
+
+108
+00:07:16,600 --> 00:07:21,517
+Next: the controller's state machine, which
+decides when all of this starts and
+
+109
+00:07:21,517 --> 00:07:21,890
+stops.

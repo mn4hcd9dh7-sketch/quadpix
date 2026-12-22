@@ -1,0 +1,429 @@
+1
+00:00:00,000 --> 00:00:05,802
+After the header, the stream arrives as thirty
+two bit words. In our test stream,
+
+2
+00:00:05,802 --> 00:00:08,022
+six payload bytes in two words.
+
+3
+00:00:08,367 --> 00:00:13,212
+But the Huffman decoder thinks in code words, and
+they are anything from two to nine
+
+4
+00:00:13,212 --> 00:00:14,077
+bits long here.
+
+5
+00:00:14,433 --> 00:00:20,387
+Value one hundred, length three. Value one
+hundred and two, length three. Fifty,
+
+6
+00:00:20,387 --> 00:00:22,992
+length four. Fifty one, length two.
+
+7
+00:00:23,333 --> 00:00:27,160
+And the fifth code word starts in word
+two and ends in word three.
+
+8
+00:00:27,500 --> 00:00:32,768
+So stage D0 hides the words. It always shows
+the decoder the next fifteen bits of
+
+9
+00:00:32,768 --> 00:00:36,735
+the stream, first bit on top,
+wherever the word borders fall.
+
+10
+00:00:37,500 --> 00:00:43,674
+The ports. Clock, reset, enable, and start,
+which here is the controller's frame
+
+11
+00:00:43,674 --> 00:00:44,137
+start.
+
+12
+00:00:44,500 --> 00:00:49,589
+Words come in from the input FIFO with
+valid, ready, data, keep and last.
+
+13
+00:00:49,933 --> 00:00:54,511
+The header fields go to the controller, with
+header valid, a level that stays high
+
+14
+00:00:54,511 --> 00:00:55,684
+until the next frame.
+
+15
+00:00:56,033 --> 00:01:01,092
+And the bit window goes to the Huffman decoder:
+fifteen bits of peek, how many of
+
+16
+00:01:01,092 --> 00:01:05,401
+them are valid, and back from the
+decoder, consume and how many bits.
+
+17
+00:01:05,767 --> 00:01:11,535
+Stream end says no more words will come, and
+errors leave as one clock pulses with a
+
+18
+00:01:11,535 --> 00:01:11,878
+code.
+
+19
+00:01:12,633 --> 00:01:18,076
+The first header word as it arrives on the bus:
+hex zero zero zero two five zero
+
+20
+00:01:18,076 --> 00:01:18,688
+five one.
+
+21
+00:01:19,033 --> 00:01:25,011
+Stream byte zero, the letter Q, travels in the
+lowest lane, bits seven to zero. Byte
+
+22
+00:01:25,011 --> 00:01:27,288
+one in the next lane, and so on.
+
+23
+00:01:27,633 --> 00:01:33,185
+But a bit stream reads from the first byte down.
+So every word is byte swapped, into
+
+24
+00:01:33,185 --> 00:01:35,233
+be, with the first byte on top.
+
+25
+00:01:35,566 --> 00:01:41,104
+That is these three wires. First the masked word,
+then the swap, then the bit count.
+
+26
+00:01:41,466 --> 00:01:47,892
+The last word of our stream holds only two
+bytes, so keep is zero zero one one. The
+
+27
+00:01:47,892 --> 00:01:52,847
+empty lanes are zeroed, and they add no
+bits: n bits is sixteen.
+
+28
+00:01:53,600 --> 00:01:59,759
+The first two words are the header. D0 keeps
+them, swapped, in h zero and h one.
+
+29
+00:02:00,100 --> 00:02:06,409
+The fields are just wires. Width straddles the
+two words: the last byte of h zero
+
+30
+00:02:06,409 --> 00:02:11,005
+and the first byte of h one. Six.
+Height is two, mode zero.
+
+31
+00:02:11,367 --> 00:02:16,088
+The checks run while the second word arrives,
+on h zero and the incoming word
+
+32
+00:02:16,088 --> 00:02:19,215
+together, so the verdict is
+ready on the same edge.
+
+33
+00:02:19,567 --> 00:02:25,569
+Wrong magic is error eight, a wrong version nine,
+a reserved mode bit or a zero size
+
+34
+00:02:25,569 --> 00:02:30,356
+ten. And if the stream ends inside the
+header, thirteen, truncated.
+
+35
+00:02:30,700 --> 00:02:35,557
+Any error stops D0 for the rest of the frame.
+A good header raises header valid
+
+36
+00:02:35,557 --> 00:02:38,323
+instead, which the controller
+is waiting for.
+
+37
+00:02:39,067 --> 00:02:44,668
+Now the heart of the file: a sixty four bit
+window, win, and avail, how many of its
+
+38
+00:02:44,668 --> 00:02:48,852
+bits are valid. The next stream bit is
+always bit sixty three.
+
+39
+00:02:49,200 --> 00:02:54,414
+Peek is simply the top fifteen bits, and peek
+bits is avail, capped at fifteen.
+
+40
+00:02:54,767 --> 00:02:59,981
+n is how many bits the decoder takes this clock.
+avail prime is what is left after
+
+41
+00:02:59,981 --> 00:03:00,299
+that.
+
+42
+00:03:00,634 --> 00:03:05,999
+And a new word is accepted only while the window
+holds thirty two bits or fewer, so
+
+43
+00:03:05,999 --> 00:03:06,969
+it always fits.
+
+44
+00:03:07,334 --> 00:03:12,338
+On the clock edge, the window shifts left by n,
+and a loaded word is placed right
+
+45
+00:03:12,338 --> 00:03:14,006
+below the bits that remain.
+
+46
+00:03:14,767 --> 00:03:21,262
+Here is the window in the real RTL, clock by
+clock. In clock five it holds word two:
+
+47
+00:03:21,262 --> 00:03:22,500
+thirty two bits.
+
+48
+00:03:22,834 --> 00:03:28,216
+In clock six the last word has landed right
+below them, sixteen more bits: forty
+
+49
+00:03:28,216 --> 00:03:28,620
+eight.
+
+50
+00:03:28,967 --> 00:03:34,980
+The decoder sees one one zero zero one one one
+one zero, the code for value one
+
+51
+00:03:34,980 --> 00:03:37,188
+hundred, and takes nine bits.
+
+52
+00:03:37,500 --> 00:03:43,997
+Everything shifts left by nine. Now one one
+zero zero: length three. Four bits.
+
+53
+00:03:44,300 --> 00:03:46,376
+Value one hundred and two, nine bits.
+
+54
+00:03:46,700 --> 00:03:47,704
+Length three again.
+
+55
+00:03:48,034 --> 00:03:53,290
+Value fifty, seven bits. This is the code word
+that crossed the word border. Here it
+
+56
+00:03:53,290 --> 00:03:55,042
+is just seven bits in a row.
+
+57
+00:03:55,367 --> 00:03:58,754
+Length four, five bits. Only
+fifteen bits are left now.
+
+58
+00:03:59,067 --> 00:04:01,480
+Value fifty one, seven bits.
+
+59
+00:04:01,800 --> 00:04:07,529
+In clock thirteen the decoder takes nothing: its
+output register is still full. The
+
+60
+00:04:07,529 --> 00:04:08,910
+window simply waits.
+
+61
+00:04:09,234 --> 00:04:12,079
+Then length two, the last
+two bits of code.
+
+62
+00:04:12,400 --> 00:04:17,673
+One bit remains: padding. The decoder has
+covered all twelve pixels, so it never
+
+63
+00:04:17,673 --> 00:04:18,464
+asks for it.
+
+64
+00:04:19,167 --> 00:04:24,528
+What if the decoder takes bits and a word
+arrives in the same clock? Here is a
+
+65
+00:04:24,528 --> 00:04:28,309
+second run, where the input FIFO
+pauses for two clocks.
+
+66
+00:04:28,667 --> 00:04:34,484
+In clock seven the window holds twenty three
+bits. The decoder takes four, and word
+
+67
+00:04:34,484 --> 00:04:36,937
+three is accepted on the same edge.
+
+68
+00:04:37,300 --> 00:04:41,959
+So the new word must go below the bits that
+remain after the take: twenty three
+
+69
+00:04:41,959 --> 00:04:46,501
+minus four is nineteen, and the word is
+shifted by thirty two minus nineteen,
+
+70
+00:04:46,501 --> 00:04:47,032
+thirteen.
+
+71
+00:04:47,367 --> 00:04:52,479
+In clock eight the nineteen old bits sit on
+top, the sixteen new ones right after
+
+72
+00:04:52,479 --> 00:04:54,436
+them. Thirty five bits, no gap.
+
+73
+00:04:54,800 --> 00:05:00,513
+And that is why the window is sixty four bits. A
+word is loaded only with thirty two
+
+74
+00:05:00,513 --> 00:05:05,274
+or fewer, so at most sixty four bits, and
+the shift is never negative.
+
+75
+00:05:06,033 --> 00:05:10,452
+Last, the stalls. Ready to the input
+FIFO has five conditions.
+
+76
+00:05:10,800 --> 00:05:16,968
+The clock enable, an open frame, no error, the
+last word not yet taken, and room in
+
+77
+00:05:16,968 --> 00:05:17,785
+the window.
+
+78
+00:05:18,133 --> 00:05:23,548
+In our run, from clock six the window holds
+forty eight bits and the last word is
+
+79
+00:05:23,548 --> 00:05:26,021
+in, so ready is low for both reasons.
+
+80
+00:05:26,366 --> 00:05:31,705
+The other kind of stall is on the decoder's
+side. If peek bits is shorter than the
+
+81
+00:05:31,705 --> 00:05:36,848
+code word, D1 waits for a word. If stream end
+is already set, no word will ever
+
+82
+00:05:36,848 --> 00:05:38,996
+come, and that is error thirteen.
+
+83
+00:05:39,333 --> 00:05:44,326
+And when the input pauses, as in the second
+run, the window's spare bits keep the
+
+84
+00:05:44,326 --> 00:05:47,716
+decoder busy: thirty two bits
+cover several code words.
+
+85
+00:05:48,467 --> 00:05:54,127
+So the bit reader does four things. It puts the
+bytes in stream order, and drops the
+
+86
+00:05:54,127 --> 00:05:54,936
+empty lanes.
+
+87
+00:05:55,300 --> 00:05:58,205
+It parses and checks the header
+from the first two words.
+
+88
+00:05:58,567 --> 00:06:03,737
+It keeps a sixty four bit window, whose top
+fifteen bits the Huffman decoder reads.
+
+89
+00:06:04,100 --> 00:06:08,452
+And every clock it shifts out what the decoder
+took, and slides a new word in right
+
+90
+00:06:08,452 --> 00:06:09,239
+below the rest.
+
+91
+00:06:09,600 --> 00:06:15,228
+Next, the Huffman decoder, which turns those
+fifteen bits into a symbol in a single
+
+92
+00:06:15,228 --> 00:06:15,635
+clock.

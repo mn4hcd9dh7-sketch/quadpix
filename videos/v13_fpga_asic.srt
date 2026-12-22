@@ -1,0 +1,337 @@
+1
+00:00:00,000 --> 00:00:05,770
+The RTL of QuadPix describes behaviour, not
+silicon. The same files can become two
+
+2
+00:00:05,770 --> 00:00:07,318
+very different things.
+
+3
+00:00:07,667 --> 00:00:14,326
+An F P G A, a chip you buy and configure. Or an
+ASIC, a chip manufactured only for
+
+4
+00:00:14,326 --> 00:00:15,301
+this design.
+
+5
+00:00:15,667 --> 00:00:21,167
+Our project has not chosen yet. That is decision
+four in the spec, and it shaped how
+
+6
+00:00:21,167 --> 00:00:23,982
+the RTL is written. This
+video shows where.
+
+7
+00:00:24,333 --> 00:00:29,813
+An F P G A is a grid of small configurable
+blocks, with programmable wires running
+
+8
+00:00:29,813 --> 00:00:30,681
+between them.
+
+9
+00:00:31,033 --> 00:00:36,866
+Each block holds a lookup table and a flip flop.
+The lookup table is a tiny memory:
+
+10
+00:00:36,866 --> 00:00:42,629
+fill it with the right bits and it becomes any
+logic function of its inputs. Here,
+
+11
+00:00:42,629 --> 00:00:43,542
+exclusive or.
+
+12
+00:00:43,900 --> 00:00:49,375
+Configuring the chip means filling every table
+and setting every switch. That is the
+
+13
+00:00:49,375 --> 00:00:51,656
+bitstream, and it loads in seconds.
+
+14
+00:00:52,000 --> 00:00:57,096
+Beside the logic sit hard blocks: block RAMs,
+multipliers, and dedicated networks
+
+15
+00:00:57,096 --> 00:00:59,234
+that carry clocks across the chip.
+
+16
+00:00:59,600 --> 00:01:05,617
+In an ASIC, synthesis maps the same RTL onto a
+library of standard cells: real gates
+
+17
+00:01:05,617 --> 00:01:09,629
+and flip flops, designed by the
+foundry, placed in rows.
+
+18
+00:01:09,967 --> 00:01:14,914
+Then every cell and wire is placed exactly, a
+clock tree is built, the layout is
+
+19
+00:01:14,914 --> 00:01:16,645
+checked, and masks are made.
+
+20
+00:01:17,000 --> 00:01:20,945
+That takes months, and costs a lot
+before a single chip exists.
+
+21
+00:01:21,300 --> 00:01:27,251
+Because nothing is programmable, the ASIC
+version is smaller, faster, and uses less
+
+22
+00:01:27,251 --> 00:01:27,681
+power.
+
+23
+00:01:28,033 --> 00:01:33,202
+A classic study measured the gap for the same
+logic: an F P G A needs about thirty
+
+24
+00:01:33,202 --> 00:01:38,370
+five times the area, is three to four times
+slower, and burns about fourteen times
+
+25
+00:01:38,370 --> 00:01:39,505
+the dynamic power.
+
+26
+00:01:39,867 --> 00:01:44,294
+Hard blocks such as block RAMs close part of
+that gap, which is one reason designs
+
+27
+00:01:44,294 --> 00:01:45,158
+try to use them.
+
+28
+00:01:45,500 --> 00:01:50,981
+The money works the other way round. An F P G A
+has almost no cost to start, but
+
+29
+00:01:50,981 --> 00:01:52,625
+every chip is expensive.
+
+30
+00:01:52,967 --> 00:01:58,392
+An ASIC has a large one time cost for design and
+masks, and then each chip is cheap.
+
+31
+00:01:58,733 --> 00:02:05,182
+Past some volume the ASIC wins. Below it, and
+for prototypes, the F P G A wins. And
+
+32
+00:02:05,182 --> 00:02:11,399
+a bug in an F P G A is fixed by loading a new
+bitstream; in an ASIC it means new
+
+33
+00:02:11,399 --> 00:02:11,865
+masks.
+
+34
+00:02:12,200 --> 00:02:18,464
+Now QuadPix. Three spots depend on the target,
+and each one is isolated in a small
+
+35
+00:02:18,464 --> 00:02:19,457
+wrapper file.
+
+36
+00:02:19,800 --> 00:02:25,464
+First, switching an engine off. On an ASIC the
+best way is to stop its clock, with
+
+37
+00:02:25,464 --> 00:02:30,921
+an integrated clock gate: a latch and an AND
+gate. No clock edges, no switching
+
+38
+00:02:30,921 --> 00:02:31,335
+power.
+
+39
+00:02:31,700 --> 00:02:36,138
+The latch can only change while the clock is
+low, so the gated clock never gets a
+
+40
+00:02:36,138 --> 00:02:36,850
+short glitch.
+
+41
+00:02:37,200 --> 00:02:43,025
+Our wrapper, clock gate, holds that latch and AND
+as its default. But on an F P G A,
+
+42
+00:02:43,025 --> 00:02:48,643
+logic in the clock path is a bad idea: the
+clock leaves its dedicated network and
+
+43
+00:02:48,643 --> 00:02:50,307
+arrives late and skewed.
+
+44
+00:02:50,667 --> 00:02:55,879
+So with QPX_FPGA defined, the gate becomes a
+plain wire, and the engines are paused
+
+45
+00:02:55,879 --> 00:02:57,574
+with clock enables instead.
+
+46
+00:02:57,933 --> 00:03:03,023
+In fact our default build always uses clock
+enables, which is correct on both.
+
+47
+00:03:03,023 --> 00:03:08,178
+Defining QPX_GATE_CLOCKS adds the real gates
+on top, for the ASIC power saving.
+
+48
+00:03:08,533 --> 00:03:13,150
+And a third option, QPX_ASIC_ICG, is a
+placeholder for the library's own clock gate
+
+49
+00:03:13,150 --> 00:03:16,821
+cell. It stops with an error until
+someone fills in the cell name.
+
+50
+00:03:17,167 --> 00:03:22,274
+Second, the Huffman tables: four ROMs of two
+hundred fifty six entries, in the
+
+51
+00:03:22,274 --> 00:03:23,387
+wrapper huff rom.
+
+52
+00:03:23,734 --> 00:03:29,329
+On an F P G A they become block RAMs, and block
+RAMs read synchronously: the address
+
+53
+00:03:29,329 --> 00:03:32,927
+is clocked in, and the data comes
+out one cycle later.
+
+54
+00:03:33,267 --> 00:03:38,705
+That is exactly why our ROM read takes one
+cycle, by micro architecture decision
+
+55
+00:03:38,705 --> 00:03:42,648
+one: the same RTL then maps onto
+block RAM with no change.
+
+56
+00:03:43,000 --> 00:03:48,803
+On an ASIC, the same wrapper becomes a compiled
+ROM macro, or simply logic. Only the
+
+57
+00:03:48,803 --> 00:03:51,843
+inside of huff rom changes,
+never its ports.
+
+58
+00:03:52,200 --> 00:03:59,042
+Third, the FIFO memories: block or distributed
+RAM on an F P G A, a register file or
+
+59
+00:03:59,042 --> 00:04:01,079
+an SRAM macro on an ASIC.
+
+60
+00:04:01,433 --> 00:04:06,341
+The synchronizers need hints for the tools on
+both targets: keep the two flops right
+
+61
+00:04:06,341 --> 00:04:10,781
+next to each other, and tell timing analysis
+not to time the crossing input.
+
+62
+00:04:11,133 --> 00:04:16,779
+The test enable pin only matters for an ASIC.
+It forces the clocks on, so scan
+
+63
+00:04:16,779 --> 00:04:22,134
+chains can test every manufactured chip. On
+an F P G A it is tied to zero.
+
+64
+00:04:22,500 --> 00:04:28,019
+And timing. On both targets the core clock is
+set by the same two critical paths,
+
+65
+00:04:28,019 --> 00:04:33,607
+the closed loop predictor and the parallel
+Huffman decoder. Expect a clearly lower
+
+66
+00:04:33,607 --> 00:04:34,969
+clock on an F P G A.
+
+67
+00:04:35,333 --> 00:04:41,682
+To sum up. An F P G A is configured, cheap to
+start and quick to fix. An ASIC is
+
+68
+00:04:41,682 --> 00:04:46,840
+manufactured, expensive to start, and
+smaller, faster and leaner.
+
+69
+00:04:47,200 --> 00:04:53,020
+In QuadPix only a few wrappers care: clock
+gate, huff rom, and the FIFO memory.
+
+70
+00:04:53,020 --> 00:04:55,966
+Everything else is the same RTL on both.
+
+71
+00:04:56,333 --> 00:05:01,380
+So when the target is finally chosen, we change
+a few wrappers and the constraints,
+
+72
+00:05:01,380 --> 00:05:02,292
+not the design.

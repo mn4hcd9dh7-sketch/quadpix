@@ -1,0 +1,439 @@
+1
+00:00:00,000 --> 00:00:05,962
+The input FIFO delivers thirty two bit beats.
+Here is the first beat of our six by
+
+2
+00:00:05,962 --> 00:00:07,053
+two test image.
+
+3
+00:00:07,400 --> 00:00:13,227
+It holds four pixels, one per byte lane. Lane
+zero, the lowest byte, is the first
+
+4
+00:00:13,227 --> 00:00:13,659
+pixel.
+
+5
+00:00:14,000 --> 00:00:18,685
+So in stream order the pixels are one hundred,
+one hundred, one hundred, one hundred
+
+6
+00:00:18,685 --> 00:00:19,131
+and two.
+
+7
+00:00:19,467 --> 00:00:24,075
+But the predictor wants one pixel per clock,
+plus whether it starts a row, plus
+
+8
+00:00:24,075 --> 00:00:25,592
+whether it ends the frame.
+
+9
+00:00:25,933 --> 00:00:31,839
+And somebody must check that the stream really
+holds width times height pixels. That
+
+10
+00:00:31,839 --> 00:00:33,807
+is enc unpack, stage E zero.
+
+11
+00:00:34,567 --> 00:00:40,056
+The ports. Start is frame start from the
+controller, and width and n pix are its
+
+12
+00:00:40,056 --> 00:00:41,085
+latched values.
+
+13
+00:00:41,434 --> 00:00:47,500
+Then the beat side: valid, ready, thirty two
+data bits, four keep bits, last, and
+
+14
+00:00:47,500 --> 00:00:50,795
+user, which marks the first
+beat of a frame.
+
+15
+00:00:51,134 --> 00:00:54,897
+On the right, one pixel per
+transfer, with its two flags.
+
+16
+00:00:55,234 --> 00:00:57,194
+And two error pulses for the controller.
+
+17
+00:00:57,933 --> 00:01:03,207
+Inside, one register holds a whole beat, with
+its valid, keep and last bits.
+
+18
+00:01:03,566 --> 00:01:08,877
+A two bit lane counter drives a four to one
+multiplexer that picks one byte: that is
+
+19
+00:01:08,877 --> 00:01:09,762
+the pixel out.
+
+20
+00:01:10,100 --> 00:01:14,818
+Two more counters follow every pixel that
+leaves: the column, which wraps at the
+
+21
+00:01:14,818 --> 00:01:17,177
+width, and the pixel count of the frame.
+
+22
+00:01:17,533 --> 00:01:23,244
+Column zero means first column. Count equal to n
+pix minus one means the last pixel.
+
+23
+00:01:23,600 --> 00:01:29,569
+And four flags: a frame is open, no beat taken
+yet, stopped after an error, and the
+
+24
+00:01:29,569 --> 00:01:31,367
+TLAST beat already taken.
+
+25
+00:01:31,733 --> 00:01:37,039
+The outputs are four assigns, all straight
+from registers. The pixel is a part
+
+26
+00:01:37,039 --> 00:01:39,692
+select: eight bits at eight times lane.
+
+27
+00:01:40,433 --> 00:01:42,851
+The heart of the file is four wires.
+
+28
+00:01:43,200 --> 00:01:48,258
+Lane last: the current lane is the last of its
+beat if it is lane three, or if the
+
+29
+00:01:48,258 --> 00:01:50,047
+next lane's keep bit is zero.
+
+30
+00:01:50,400 --> 00:01:56,028
+Take: a pixel leaves. Out ready from the
+predictor already contains ce.
+
+31
+00:01:56,366 --> 00:02:01,971
+In ready: the frame is open, not stopped, the
+TLAST beat not yet taken, and the beat
+
+32
+00:02:01,971 --> 00:02:05,774
+register is empty, or its last lane
+is leaving right now.
+
+33
+00:02:06,133 --> 00:02:11,232
+That last term is the trick. The new beat is
+loaded on the same clock edge that the
+
+34
+00:02:11,232 --> 00:02:13,013
+old beat's last pixel leaves.
+
+35
+00:02:13,366 --> 00:02:18,550
+So there is never an empty clock between
+beats. Four pixels, four clocks, every
+
+36
+00:02:18,550 --> 00:02:18,878
+beat.
+
+37
+00:02:19,233 --> 00:02:23,541
+With the first term alone, each beat would cost
+five clocks, and the engine would
+
+38
+00:02:23,541 --> 00:02:25,189
+lose a fifth of its throughput.
+
+39
+00:02:25,533 --> 00:02:29,383
+Load is simply a beat transfer:
+valid and ready together.
+
+40
+00:02:30,133 --> 00:02:35,741
+Here is the real simulation of our frame. Clock
+two is the frame start, so in clock
+
+41
+00:02:35,741 --> 00:02:38,578
+three unpack is ready and takes beat zero.
+
+42
+00:02:38,933 --> 00:02:44,410
+From clock four the lane counts zero, one, two,
+three, and the pixels come out one
+
+43
+00:02:44,410 --> 00:02:45,078
+per clock.
+
+44
+00:02:45,433 --> 00:02:51,227
+Watch ready: it is high again in clock seven,
+exactly when lane three leaves. Beat
+
+45
+00:02:51,227 --> 00:02:55,325
+one is loaded on that edge, and lane
+zero follows at once.
+
+46
+00:02:55,666 --> 00:03:01,261
+The column counts to five, the width minus one,
+and wraps. First column is high at
+
+47
+00:03:01,261 --> 00:03:02,625
+clocks four and ten.
+
+48
+00:03:02,966 --> 00:03:08,077
+Notice that rows and beats do not line up: the
+second row starts in the middle of
+
+49
+00:03:08,077 --> 00:03:10,789
+beat one. The column counter
+does not care.
+
+50
+00:03:11,133 --> 00:03:16,638
+And in clock fifteen, count reaches
+eleven, n pix minus one: out last.
+
+51
+00:03:17,000 --> 00:03:18,801
+Twelve pixels in twelve clocks.
+
+52
+00:03:19,567 --> 00:03:25,443
+Now the always f f block. After the reset comes
+a branch for start, which is taken
+
+53
+00:03:25,443 --> 00:03:27,163
+on any clock, ce or not.
+
+54
+00:03:27,500 --> 00:03:32,840
+It empties the beat register, zeroes the
+counters, opens the frame and clears the
+
+55
+00:03:32,840 --> 00:03:35,477
+error state. It does not touch the FIFO.
+
+56
+00:03:35,834 --> 00:03:40,815
+The normal branch. Every pixel that leaves
+bumps the count and the column, which
+
+57
+00:03:40,815 --> 00:03:43,618
+wraps at width minus one, and
+steps the lane.
+
+58
+00:03:43,967 --> 00:03:48,975
+After the beat's last lane, the register is
+marked empty and the lane goes back to
+
+59
+00:03:48,975 --> 00:03:49,281
+zero.
+
+60
+00:03:49,634 --> 00:03:54,646
+Then the load. It comes later in the block, so
+when both happen on one clock, its b
+
+61
+00:03:54,646 --> 00:03:57,062
+valid gets one wins over the zero above.
+
+62
+00:03:57,400 --> 00:04:00,819
+That ordering is what makes the
+gap free handover work.
+
+63
+00:04:01,167 --> 00:04:05,812
+The load also clears first, and remembers
+whether this was the TLAST beat.
+
+64
+00:04:06,567 --> 00:04:13,179
+Our first image fills whole beats. Most do not.
+Take the test image const33x5: one
+
+65
+00:04:13,179 --> 00:04:15,599
+hundred and sixty five pixels.
+
+66
+00:04:15,934 --> 00:04:22,269
+Forty one full beats, and then a last beat with
+a single pixel. Its keep is zero
+
+67
+00:04:22,269 --> 00:04:25,278
+zero zero one: only lane zero is real.
+
+68
+00:04:25,634 --> 00:04:31,549
+Now lane last. The lane is zero, but keep bit
+one is zero, so lane zero is already
+
+69
+00:04:31,549 --> 00:04:33,497
+the last lane of this beat.
+
+70
+00:04:33,834 --> 00:04:39,357
+In the simulation, at clock one sixty eight,
+that pixel leaves with count one sixty
+
+71
+00:04:39,357 --> 00:04:42,286
+four. The beat is done, and
+so is the frame.
+
+72
+00:04:42,634 --> 00:04:47,654
+The spec allows only the last beat to be
+partial, with its bytes starting at lane
+
+73
+00:04:47,654 --> 00:04:52,488
+zero. That is why the RTL needs to look at
+just one keep bit, the next lane's.
+
+74
+00:04:53,233 --> 00:04:54,725
+Last, the two checks.
+
+75
+00:04:55,066 --> 00:04:59,912
+Bad start of frame: the first beat loaded
+after frame start has TUSER low.
+
+76
+00:05:00,266 --> 00:05:05,394
+In the simulation, the beat taken in clock three
+is thrown away, and the error pulse
+
+77
+00:05:05,394 --> 00:05:06,737
+follows in clock four.
+
+78
+00:05:07,100 --> 00:05:13,115
+Bad size compares two independent ideas of the
+end. The stream says: this is the
+
+79
+00:05:13,115 --> 00:05:18,904
+last lane of the TLAST beat. The counter
+says: this is pixel n pix minus one.
+
+80
+00:05:19,266 --> 00:05:24,587
+Put TLAST on beat one instead of beat two. The
+eighth pixel leaves in clock eleven
+
+81
+00:05:24,587 --> 00:05:27,831
+as the stream's last, but the
+count is only seven.
+
+82
+00:05:28,166 --> 00:05:34,066
+They disagree, so err size fires. With TLAST
+missing, it is the other way round, at
+
+83
+00:05:34,066 --> 00:05:35,345
+the twelfth pixel.
+
+84
+00:05:36,100 --> 00:05:41,210
+After either error, stop goes high. Out valid
+and in ready both drop, and E zero
+
+85
+00:05:41,210 --> 00:05:43,190
+waits for the next frame start.
+
+86
+00:05:43,533 --> 00:05:48,820
+Two more flags keep frames apart. Before frame
+start, and after the TLAST beat,
+
+87
+00:05:48,820 --> 00:05:53,304
+ready stays low, so the next frame's
+beats simply wait in the FIFO.
+
+88
+00:05:54,067 --> 00:05:58,060
+So unpack is small, but it sets the
+pace for the whole encoder.
+
+89
+00:05:58,400 --> 00:06:03,896
+One beat register, a lane multiplexer, and two
+counters that give every pixel its
+
+90
+00:06:03,896 --> 00:06:06,203
+column and its place in the frame.
+
+91
+00:06:06,567 --> 00:06:11,642
+A new beat loads on the very edge where the
+last lane leaves, so one pixel leaves
+
+92
+00:06:11,642 --> 00:06:12,394
+every clock.
+
+93
+00:06:12,734 --> 00:06:17,949
+And two checks: TUSER on the first beat, and the
+stream's end must be the counter's
+
+94
+00:06:17,949 --> 00:06:18,201
+end.
+
+95
+00:06:18,567 --> 00:06:21,300
+Next, the pixel meets the predictor.

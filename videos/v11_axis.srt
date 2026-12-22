@@ -1,0 +1,247 @@
+1
+00:00:00,000 --> 00:00:05,711
+Pixels reach QuadPix as a stream: no
+addresses, just one word after another.
+
+2
+00:00:06,067 --> 00:00:11,604
+Sometimes the sender is faster than the receiver,
+sometimes slower. Yet no pixel may
+
+3
+00:00:11,604 --> 00:00:14,175
+be lost, and none may be counted twice.
+
+4
+00:00:14,533 --> 00:00:18,302
+A X I stream solves this with two
+wires and one rule.
+
+5
+00:00:18,667 --> 00:00:23,883
+The sender raises t valid when its data is on
+the bus. The receiver raises t ready
+
+6
+00:00:23,883 --> 00:00:25,283
+when it can take data.
+
+7
+00:00:25,634 --> 00:00:31,259
+A beat moves only on a rising edge where both
+are high. Here, A goes across.
+
+8
+00:00:31,600 --> 00:00:38,010
+Next, the receiver is busy and ready drops. The
+sender must hold B, unchanged, until
+
+9
+00:00:38,010 --> 00:00:40,224
+it is taken, one cycle later.
+
+10
+00:00:40,567 --> 00:00:44,694
+Here the sender has nothing to send.
+Ready alone moves nothing.
+
+11
+00:00:45,034 --> 00:00:51,124
+And C waits through one more busy cycle before it
+is taken. Three beats, no loss, no
+
+12
+00:00:51,124 --> 00:00:51,632
+repeat.
+
+13
+00:00:51,967 --> 00:00:57,336
+Two rules make this safe. First, once valid is
+high, the sender may not take it back
+
+14
+00:00:57,336 --> 00:01:00,276
+or change the data until the
+transfer happens.
+
+15
+00:01:00,634 --> 00:01:05,589
+Second, the sender may never wait for ready
+before raising valid. If both sides
+
+16
+00:01:05,589 --> 00:01:08,538
+waited for each other, nothing
+would ever move.
+
+17
+00:01:08,900 --> 00:01:14,248
+The receiver is allowed to wait for valid. Only
+the sender is forbidden to wait, so
+
+18
+00:01:14,248 --> 00:01:16,052
+one side always moves first.
+
+19
+00:01:16,400 --> 00:01:22,169
+Our data bus is thirty two bits wide, so one beat
+carries four eight bit pixels, and
+
+20
+00:01:22,169 --> 00:01:24,573
+pixel zero sits in the lowest byte.
+
+21
+00:01:24,933 --> 00:01:29,698
+Three more signals travel with every beat.
+T last marks the final beat.
+
+22
+00:01:30,033 --> 00:01:34,494
+T keep says which of the four bytes are real,
+so a stream does not have to be a
+
+23
+00:01:34,494 --> 00:01:35,793
+multiple of four bytes.
+
+24
+00:01:36,133 --> 00:01:40,569
+And t user, on the pixel ports, marks
+the first beat of a frame.
+
+25
+00:01:40,933 --> 00:01:45,923
+QuadPix has four stream ports. The encoder
+takes pixels in and sends compressed
+
+26
+00:01:45,923 --> 00:01:46,554
+bytes out.
+
+27
+00:01:46,900 --> 00:01:50,648
+The decoder does the reverse. Both
+can run at the same time.
+
+28
+00:01:51,000 --> 00:01:56,484
+The encoder checks its input. The first beat must
+carry t user, and t last must come
+
+29
+00:01:56,484 --> 00:02:01,837
+exactly on the last pixel of the width times
+height in the registers. Otherwise it
+
+30
+00:02:01,837 --> 00:02:04,122
+stops, with error two or error one.
+
+31
+00:02:04,467 --> 00:02:10,389
+Here is the fourteen byte stream from the first
+video, as the encoder sends it on m
+
+32
+00:02:10,389 --> 00:02:11,031
+enc axis.
+
+33
+00:02:11,367 --> 00:02:16,679
+Four bytes per beat makes four beats. Byte zero
+of each group lands in the lowest
+
+34
+00:02:16,679 --> 00:02:17,663
+byte of t data.
+
+35
+00:02:17,967 --> 00:02:24,366
+The last beat holds only two real bytes, so t
+keep is zero zero one one, and t last
+
+36
+00:02:24,366 --> 00:02:24,983
+is high.
+
+37
+00:02:25,334 --> 00:02:30,518
+The decoder reads exactly these beats on its
+input port, and the last flag tells it
+
+38
+00:02:30,518 --> 00:02:31,893
+where the stream ends.
+
+39
+00:02:32,233 --> 00:02:37,592
+Behind every port sits a sixty four entry FIFO,
+and inside the engine every stage
+
+40
+00:02:37,592 --> 00:02:41,428
+talks to the next with the same
+valid and ready handshake.
+
+41
+00:02:41,766 --> 00:02:46,773
+A stage moves forward when the clock enable is
+on, and its output register is empty,
+
+42
+00:02:46,773 --> 00:02:48,382
+or being emptied right now.
+
+43
+00:02:48,733 --> 00:02:53,781
+So when the receiver stops taking bytes, ready
+drops stage by stage, back towards
+
+44
+00:02:53,781 --> 00:02:56,523
+the input port, and the
+sender simply waits.
+
+45
+00:02:56,833 --> 00:03:01,869
+Nothing is lost. When ready returns,
+everything resumes on the very next clock.
+
+46
+00:03:02,233 --> 00:03:07,224
+The FIFO stores the whole beat, thirty eight
+bits, so the side signals stay attached
+
+47
+00:03:07,224 --> 00:03:08,055
+to their data.
+
+48
+00:03:08,400 --> 00:03:13,914
+To sum up: valid from the sender, ready from
+the receiver, and a transfer exactly
+
+49
+00:03:13,914 --> 00:03:16,364
+when both are high on a rising edge.
+
+50
+00:03:16,700 --> 00:03:22,816
+Last, keep and user frame the data. QuadPix has
+four such ports, each with a FIFO,
+
+51
+00:03:22,816 --> 00:03:25,799
+and uses the very same handshake inside.
+
+52
+00:03:26,133 --> 00:03:31,267
+Those FIFOs have a second job: the ports run on
+the stream clock and the engines on
+
+53
+00:03:31,267 --> 00:03:34,359
+the core clock. How that works
+is the C D C video.

@@ -1,0 +1,259 @@
+1
+00:00:00,000 --> 00:00:06,848
+This is the smallest file in QuadPix: sync_2ff,
+sixteen lines and two flip flops.
+
+2
+00:00:07,198 --> 00:00:12,273
+Yet it is placed at every border between two
+clocks: nineteen times around the
+
+3
+00:00:12,273 --> 00:00:16,372
+register crossing, and fifty six times
+inside the stream FIFOs.
+
+4
+00:00:16,748 --> 00:00:22,811
+Seventy five instances. Video twelve explained
+why crossing a clock needs it; this
+
+5
+00:00:22,811 --> 00:00:24,881
+video opens the file itself.
+
+6
+00:00:25,200 --> 00:00:28,871
+Here is the whole module. One
+parameter, and four ports.
+
+7
+00:00:29,221 --> 00:00:34,420
+The clock and the reset belong to the
+destination. Only d comes from the other
+
+8
+00:00:34,420 --> 00:00:36,486
+domain, and q is the safe copy.
+
+9
+00:00:36,838 --> 00:00:42,495
+Inside, just two flops, meta and sync, both
+tagged ASYNC_REG, which tells the tools
+
+10
+00:00:42,495 --> 00:00:44,199
+they form a synchronizer.
+
+11
+00:00:44,554 --> 00:00:50,470
+On reset, both take RESET_VAL. The default is
+zero, and no instance in QuadPix
+
+12
+00:00:50,470 --> 00:00:51,304
+changes it.
+
+13
+00:00:51,654 --> 00:00:57,438
+Otherwise, every clock edge shifts: d moves
+into meta, and meta moves into sync.
+
+14
+00:00:57,438 --> 00:01:01,270
+That one concatenation is a two
+stage shift register.
+
+15
+00:01:01,637 --> 00:01:03,586
+And q is simply sync.
+
+16
+00:01:03,900 --> 00:01:08,730
+Drawn as gates, that is this. d enters on the
+left, across the clock border.
+
+17
+00:01:09,080 --> 00:01:14,002
+Then two D flip flops in a row: meta,
+then sync, then out to q.
+
+18
+00:01:14,363 --> 00:01:19,453
+Both flops share the destination clock, and the
+reset, which clears them at once,
+
+19
+00:01:19,453 --> 00:01:21,526
+without waiting for a clock edge.
+
+20
+00:01:21,880 --> 00:01:27,165
+The ASYNC_REG tag asks the tools to place the
+pair side by side, so meta gets almost
+
+21
+00:01:27,165 --> 00:01:29,053
+a full clock period to settle.
+
+22
+00:01:29,430 --> 00:01:34,274
+Now clock a one through it. All three
+start at zero, and d rises.
+
+23
+00:01:34,647 --> 00:01:36,747
+First edge: meta copies d.
+
+24
+00:01:37,130 --> 00:01:41,907
+Second edge: sync copies meta. q
+follows d two edges later.
+
+25
+00:01:42,167 --> 00:01:47,821
+Real numbers now, from simulating this exact
+file with the p clock of the top level
+
+26
+00:01:47,821 --> 00:01:53,407
+test: a thirteen nanosecond period. d is the
+encoder's done level, and it rises at
+
+27
+00:01:53,407 --> 00:01:54,702
+thirty nanoseconds.
+
+28
+00:01:55,084 --> 00:02:00,847
+The next p clock edge, at thirty two and a half,
+copies it into meta, only two and a
+
+29
+00:02:00,847 --> 00:02:05,787
+half nanoseconds after d moved. This is the
+flop that may go metastable.
+
+30
+00:02:06,167 --> 00:02:11,839
+One full period later, at forty five and a
+half, sync takes it, and q is valid:
+
+31
+00:02:11,839 --> 00:02:14,639
+fifteen and a half nanoseconds after d.
+
+32
+00:02:15,017 --> 00:02:20,966
+Had d changed right on that first edge, meta
+could settle either way, so q may come
+
+33
+00:02:20,966 --> 00:02:26,772
+one cycle later. Up to one cycle of
+uncertainty: fine for a slow level, and fatal
+
+34
+00:02:26,772 --> 00:02:29,425
+for anything that needs exact timing.
+
+35
+00:02:29,800 --> 00:02:35,579
+The fall at ninety five travels the same way:
+meta at ninety seven and a half, q at
+
+36
+00:02:35,579 --> 00:02:37,459
+one hundred ten and a half.
+
+37
+00:02:37,733 --> 00:02:39,667
+The header lists the rules for using it.
+
+38
+00:02:40,017 --> 00:02:46,482
+First: levels only. A short pulse can fall
+between two destination edges and vanish,
+
+39
+00:02:46,482 --> 00:02:51,022
+as in video twelve. Pulses use
+toggle sync, the next video.
+
+40
+00:02:51,400 --> 00:02:57,033
+Second: never one per bit of a number. If two
+bits change together, they can arrive
+
+41
+00:02:57,033 --> 00:03:01,648
+in different cycles, and the reader sees
+a value that never existed.
+
+42
+00:03:02,017 --> 00:03:07,142
+The one exception is the FIFO's Gray pointers,
+where only one bit changes per step.
+
+43
+00:03:07,492 --> 00:03:12,331
+Third, for synthesis: keep the two flops next
+to each other, and tell timing
+
+44
+00:03:12,331 --> 00:03:17,616
+analysis not to check the path into d, because
+no fixed relation between the clocks
+
+45
+00:03:17,616 --> 00:03:18,061
+exists.
+
+46
+00:03:18,400 --> 00:03:23,420
+Where are the seventy five? Eleven are
+written directly in quadpix_cdc.
+
+47
+00:03:23,770 --> 00:03:27,164
+Two carry the enable bits from p
+clock into the core.
+
+48
+00:03:27,520 --> 00:03:31,765
+Nine bring the status levels back to p
+clock, for the status register.
+
+49
+00:03:32,115 --> 00:03:36,260
+Eight more hide inside the eight toggle
+synchronizers, one each.
+
+50
+00:03:36,632 --> 00:03:42,612
+And each of the four asynchronous FIFOs crosses
+two seven bit Gray pointers, one in
+
+51
+00:03:42,612 --> 00:03:46,359
+each direction: fourteen per
+FIFO, fifty six in all.
+
+52
+00:03:46,709 --> 00:03:49,852
+Seventy five copies of the
+same sixteen lines.
+
+53
+00:03:50,167 --> 00:03:55,412
+To sum up: two flops in a row, a two stage shift
+register on the destination clock.
+
+54
+00:03:55,762 --> 00:04:01,895
+q follows d one to two cycles later, and it is
+only for slow single bit levels. Next
+
+55
+00:04:01,895 --> 00:04:04,086
+video: what to do with pulses.

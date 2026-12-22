@@ -1,0 +1,489 @@
+1
+00:00:00,000 --> 00:00:05,244
+Every stream port of QuadPix goes through a
+FIFO: four of them, one in front of and
+
+2
+00:00:05,244 --> 00:00:06,697
+one behind each engine.
+
+3
+00:00:07,033 --> 00:00:12,502
+The ports run on the stream clock, A clock. The
+engines run on the core clock, C
+
+4
+00:00:12,502 --> 00:00:14,484
+clock. The two are unrelated.
+
+5
+00:00:14,833 --> 00:00:19,185
+So each FIFO is both a buffer and the clock
+crossing for the image data.
+
+6
+00:00:19,533 --> 00:00:25,972
+All four are one module, stream FIFO, with two
+modes: one clock, or two unrelated
+
+7
+00:00:25,972 --> 00:00:26,528
+clocks.
+
+8
+00:00:27,267 --> 00:00:32,683
+Here is the interface. Three parameters,
+then a write side and a read side.
+
+9
+00:00:33,034 --> 00:00:39,166
+Width: one entry holds a whole stream beat,
+thirty two data bits, four keep bits,
+
+10
+00:00:39,166 --> 00:00:41,664
+last and user: thirty eight bits.
+
+11
+00:00:42,000 --> 00:00:45,245
+Depth: QuadPix uses sixty four entries.
+
+12
+00:00:45,600 --> 00:00:51,038
+And async selects the mode. The top level sets
+it to one: three clock domains.
+
+13
+00:00:51,400 --> 00:00:55,593
+The write side has its own clock and reset,
+and a valid ready handshake.
+
+14
+00:00:55,934 --> 00:00:58,360
+The read side mirrors it, on
+its own clock.
+
+15
+00:00:59,300 --> 00:01:05,050
+Inside, the first lines are shared by both
+modes: a memory array, and two strobes.
+
+16
+00:01:05,400 --> 00:01:10,536
+Push is valid and ready on the write side. Pop
+is valid and ready on the read side.
+
+17
+00:01:10,536 --> 00:01:12,641
+A word moves only when both agree.
+
+18
+00:01:13,000 --> 00:01:17,371
+Everything else in the file only computes
+the two ready and valid outputs.
+
+19
+00:01:18,133 --> 00:01:23,749
+Mode one: a single clock. The FIFO keeps a
+write address, a read address, and a
+
+20
+00:01:23,749 --> 00:01:25,312
+count of stored words.
+
+21
+00:01:25,666 --> 00:01:30,585
+Count has one extra bit, so it can hold
+every value from zero to DEPTH.
+
+22
+00:01:30,933 --> 00:01:35,885
+Ready on the write side means the count is not
+at DEPTH, and the side is out of
+
+23
+00:01:35,885 --> 00:01:36,261
+reset.
+
+24
+00:01:36,600 --> 00:01:39,959
+Valid on the read side means the
+count is not zero.
+
+25
+00:01:40,300 --> 00:01:45,430
+And the read data is the memory word at the
+read address, with no register in
+
+26
+00:01:45,430 --> 00:01:51,026
+between. This is first word fall through:
+whenever valid is one, the data is already
+
+27
+00:01:51,026 --> 00:01:51,425
+there.
+
+28
+00:01:52,366 --> 00:01:57,419
+On each clock edge: a push writes the memory at
+the write address and steps it; a
+
+29
+00:01:57,419 --> 00:01:59,103
+pop steps the read address.
+
+30
+00:01:59,466 --> 00:02:04,900
+And the count goes up by one for a push, down by
+one for a pop, and stays put when
+
+31
+00:02:04,900 --> 00:02:06,887
+both happen in the same cycle.
+
+32
+00:02:07,233 --> 00:02:11,958
+The addresses simply wrap around,
+because DEPTH is a power of two.
+
+33
+00:02:12,700 --> 00:02:18,738
+Let's clock one through. For the picture, a depth
+of four. The writer offers words w
+
+34
+00:02:18,738 --> 00:02:22,979
+zero, w one, and so on, and the
+reader is stalled at first.
+
+35
+00:02:23,333 --> 00:02:30,128
+Before edge one: count zero, both addresses at
+zero. Ready is one, valid is zero.
+
+36
+00:02:30,467 --> 00:02:36,896
+Edge one: w zero is pushed into address zero.
+The write address steps to one.
+
+37
+00:02:37,200 --> 00:02:43,569
+Now notice the read side. Count is one, so
+valid is one, and w zero is already on
+
+38
+00:02:43,569 --> 00:02:50,017
+the read data. Nobody asked for it: that is fall
+through. Edges two and three push
+
+39
+00:02:50,017 --> 00:02:51,196
+two more words.
+
+40
+00:02:51,500 --> 00:02:54,908
+Edge four fills the last slot. The
+count reaches four.
+
+41
+00:02:55,233 --> 00:03:00,798
+So before edge five, ready drops to zero. The
+writer keeps offering w four, but it
+
+42
+00:03:00,798 --> 00:03:04,870
+is not taken. Meanwhile the reader
+wakes up and pops w zero.
+
+43
+00:03:05,200 --> 00:03:11,706
+Edge six: one slot is free again, so w four goes
+in, while w one comes out. Push and
+
+44
+00:03:11,706 --> 00:03:14,727
+pop together, the count stays at three.
+
+45
+00:03:15,033 --> 00:03:22,451
+Then the writer stops, and edges seven, eight
+and nine drain w two, w three and w
+
+46
+00:03:22,451 --> 00:03:22,909
+four.
+
+47
+00:03:23,233 --> 00:03:29,046
+Every word came out once, in order. The
+addresses wrapped, and the FIFO is empty
+
+48
+00:03:29,046 --> 00:03:29,482
+again.
+
+49
+00:03:30,333 --> 00:03:36,153
+Now mode two: two unrelated clocks. The count no
+longer works. Pushes happen on one
+
+50
+00:03:36,153 --> 00:03:40,921
+clock, pops on the other, and no single
+flop can be updated by both.
+
+51
+00:03:41,266 --> 00:03:45,293
+So each side keeps only its own pointer,
+counted on its own clock.
+
+52
+00:03:45,633 --> 00:03:50,903
+Each pointer has one extra bit above the
+address. With a depth of four, that is
+
+53
+00:03:50,903 --> 00:03:51,636
+three bits.
+
+54
+00:03:52,000 --> 00:03:56,360
+If the two pointers are equal, the writer
+has not got ahead at all: empty.
+
+55
+00:03:56,700 --> 00:04:03,002
+If the address bits are equal but the extra bit
+differs, the writer is exactly one
+
+56
+00:04:03,002 --> 00:04:07,151
+lap ahead: full. Here, write is
+four and read is zero.
+
+57
+00:04:07,500 --> 00:04:12,160
+The catch: each side must look at the other
+side's pointer, which is a multi bit
+
+58
+00:04:12,160 --> 00:04:13,907
+value crossing between clocks.
+
+59
+00:04:14,667 --> 00:04:20,284
+The answer, as in the C D C video, is Gray code:
+neighbouring numbers differ in one
+
+60
+00:04:20,284 --> 00:04:20,555
+bit.
+
+61
+00:04:20,900 --> 00:04:25,783
+Each side converts its pointer to Gray, and
+every bit crosses through its own two
+
+62
+00:04:25,783 --> 00:04:26,868
+flop synchronizer.
+
+63
+00:04:27,234 --> 00:04:32,763
+Since only one bit changes per step, a late
+sample gives the old pointer or the new
+
+64
+00:04:32,763 --> 00:04:33,896
+one, never a mix.
+
+65
+00:04:34,234 --> 00:04:39,530
+But the full test is now done in Gray. In
+binary, full means the top bit differs.
+
+66
+00:04:39,530 --> 00:04:40,903
+What is that in Gray?
+
+67
+00:04:42,634 --> 00:04:49,082
+Compare zero and four. In Gray, zero zero zero
+and one one zero: the two top bits
+
+68
+00:04:49,082 --> 00:04:51,391
+are inverted, the rest equal.
+
+69
+00:04:51,734 --> 00:04:57,880
+One and five: zero zero one and one one one.
+Same pattern, for every pair a lap
+
+70
+00:04:57,880 --> 00:04:58,347
+apart.
+
+71
+00:04:58,700 --> 00:05:03,397
+That is exactly this line: full when the next
+write pointer equals the synchronized
+
+72
+00:05:03,397 --> 00:05:05,888
+read pointer with its two top
+bits inverted.
+
+73
+00:05:06,234 --> 00:05:09,183
+Empty stays simple: the Gray
+pointers are equal.
+
+74
+00:05:09,933 --> 00:05:15,077
+How late is the other side's view? Take the
+write clock at ten nanoseconds and the
+
+75
+00:05:15,077 --> 00:05:18,088
+read clock at seven, one of the
+testbench cases.
+
+76
+00:05:18,433 --> 00:05:23,595
+The first word is pushed at the write edge at
+fifteen nanoseconds. The write Gray
+
+77
+00:05:23,595 --> 00:05:25,506
+pointer becomes zero zero one.
+
+78
+00:05:25,866 --> 00:05:29,454
+The next read edge catches it in the
+first synchronizer flop.
+
+79
+00:05:29,800 --> 00:05:34,452
+The second read edge moves it into the
+synchronized copy, r q w gray.
+
+80
+00:05:34,800 --> 00:05:40,303
+And on the third read edge, the registered
+empty flag compares, and drops. Read
+
+81
+00:05:40,303 --> 00:05:41,139
+valid rises.
+
+82
+00:05:42,000 --> 00:05:45,521
+So the flags are about three clocks
+late. Is that dangerous?
+
+83
+00:05:46,233 --> 00:05:51,215
+A late empty only means the reader waits a
+little longer for a word that is already
+
+84
+00:05:51,215 --> 00:05:51,575
+there.
+
+85
+00:05:51,933 --> 00:05:56,256
+A late full only means the writer waits for
+a slot that is already free.
+
+86
+00:05:56,600 --> 00:06:02,848
+Pessimistic, never optimistic: the FIFO can
+never overflow or underflow. With sixty
+
+87
+00:06:02,848 --> 00:06:06,611
+four entries, the small delay
+costs no throughput.
+
+88
+00:06:07,367 --> 00:06:13,387
+A few details make it robust. First, a check at
+elaboration: DEPTH must be a power
+
+89
+00:06:13,387 --> 00:06:15,003
+of two, at least four.
+
+90
+00:06:15,367 --> 00:06:20,851
+A power of two so the pointers wrap on their own,
+and at least four because the full
+
+91
+00:06:20,851 --> 00:06:22,549
+test inverts two top bits.
+
+92
+00:06:22,900 --> 00:06:28,375
+Second, in reset the write side says not ready:
+full is reset to one in the async
+
+93
+00:06:28,375 --> 00:06:31,958
+mode, and a live flag does the
+same in the sync mode.
+
+94
+00:06:32,300 --> 00:06:37,736
+So a beat offered during a soft reset is
+refused, not taken and then thrown away.
+
+95
+00:06:38,100 --> 00:06:43,127
+Third, both sides must be reset together. The
+top level does it: the side that
+
+96
+00:06:43,127 --> 00:06:46,737
+leaves reset first still sees the
+other pointer at zero.
+
+97
+00:06:47,100 --> 00:06:52,761
+And the testbench pushes four thousand random
+words through each of four builds, one
+
+98
+00:06:52,761 --> 00:06:57,479
+sync and three async clock ratios,
+checking order and loss. It passes.
+
+99
+00:06:58,233 --> 00:07:02,355
+So, one FIFO module, two ways to
+know full and empty.
+
+100
+00:07:02,700 --> 00:07:04,687
+With one clock, a count does it.
+
+101
+00:07:05,033 --> 00:07:10,733
+With two clocks, each side owns its pointer, with
+one extra bit, and sends it across
+
+102
+00:07:10,733 --> 00:07:11,615
+in Gray code.
+
+103
+00:07:11,966 --> 00:07:16,190
+The other side's copy is late, so the flags
+are pessimistic, but never wrong.
+
+104
+00:07:16,533 --> 00:07:19,981
+And in both modes, the first word
+falls through to the output.
